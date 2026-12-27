@@ -1,0 +1,135 @@
+"""Health checks, error responses and request IDs, without a database."""
+
+import json
+import logging
+import time
+
+import pytest
+
+from app.config import ConfigError, Settings, load_settings
+from app.core.logging_setup import JsonFormatter
+from tests.conftest import request
+
+DB_VARIABLES = {
+    "DB_HOST": "db.invalid",
+    "DB_NAME": "mrp",
+    "DB_USER": "mrp_app",
+    "DB_PASSWORD": "known-test-value",
+}
+
+
+@pytest.fixture
+def db_variables(monkeypatch):
+    for name, value in DB_VARIABLES.items():
+        monkeypatch.setenv(name, value)
+    return monkeypatch
+
+
+async def test_ac_plat_02_database_does_not_answer(settings: Settings, silent_server: int):
+    settings = settings.model_copy(update={"db_host": "127.0.0.1", "db_port": silent_server})
+    started = time.monotonic()
+    ready, live = await request(settings, "/api/v1/health/ready", "/api/v1/health/live")
+    assert time.monotonic() - started < 5
+    assert (ready.status_code, live.status_code) == (503, 200)
+    assert ready.json() == {
+        "status": "unavailable",
+        "version": "test-sha",
+        "database": "error",
+        "draining": False,
+    }
+    for secret in ("127.0.0.1", str(silent_server), "tester", "test-password-value", "Error"):
+        assert secret not in ready.text + live.text
+
+
+async def test_ac_plat_03_unknown_path(settings: Settings):
+    [response] = await request(settings, "/api/v1/nothing")
+    assert response.status_code == 404
+    assert response.json() == {
+        "code": "not_found",
+        "message_key": "error.not_found",
+        "request_id": response.headers["x-request-id"],
+        "fields": None,
+        "details": None,
+    }
+
+
+async def test_ac_plat_04_missing_parameter(settings: Settings):
+    async def needs(q: str) -> str:
+        return q
+
+    [response] = await request(settings, "/t/needs", routes={"/t/needs": needs})
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["fields"] == ["q"]
+
+
+async def test_ac_plat_05_unexpected_error(settings: Settings, caplog):
+    async def boom() -> None:
+        raise RuntimeError("internal detail xyz")
+
+    with caplog.at_level(logging.INFO):
+        [response] = await request(settings, "/t/boom", routes={"/t/boom": boom})
+    assert response.status_code == 500
+    request_id = response.headers["x-request-id"]
+    assert request_id
+    assert response.json() == {
+        "code": "internal_error",
+        "message_key": "error.internal",
+        "request_id": request_id,
+        "fields": None,
+        "details": None,
+    }
+    [record] = [r for r in caplog.records if r.name == "app.errors"]
+    entry = json.loads(JsonFormatter().format(record))
+    assert entry["request_id"] == request_id
+    assert "internal detail xyz" in entry["exception"]
+
+
+def test_ac_plat_06_missing_configuration(db_variables):
+    db_variables.delenv("DB_PASSWORD")
+    db_variables.setenv("DB_USER", "")  # empty counts as missing
+    with pytest.raises(ConfigError) as error:
+        load_settings()
+    assert str(error.value) == "missing configuration: DB_USER, DB_PASSWORD"
+
+
+def test_ac_plat_06_invalid_value_is_not_echoed(db_variables):
+    db_variables.setenv("DB_PORT", "not-a-port")
+    with pytest.raises(ConfigError) as error:
+        load_settings()
+    assert str(error.value) == "invalid configuration: DB_PORT"
+
+
+async def test_ac_plat_07_password_never_appears(db_variables, capfd, caplog):
+    with caplog.at_level(logging.DEBUG):
+        [response] = await request(load_settings(), "/api/v1/health/ready")
+    out, err = capfd.readouterr()
+    logged = "".join(JsonFormatter().format(r) for r in caplog.records)
+    assert logged
+    assert "known-test-value" not in response.text + str(response.headers) + out + err + logged
+
+
+async def test_draining_instance_is_not_ready(settings: Settings, monkeypatch):
+    """FR-PLAT-08: the proxy must stop choosing an instance that is about to stop."""
+    from app.core import health
+    from app.main import create_app
+
+    async def database_ok(engine) -> bool:
+        return True
+
+    monkeypatch.setattr(health, "check_database", database_ok)
+    app = create_app(settings)
+    [response] = await _get(app)
+    assert response.status_code == 200
+    app.state.draining = True
+    [response] = await _get(app)
+    assert response.status_code == 503
+    assert response.json()["draining"] is True
+
+
+async def _get(app):
+    import httpx
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        return [await client.get("/api/v1/health/ready")]

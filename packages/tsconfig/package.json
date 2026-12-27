@@ -1,0 +1,6 @@
+{
+  "name": "@mrp/tsconfig",
+  "private": true,
+  "version": "0.0.0",
+  "files": ["base.json", "react-app.json", "react-package.json"]
+}

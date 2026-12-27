@@ -1,0 +1,34 @@
+"""Write the API contract: `python -m app.export_openapi <path>`.
+
+Uses placeholder settings and never connects to a database, so the output does not depend
+on the environment (FR-PLAT-05).
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.main import create_app
+
+
+def export(path: Path) -> None:
+    placeholder = Settings(
+        db_host="placeholder",
+        db_name="placeholder",
+        db_user="placeholder",
+        db_password=SecretStr("placeholder"),
+        app_version="contract",
+    )
+    spec = create_app(placeholder).openapi()
+    path.write_text(
+        json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path", type=Path)
+    export(parser.parse_args().path)
