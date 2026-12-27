@@ -7,7 +7,8 @@
 #   3. delete local dumps older than 7 days, also when the upload failed
 # Any failure makes the run fail; a finished local dump is always kept.
 # Environment: PGHOST PGUSER PGPASSWORD PGDATABASE, BACKUP_BUCKET, OSS_REGION,
-# OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET.
+# OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET. BACKUP_LOCAL_ONLY=1 skips the upload; only the local
+# test environment sets it.
 set -euo pipefail
 umask 077
 
@@ -26,7 +27,9 @@ mv "$partial" "$dir/$name"
 log "dump written: $name ($(wc -c <"$dir/$name") bytes)"
 
 status=0
-if [ -z "${BACKUP_BUCKET:-}" ]; then
+if [ "${BACKUP_LOCAL_ONLY:-0}" = "1" ]; then
+  log "not uploaded: BACKUP_LOCAL_ONLY is set (test environment without a bucket)"
+elif [ -z "${BACKUP_BUCKET:-}" ]; then
   log "upload failed: BACKUP_BUCKET is not set (local copy kept)"
   status=1
 # --force: do not ask whether the object exists; this account may not read the bucket

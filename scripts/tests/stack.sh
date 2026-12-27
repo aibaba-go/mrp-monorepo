@@ -20,7 +20,7 @@ fi
 [ "${1:-}" = "up" ] || { echo "usage: stack.sh up|down" >&2; exit 2; }
 
 mkdir -p "$stack/backups"
-cp "$deploy/compose.yaml" "$deploy/Caddyfile" "$here/fakes/ossutil" "$stack/"
+cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} \n  "$here/fakes/ossutil" "$stack/"
 if [ ! -f "$stack/.env" ]; then
   {
     for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD; do
@@ -42,12 +42,7 @@ services:
 YAML
 cd "$stack"
 
-echo "== database, accounts, migrations"
-docker compose up --detach --wait postgres
-docker compose exec -T postgres psql -qtX -U mrp_admin -d mrp <"$deploy/db-roles.sql"
-docker compose run --rm mrp-be-migrate
-echo "== services"
-docker compose up --detach --wait
+bash remote-deploy.sh "$IMAGE_TAG"
 for host in app.localhost admin.localhost; do
   SMOKE_INSECURE=1 bash "$here/../smoke-check.sh" "https://$host:$HTTPS_PORT" "$version" \
     --timeout-seconds 60
@@ -68,7 +63,7 @@ rm -f stop-load
 "$PYTHON" "$here/load.py" app.localhost "$HTTPS_PORT" stop-load >load.log 2>&1 &
 load=$!
 sleep 2
-replaced=0; bash "$deploy/replace-api.sh" || replaced=$?
+replaced=0; bash replace-api.sh || replaced=$?
 sleep 2
 touch stop-load
 failed=0; wait "$load" || failed=$?
@@ -78,11 +73,11 @@ check "both instances were replaced" test "$replaced" -eq 0 -a \
 check "AC-PLAT-20 no request failed" test "$failed" -eq 0
 
 echo "== a new version that cannot start"
-code=0; DB_PASSWORD=wrong bash "$deploy/replace-api.sh" >replace.log 2>&1 || code=$?
-check "the replacement reports the failure" test "$code" -ne 0
+code=0; DB_PASSWORD=wrong bash replace-api.sh >replace.log 2>&1 || code=$?
+check "AC-PLAT-24 the replacement reports the failure" test "$code" -ne 0
 check "the old instance still serves" \
   curl --silent --fail --insecure "https://app.localhost:$HTTPS_PORT/api/v1/health/ready"
-bash "$deploy/replace-api.sh" >/dev/null
+bash replace-api.sh >/dev/null
 
 echo "== backup and restore"
 rm -f backups/*.dump

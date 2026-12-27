@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Fake docker: records every call. FAKE_FAIL is a part of the call that must fail; FAKE_WORKER is
+# what `inspect` says about the worker.
+echo "docker $*" >>"${FAKE_LOG:?}"
+if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]]; then exit 1; fi
+case "$*" in
+  *"exec -T postgres psql"* | "login "*) cat >/dev/null ;;
+  "inspect "*) echo "${FAKE_WORKER:-running 0}" ;;
+  *" ps "*) echo "container-id" ;;
+esac
+exit 0
