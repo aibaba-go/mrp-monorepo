@@ -22,7 +22,7 @@ in_order() { # in_order <pattern>...: every pattern was called, one after the ot
   local last=0 now
   for pattern in "$@"; do
     now="$(line "$pattern")"
-    [ -n "$now" ] && [ "$now" -gt "$last" ] || { echo "out of order: $pattern"; return 1; }
+    if [ -z "$now" ] || [ "$now" -le "$last" ]; then echo "out of order: $pattern"; return 1; fi
     last="$now"
   done
 }
