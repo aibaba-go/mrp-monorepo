@@ -1,0 +1,48 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 构建产物
+**/dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.vite/
+.eslintcache
+
+# Python（services/api）
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+*.local
+
+# 日志、编辑器、系统文件
+*.log
+.idea/
+.vscode/*
+.obsidian/
+Thumbs.db
+.DS_Store
+
+# 本仓库
+.claude/settings.local.json
+openspec/.cache/
+temp/
+*cookies*.txt
+
+# 客户文件不得入库（PDPA）
+**/storage/files/
+**/storage/exports/

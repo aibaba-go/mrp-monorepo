@@ -1,0 +1,31 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  MRP — 面向泰国小型离散制造企业（10～200 人）的多租户 MRP 系统。
+  主线：询价 → BOM → 报价 → 订单 → MRP → 采购与排程 → 发货 → 反馈 → 关闭。
+  不做核心财务（ADR-002），不做线索、商机等营销功能。
+
+  - 规则入口 AGENTS.md，流程 AI-WORKFLOW.md，整体设计 docs/30-design/Overall-Design.md。
+  - OpenSpec 只产出 proposal 与 delta spec；实施方案写 plan.md，验证写 verification.md。不生成 design.md 与 tasks.md。
+  - 产物用简体中文；SHALL/SHOULD/MAY、GIVEN/WHEN/THEN 与编号保留英文。
+  - 原设计尚未迁入的内容在 D:\aibaba\MRPEasy-ByCraftanything\app\docs（只读），迁入时保留原编号。
+  - 不臆造需求，缺口记为 open question。
+
+rules:
+  proposal:
+    - 变更名使用 kebab-case。
+    - 写明所属版本（V1-a、V1-b、V1-c、V1.1、V2）与不做什么。
+    - 引用整体设计或原设计中的来源。
+  specs:
+    - 需求标题以 FR 编号开头，场景标题以 AC 编号开头。
+    - 每条需求至少一个 Given/When/Then 场景；涉及数字时给出具体数值。
+    - 公式只引用 BR 编号，不在 spec 中重复。
+    - 每个写操作都要有无权限和其他公司数据的场景。
+    - 不写表名、组件名等实现细节。
+
+operations:
+  archive:
+    guidance:
+      - 归档前确认 verification.md 中全部 AC 已通过或已说明。
+      - 归档后把新 spec 的 Purpose 从 TBD 改为一句真实说明。
