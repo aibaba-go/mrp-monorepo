@@ -1,0 +1,127 @@
+# The MRP stack on a server, in /opt/mrp next to .env (mode 600; names in env.example).
+# Deployed by remote-deploy.sh. By hand, for example:
+#   docker compose ps
+#   docker compose run --rm mrp-backup
+name: mrp
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-backend: &backend
+  <<: *common
+  image: ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-be-api:${IMAGE_TAG:?}
+  environment: &backend-env
+    DB_HOST: postgres
+    DB_NAME: mrp
+    DB_USER: mrp_app
+    DB_PASSWORD: ${DB_PASSWORD:?}
+  # the process gets 30 seconds to finish its requests or its job (FR-PLAT-08)
+  stop_grace_period: 35s
+  depends_on: &needs-database
+    postgres:
+      condition: service_healthy
+
+# Two instances even on one server: a deploy replaces them one at a time (replace-api.sh),
+# and the rules for several instances (ADR-003) are exercised every day.
+x-api: &api
+  <<: *backend
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request as r; r.urlopen("http://127.0.0.1:8000/api/v1/health/ready", timeout=5)
+    interval: 5s
+    timeout: 6s
+    retries: 6
+    start_period: 30s
+    start_interval: 1s
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mrp_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: mrp
+      # read by db-roles.sql, which sets the passwords of the two accounts
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      DB_MIGRATE_PASSWORD: ${DB_MIGRATE_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # No ports: only this Docker network reaches the database (AC-PLAT-26).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mrp_admin -d mrp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mrp-be-api-1: *api
+  mrp-be-api-2: *api
+
+  mrp-be-worker:
+    <<: *backend
+    command: ["python", "-m", "app.cli", "worker"]
+
+  # Runs migrations as the account that owns the schema; never started by `up`.
+  mrp-be-migrate:
+    <<: *backend
+    restart: "no"
+    profiles: ["tools"]
+    environment:
+      <<: *backend-env
+      DB_USER: mrp_migrator
+      DB_PASSWORD: ${DB_MIGRATE_PASSWORD:?}
+    command: ["alembic", "upgrade", "head"]
+
+  mrp-backup:
+    <<: *common
+    restart: "no"
+    profiles: ["tools"]
+    image: ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-backup:${IMAGE_TAG:?}
+    environment:
+      PGHOST: postgres
+      PGUSER: mrp_admin
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: mrp
+    # OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_REGION, BACKUP_BUCKET: this service only
+    env_file:
+      - path: ./secrets/oss-backup.env
+        required: false
+    volumes:
+      - ./backups:/backups
+    depends_on: *needs-database
+
+  mrp-fe-web-pc:
+    <<: *common
+    image: ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-fe-web-pc:${IMAGE_TAG:?}
+
+  mrp-fe-web-admin:
+    <<: *common
+    image: ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-fe-web-admin:${IMAGE_TAG:?}
+
+  caddy:
+    <<: *common
+    image: caddy:2
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      APP_HOST: ${APP_HOST:?}
+      ADMIN_HOST: ${ADMIN_HOST:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Tests for scripts/docker/backup.sh with a fake pg_dump and a fake ossutil (FR-PLAT-10).
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/tests/lib.sh
+source "$here/lib.sh"
+backup="$here/../docker/backup.sh"
+export PATH="$here/fakes:$PATH" PGDATABASE=mrp
+
+setup() {
+  work="$(mktemp -d)"
+  export BACKUP_DIR="$work" FAKE_LOG="$work/calls.log" BACKUP_BUCKET=test-bucket
+  unset FAKE_DUMP_FAIL FAKE_UPLOAD_FAIL
+  : >"$FAKE_LOG"
+}
+dumps() { find "$work" -name 'mrp-2*.dump' | wc -l; }
+
+setup
+bash "$backup" >/dev/null 2>&1; code=$?
+check "normal run exits 0" test "$code" -eq 0
+check "one local dump" test "$(dumps)" -eq 1
+check "uploaded to the bucket" grep -q '^ossutil cp .* oss://test-bucket/mrp-2.*\.dump$' "$FAKE_LOG"
+rm -rf "$work"
+
+setup
+touch -d '8 days ago' "$work/mrp-old8.dump"
+touch -d '6 days ago' "$work/mrp-old6.dump"
+bash "$backup" >/dev/null 2>&1
+check "8 days old: deleted" test ! -e "$work/mrp-old8.dump"
+check "6 days old: kept" test -e "$work/mrp-old6.dump"
+rm -rf "$work"
+
+setup
+touch -d '8 days ago' "$work/mrp-old8.dump"
+out="$(FAKE_UPLOAD_FAIL=1 bash "$backup" 2>&1)"; code=$?
+check "AC-PLAT-28 failed upload fails the run" test "$code" -ne 0
+check "AC-PLAT-28 the local dump is kept" test "$(dumps)" -eq 1
+check "AC-PLAT-28 the failure is reported" grep -q 'upload failed' <<<"$out"
+check "old dumps are removed even then" test ! -e "$work/mrp-old8.dump"
+rm -rf "$work"
+
+setup
+out="$(BACKUP_BUCKET='' bash "$backup" 2>&1)"; code=$?
+check "no bucket configured fails the run" test "$code" -ne 0
+check "no bucket configured is named" grep -q 'BACKUP_BUCKET' <<<"$out"
+check "no bucket configured keeps the local dump" test "$(dumps)" -eq 1
+rm -rf "$work"
+
+setup
+FAKE_DUMP_FAIL=1 bash "$backup" >/dev/null 2>&1; code=$?
+check "failed dump fails the run" test "$code" -ne 0
+check "failed dump leaves no file" test -z "$(find "$work" -name '*.dump*')"
+check "failed dump uploads nothing" bash -c "! grep -q ossutil '$FAKE_LOG'"
+rm -rf "$work"
+
+finish

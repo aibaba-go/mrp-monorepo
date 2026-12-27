@@ -55,7 +55,9 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id)
         finally:
             elapsed_ms = (time.perf_counter() - started) * 1000
-            access_logger.info(
-                "%s %s %d %.0fms", scope["method"], scope["path"], status, elapsed_ms
-            )
+            # Caddy checks every second; only a failing check is worth a line
+            if status >= 400 or not scope["path"].startswith("/api/v1/health/"):
+                access_logger.info(
+                    "%s %s %d %.0fms", scope["method"], scope["path"], status, elapsed_ms
+                )
         request_id_var.reset(token)
