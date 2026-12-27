@@ -1,0 +1,37 @@
+/* Design tokens (STD-008). Values equal src/tokens.ts (tested). Light theme only. */
+:root {
+  color-scheme: light;
+
+  --primary: #1A6FE8;
+  --primary-hover: #1559C0;
+  --primary-pressed: #124A9E;
+  --primary-soft: #EAF2FF;
+  --on-primary: #FFFFFF;
+  --bg: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-muted: #F0F3F7;
+  --border: #E2E8F0;
+  --border-strong: #CDD5E0;
+  --text: #171A1C;
+  --text-secondary: #5D6673;
+  --text-tertiary: #99A1B0;
+  --icon: #596170;
+  --track: #EDF2F7;
+  --success: #1F9E6B;
+  --success-bg: #E3F5ED;
+  --success-text: #18774F;
+  --warning: #D98F1F;
+  --warning-bg: #FCF2E3;
+  --warning-text: #935D0E;
+  --danger: #D6383E;
+  --danger-bg: #FDEAEA;
+  --danger-text: #C4343A;
+  --info: #1A6FE8;
+  --info-bg: #EAF2FF;
+  --info-text: #1559C0;
+
+  --font-stack: "IBM Plex Sans", "IBM Plex Sans Thai", "Noto Sans SC", -apple-system, "Segoe UI", sans-serif;
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-md: 0 8px 24px rgb(16 24 40 / 0.12);
+  --overlay: rgb(23 26 28 / 0.45);
+}

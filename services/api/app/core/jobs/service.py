@@ -1,0 +1,43 @@
+"""What other code may call: put a job in the queue, inside the caller's transaction."""
+
+import uuid
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.jobs import repository
+from app.core.jobs.registry import DailySchedule
+
+DEFAULT_MAX_RETRIES = 3
+
+
+async def enqueue(
+    db: AsyncSession,
+    kind: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    run_at: datetime | None = None,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    dedupe_key: str | None = None,
+) -> uuid.UUID | None:
+    """Does not commit: the job appears together with the caller's own changes, or not at all.
+    Returns None when a job with this `dedupe_key` already exists."""
+    return await repository.insert_job(
+        db, kind, payload or {}, run_at=run_at, max_retries=max_retries, dedupe_key=dedupe_key
+    )
+
+
+async def enqueue_scheduled(
+    db: AsyncSession, schedules: Iterable[DailySchedule], now: datetime
+) -> int:
+    """Every worker calls this; the unique `dedupe_key` lets only the first one win. After a
+    long stop only the latest missed time is made up for."""
+    created = 0
+    for schedule in schedules:
+        planned = schedule.latest_due(now)
+        key = f"{schedule.kind}@{planned.astimezone(UTC).isoformat()}"
+        if await enqueue(db, schedule.kind, run_at=planned, dedupe_key=key):
+            created += 1
+    return created

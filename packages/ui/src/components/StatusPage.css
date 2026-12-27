@@ -1,0 +1,30 @@
+.status-page {
+  min-height: 100vh;
+}
+
+.status-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.status-page__title.ant-typography {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.status-page__main {
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.status-page__card {
+  width: 100%;
+  max-width: 560px;
+}

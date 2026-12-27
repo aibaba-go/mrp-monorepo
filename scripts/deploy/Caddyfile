@@ -1,0 +1,31 @@
+# HTTPS entry. Each site serves one frontend and sends /api to the backend instances, so
+# browser and API share an origin. *.localhost names (CI) get certificates from Caddy itself.
+(api) {
+	handle /api/* {
+		reverse_proxy mrp-be-api-1:8000 mrp-be-api-2:8000 {
+			lb_policy round_robin
+			# An instance that is draining or has lost the database gets no more requests.
+			health_uri /api/v1/health/ready
+			health_interval 1s
+			health_timeout 4s
+			# No instance to choose, or no connection: try again for a moment. A request that
+			# already reached an instance is only repeated when it is a GET.
+			lb_try_duration 5s
+			lb_try_interval 250ms
+		}
+	}
+}
+
+{$APP_HOST} {
+	import api
+	handle {
+		reverse_proxy mrp-fe-web-pc:8080
+	}
+}
+
+{$ADMIN_HOST} {
+	import api
+	handle {
+		reverse_proxy mrp-fe-web-admin:8080
+	}
+}

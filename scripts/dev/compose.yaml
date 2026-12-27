@@ -1,0 +1,19 @@
+# Local database for `pnpm dev` and the integration tests. It listens on this computer only
+# and holds throwaway data, so its password is fixed. Never use this file on a server.
+name: mrp-dev
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mrp_admin
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: mrp_dev
+    ports: ["127.0.0.1:25434:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mrp_admin -d mrp_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db:

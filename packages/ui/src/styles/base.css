@@ -1,0 +1,10 @@
+/* Everything a page needs before React starts: import once in main.tsx. */
+@import "./fonts.css";
+@import "./tokens.css";
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-stack);
+}

@@ -1,0 +1,8 @@
+# 只管理 apps/* 与 packages/*；services/（Python）用自己的工具链。
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# 允许运行安装脚本的依赖
+onlyBuiltDependencies:
+  - esbuild

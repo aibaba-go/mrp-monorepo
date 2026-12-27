@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Fake ossutil: records the call; FAKE_UPLOAD_FAIL=1 fails like a bucket without permission.
+echo "ossutil $*" >>"${FAKE_LOG:-/dev/stderr}"
+[ "${FAKE_UPLOAD_FAIL:-0}" != "1" ] || { echo "AccessDenied" >&2; exit 1; }

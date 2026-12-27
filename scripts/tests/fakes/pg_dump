@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fake pg_dump: writes the --file; FAKE_DUMP_FAIL=1 leaves half a file and fails.
+echo "pg_dump $*" >>"${FAKE_LOG:?}"
+for arg in "$@"; do
+  case "$arg" in --file=*) printf 'PGDMP-fake' >"${arg#--file=}" ;; esac
+done
+[ "${FAKE_DUMP_FAIL:-0}" != "1" ]
