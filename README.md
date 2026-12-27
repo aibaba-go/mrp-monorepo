@@ -17,7 +17,7 @@
 
 ## 开发机准备
 
-Git、Docker、Node ≥ 24、pnpm 12、[uv](https://docs.astral.sh/uv/)（自带管理 Python 3.12）、GitHub CLI、OpenSpec CLI ≥ 2.4，以及 Claude Code 的 SuperPowers 插件：
+Git、Docker、Node ≥ 24、pnpm 12、[uv](https://docs.astral.sh/uv/)（自带管理 Python 3.12）、GitHub CLI、Python 3（部署脚本使用）、OpenSpec CLI ≥ 2.4，以及 Claude Code 的 SuperPowers 插件：
 
 ```text
 /plugin install superpowers@claude-plugins-official
@@ -43,6 +43,10 @@ pnpm dev
 | http://127.0.0.1:8020/api/v1/health/ready | 后端就绪检查 |
 
 按 Ctrl+C 停止。数据库容器会继续运行，数据保留；删除它和全部本地数据：`docker compose -f scripts/dev/compose.yaml down -v`。
+
+## 本机测试环境
+
+`pnpm deploy:local` 把 `develop` 上已通过 CI 的最新版本部署到本机 Docker，之后一直运行：办公端 http://mrp.localhost:8090 ，平台后台 http://mrp-admin.localhost:8090 。说明见 [本机测试环境](docs/deployment/Local-Test-Environment.md)。
 
 ## 检查
 

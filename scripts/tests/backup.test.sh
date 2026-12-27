@@ -47,6 +47,12 @@ check "no bucket configured keeps the local dump" test "$(dumps)" -eq 1
 rm -rf "$work"
 
 setup
+out="$(BACKUP_BUCKET='' BACKUP_LOCAL_ONLY=1 bash "$backup" 2>&1)"; code=$?
+check "local test environment: succeeds without a bucket" test "$code" -eq 0 -a "$(dumps)" -eq 1
+check "local test environment: says that nothing was uploaded" grep -q 'not uploaded' <<<"$out"
+rm -rf "$work"
+
+setup
 FAKE_DUMP_FAIL=1 bash "$backup" >/dev/null 2>&1; code=$?
 check "failed dump fails the run" test "$code" -ne 0
 check "failed dump leaves no file" test -z "$(find "$work" -name '*.dump*')"

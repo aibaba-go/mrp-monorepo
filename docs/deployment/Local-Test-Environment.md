@@ -1,0 +1,60 @@
+---
+doc_id: DEP-001
+title: "本机测试环境"
+type: guide
+status: active
+version: 1.0.0
+updated: 2026-12-27
+doc_source: manual
+---
+
+# 本机测试环境
+
+没有测试服务器期间，测试环境运行在一台电脑的 Docker Desktop 上（负责人 2026-12-27 决定）。它与服务器使用相同的镜像、Compose 文件和部署脚本。
+
+| | 本地开发 `pnpm dev` | 本机测试环境 `pnpm deploy:local` |
+|---|---|---|
+| 用途 | 写代码，修改立即生效 | 验收 `develop` 上已通过 CI 的版本 |
+| 办公端 | http://127.0.0.1:5184 | http://mrp.localhost:8090 |
+| 平台后台 | http://127.0.0.1:5185 | http://mrp-admin.localhost:8090 |
+| 数据库 | `mrp_dev` | 单独的一个，互不影响 |
+| 关闭窗口后 | 停止 | 继续运行 |
+
+两者可以同时运行。地址只能在这台电脑上打开。
+
+## 部署新版本
+
+```bash
+pnpm deploy:local
+```
+
+需要 Docker Desktop 已启动、GitHub CLI 已登录、已安装 Python。脚本取 `develop` 的最新提交，确认 CI 通过，构建镜像，再依次备份、迁移、逐个替换后端实例并检查健康状态。任何一步失败都会停止并说明原因。合并前要先看效果时，可以指定提交：`pnpm deploy:local origin/feat/<change>`。
+
+## 文件与数据
+
+- 部署目录是用户目录下的 `mrp-test`，其中 `.env` 是自动生成的随机口令，**不要删除**：数据库沿用这些口令。
+- 每次部署前的备份在 `mrp-test/backups`，保留 7 天。
+
+在 `mrp-test` 目录中：
+
+| 操作 | 命令 |
+|---|---|
+| 查看状态 | `docker compose -p mrp-test ps` |
+| 查看后端日志 | `docker compose -p mrp-test logs --tail 100 mrp-be-api-1 mrp-be-api-2` |
+| 停止，保留数据 | `docker compose -p mrp-test stop` |
+| 再次启动 | `docker compose -p mrp-test start` |
+| 全部删除，**包括数据** | `docker compose -p mrp-test down -v` |
+
+## 与正式测试服务器的差别
+
+- 手动部署，不会在合并后自动更新。
+- 没有 HTTPS，也不上传备份到 OSS。
+- 不验证外网访问、服务器初始化和每日定时备份。
+
+因此 AC-PLAT-21、26、32 仍要等有服务器和 OSS 时验证。
+
+## 版本记录
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| 1.0.0 | 2026-12-27 | 初版 |

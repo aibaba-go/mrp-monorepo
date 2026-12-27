@@ -9,10 +9,6 @@ const MANUAL = {
   "AC-PLAT-30": "timed by hand on a fresh clone; recorded in verification.md",
   "AC-PLAT-32": "needs the OSS bucket; recorded in verification.md",
 };
-const PENDING = {
-  "AC-PLAT-24": "remote-deploy.sh, plan task 14",
-  "AC-PLAT-29": "remote-deploy.sh, plan task 14",
-};
 
 const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n");
 const ids = (file) => readFileSync(file, "utf8").matchAll(/ac[-_][a-z]+[-_]\d{2,}/gi);
@@ -30,7 +26,7 @@ for (const file of files.filter(isTest)) for (const match of ids(file)) tested.a
 
 const problems = [];
 for (const [id, file] of required) {
-  const excused = id in MANUAL || id in PENDING;
+  const excused = id in MANUAL;
   if (!tested.has(id) && !excused) problems.push(`${id} has no test (${file})`);
   if (tested.has(id) && excused) problems.push(`${id} has a test; remove it from the exceptions`);
 }
