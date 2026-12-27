@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const api = join(root, "services/api");
 const windows = process.platform === "win32";
-const compose = ["compose", "-f", join(root, "scripts/dev/compose.yaml")];
+const compose = ["compose", "-p", "mrp-dev", "-f", join(root, "scripts/dev/compose.yaml")];
 const password = "local-only"; // the throwaway local database of compose.yaml
 const URLS = {
   "web-pc": "http://127.0.0.1:5184",

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cwd = join(root, "services/api");
-const compose = ["compose", "-f", join(root, "scripts/dev/compose.yaml")];
+const compose = ["compose", "-p", "mrp-dev", "-f", join(root, "scripts/dev/compose.yaml")];
 const name = "mrp_test_local";
 const env = {
   ...process.env,

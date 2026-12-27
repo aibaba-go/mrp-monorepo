@@ -53,4 +53,6 @@ node scripts/dev/test-api.mjs            # 后端：静态检查与全部测试�
 pnpm --filter @mrp/e2e e2e               # 端到端，需先运行 pnpm dev
 ```
 
+整套容器的检查（逐个替换、备份与恢复）在 CI 中运行，见 `scripts/tests/stack.sh`。
+
 首次运行端到端测试前，执行 `pnpm --filter @mrp/e2e exec playwright install chromium`。
