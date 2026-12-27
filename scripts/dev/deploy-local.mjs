@@ -68,7 +68,9 @@ function deploy(ref) {
     ];
     writeFileSync(join(target, ".env"), lines.join("\n") + "\n", { mode: 0o600 });
   }
-  run(bash, ["remote-deploy.sh", commit], { cwd: target, env });
+  // Git Bash must not rewrite the paths that are meant for a container.
+  const deployEnv = { ...env, MSYS_NO_PATHCONV: "1" };
+  run(bash, ["remote-deploy.sh", commit], { cwd: target, env: deployEnv });
   for (const site of Object.values(SITES))
     run(bash, ["scripts/smoke-check.sh", site, commit], { env });
 
