@@ -9,7 +9,7 @@ from tests.db_target_guard import UnsafeTestDatabaseError, check_test_db_target
 
 @pytest.mark.parametrize(
     "name",
-    ["mrp", "mrp_dev", "postgres", "mrp_test", "mrp_test_", "MRP_TEST_X", "mrp_test_x;"],
+    ["mrp", "mrp_dev", "postgres", "mrp_test", "mrp_test_", "MRP_TEST_X", "mrp_test_x;", ""],
 )
 def test_ac_plat_31_other_database_names_rejected(name):
     with pytest.raises(UnsafeTestDatabaseError, match="TEST_DB_NAME"):

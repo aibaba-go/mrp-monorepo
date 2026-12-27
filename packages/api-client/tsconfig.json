@@ -1,0 +1,4 @@
+{
+  "extends": "@mrp/tsconfig/base.json",
+  "include": ["src"]
+}
