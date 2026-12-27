@@ -20,7 +20,7 @@ fi
 [ "${1:-}" = "up" ] || { echo "usage: stack.sh up|down" >&2; exit 2; }
 
 mkdir -p "$stack/backups"
-cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} \n  "$here/fakes/ossutil" "$stack/"
+cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} "$here/fakes/ossutil" "$stack/"
 if [ ! -f "$stack/.env" ]; then
   {
     for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD; do
