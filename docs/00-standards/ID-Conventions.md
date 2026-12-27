@@ -21,7 +21,7 @@ doc_source: manual
 | 状态机、不变量 | `SM-<对象>`、`INV-nn` | `SM-MO` |
 | 页面 | `PG-<模块>-nn` | `PG-SCH-02` |
 | 非功能需求 | `NFR-nn` | `NFR-04` |
-| 标准、设计、决策 | `STD-nnn`、`DES-nnn`、`ADR-nnn` | `ADR-003` |
+| 标准、设计、决策、部署说明 | `STD-nnn`、`DES-nnn`、`ADR-nnn`、`DEP-nnn` | `ADR-003` |
 
 ## 规则
 

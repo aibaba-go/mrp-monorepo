@@ -45,6 +45,7 @@
 - 同意 11 条需求；数据库备份存放到**阿里云 OSS**，不用 GCS。
 - WAL 持续归档完成之前，不录入真实客户数据。
 - 代码仓库为 GitHub 的 `aibaba-go/mrp-monorepo`。
+- 没有测试服务器期间，测试环境运行在本机 Docker Desktop。
 
 ## Open Questions
 
