@@ -23,7 +23,26 @@ if [ -n "${GHCR_USER:-}" ]; then
   trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
   docker login ghcr.io --username "$GHCR_USER" --password-stdin >/dev/null
 fi
+# A full disk stops every database on this server, also those of other systems.
+check_space() {
+  local place free need="${MIN_FREE_MB:-1500}"
+  for place in /var/lib "$(docker info --format '{{.DockerRootDir}}')"; do
+    [ -d "$place" ] || continue
+    free="$(($(df --output=avail --block-size=1M "$place" | tail -n 1)))"
+    if [ "$free" -lt "$need" ]; then
+      echo "remote-deploy: only $free MB free at $place, $need MB needed; nothing was changed" >&2
+      exit 1
+    fi
+  done
+}
+# Our images of other versions than these two; images of other systems are never touched.
+remove_old_images() { # <tag> <previous tag>
+  docker images --format '{{.Repository}}:{{.Tag}}' |
+    grep -E '^ghcr\.io/aibaba-go/mrp-[a-z-]+:[0-9a-f]{40}$' |
+    grep -vE ":($1|${2:-none})\$" | xargs --no-run-if-empty docker rmi >/dev/null || true
+}
 step "images $tag"
+check_space
 docker compose --profile tools pull --policy missing
 
 step "database and its accounts"
@@ -60,4 +79,5 @@ fi
   echo "PREVIOUS_IMAGE_TAG=$previous"
 } >>.env.new
 mv .env.new .env
+remove_old_images "$tag" "$previous"
 step "deployed $tag (before: ${previous:-nothing})"

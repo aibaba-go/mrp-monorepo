@@ -68,6 +68,20 @@ asyncio.run(main())"
 check "the API does not have the dispatcher's password" \
   test -z "$(docker compose exec -T mrp-be-api-1 printenv DB_DISPATCHER_PASSWORD || true)"
 
+echo "== idle connections"
+check "Caddy closes an idle connection after 30 seconds"   test "$(docker compose exec -T caddy caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null |
+    grep -o '"idle_timeout":30000000000' | sort -u | wc -l)" -eq 1
+check "the backend keeps it longer, so no request is sent into a closed one"   docker compose exec -T mrp-be-api-1 python -c "
+import http.client, time
+connection = http.client.HTTPConnection('127.0.0.1', 8000)
+used = set()
+for wait in (0, 33):
+    time.sleep(wait)
+    connection.request('POST', '/api/v1/nothing')
+    assert connection.getresponse().read()
+    used.add(connection.sock.getsockname())
+assert len(used) == 1"
+
 echo "== sign in through the HTTPS entry"
 echo "stack-test-password" | docker compose exec -T mrp-be-api-1 python -m app.cli operator create ops
 sign_in() { # <password> <claimed address>

@@ -24,5 +24,6 @@ USER app
 EXPOSE 8000
 # Exec form: the process itself receives SIGTERM and SIGUSR1 (FR-PLAT-08).
 # --no-access-log: app.access writes JSON records that carry the request ID.
+# --timeout-keep-alive: longer than Caddy keeps an idle connection (30 s, see Caddyfile).
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
-     "--no-access-log", "--timeout-graceful-shutdown", "30"]
+     "--no-access-log", "--timeout-keep-alive", "75", "--timeout-graceful-shutdown", "30"]

@@ -1,5 +1,13 @@
 # HTTPS entry. Each site serves one frontend and sends /api to the backend instances, so
 # browser and API share an origin. *.localhost names (CI) get certificates from Caddy itself.
+{
+	servers {
+		# Whose X-Forwarded-For is believed. By default nobody's; another web server in front of
+		# this one is named by compose.behind-proxy.yaml.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
 (api) {
 	handle /api/* {
 		reverse_proxy mrp-be-api-1:8000 mrp-be-api-2:8000 {
@@ -12,6 +20,12 @@
 			# already reached an instance is only repeated when it is a GET.
 			lb_try_duration 5s
 			lb_try_interval 250ms
+			# Caddy must be the first to close an idle connection. If the backend does it (after
+			# 75 s, see its Dockerfile), a request may be sent into the closing connection, and a
+			# POST then fails with 502.
+			transport http {
+				keepalive 30s
+			}
 		}
 	}
 }
