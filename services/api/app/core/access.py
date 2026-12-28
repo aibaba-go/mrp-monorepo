@@ -61,6 +61,8 @@ class Authenticator:
     user: Callable[[str], Awaitable[Principal | None]]
     access: Callable[[Principal, uuid.UUID], Awaitable[Access | None]]
     operator: Callable[[str], Awaitable[OperatorPrincipal | None]]
+    # Ends whatever session of the office the secret belongs to.
+    end: Callable[[str], Awaitable[None]]
 
 
 def not_signed_in() -> AppError:
@@ -140,6 +142,19 @@ def set_cookie(response: Response, request: Request, name: str, token: str) -> N
     """Without an end date: the server decides when the session is over."""
     secure: bool = request.app.state.settings.secure_cookies
     response.set_cookie(name, token, httponly=True, secure=secure, samesite="lax", path="/api")
+
+
+async def open_office(response: Response, request: Request, token: str) -> None:
+    """Whoever was signed in in this browser before is not any more, also not on the server."""
+    await close_office(request)
+    set_cookie(response, request, USER_COOKIE, token)
+
+
+async def close_office(request: Request) -> None:
+    before = request.cookies.get(USER_COOKIE)
+    if before:
+        authenticator: Authenticator = request.app.state.authenticator
+        await authenticator.end(before)
 
 
 def delete_cookie(response: Response, name: str) -> None:

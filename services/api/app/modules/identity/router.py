@@ -12,10 +12,10 @@ from app.core.access import (
     auth_database,
     client_ip,
     database,
+    open_office,
     requires,
     requires_any,
     same_site,
-    set_cookie,
     signed_in,
 )
 from app.core.fields import InvitationLink
@@ -39,7 +39,7 @@ async def sign_in(
     body: schemas.SignInRequest, request: Request, response: Response, auth: AuthDb
 ) -> None:
     token = await accounts.sign_in(auth, body.email, body.password, client_ip(request))
-    set_cookie(response, request, USER_COOKIE, token)
+    await open_office(response, request, token)
 
 
 @public.post("/password-reset/request", operation_id="requestPasswordReset", status_code=204)
@@ -79,7 +79,7 @@ async def accept_invitation(
         auth, body.token, principal, body.name, body.password
     )
     if session is not None:
-        set_cookie(response, request, USER_COOKIE, session)
+        await open_office(response, request, session)
     return schemas.AcceptedInvitation(company_id=company_id)
 
 

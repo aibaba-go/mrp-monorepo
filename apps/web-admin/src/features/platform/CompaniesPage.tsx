@@ -100,6 +100,7 @@ export function CompaniesPage() {
                       size="small"
                       aria-label={`${t("visit")}: ${row.name}`}
                       title={t("visit.hint")}
+                      disabled={visit.pending}
                       onClick={() => void visit.run(row)}
                     >
                       {t("visit")}

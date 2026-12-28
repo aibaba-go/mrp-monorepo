@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -13,6 +14,7 @@ ANN, BOB = "ann@example.com", "bob@example.com"
 NOT_FOUND = (404, "not_found")
 NOT_SIGNED_IN = (401, "not_signed_in")
 INVALID = (410, "visit_link_invalid")
+LEFT = [("visit_end", "company", "A")]
 
 
 async def ticket(operator, company) -> str:
@@ -91,7 +93,7 @@ async def test_ac_adm_20_a_ticket_works_once_and_for_60_seconds(api):
 
 @pytest.mark.parametrize("end", ["disable", "sign out", "password"])
 async def test_ac_adm_21_ends_at_once(api, end):
-    a, _ = await api.company("A", ANN)
+    a, ann = await api.company("A", ANN)
     operator = await api.operator()
     office = await enter(api, operator, a)
     unused = await ticket(operator, a)
@@ -104,15 +106,23 @@ async def test_ac_adm_21_ends_at_once(api, end):
         await operator.post("/admin/auth/sign-out")
     assert code_of(await office.inside(a, "GET", "/members")) == NOT_SIGNED_IN
     assert code_of(await api.browser().post("/auth/visit", json={"token": unused})) == INVALID
+    assert await entries(ann, a, action="visit_end") == LEFT
 
 
 async def test_a_visit_ends_after_30_minutes(api):
-    a, _ = await api.company("A", ANN)
-    office = await enter(api, await api.operator(), a)
+    a, ann = await api.company("A", ANN)
+    operator = await api.operator()
+    office = await enter(api, operator, a)
     await api.sql("UPDATE mrp.support_visit SET last_seen_at = now() - interval '29 minutes'")
     assert (await office.inside(a, "GET", "/members")).status_code == 200
     await api.sql("UPDATE mrp.support_visit SET last_seen_at = now() - interval '31 minutes'")
     assert code_of(await office.inside(a, "GET", "/members")) == NOT_SIGNED_IN
+    # the end is recorded as soon as an operator is back, with the time of the last action
+    assert await entries(ann, a, action="visit_end") == []
+    await operator.get("/admin/companies")
+    [left] = (await log(ann, a, action="visit_end"))["items"]
+    last = datetime.fromisoformat(left["changes"]["last_action"][1])
+    assert timedelta(minutes=30) < datetime.now(UTC) - last < timedelta(minutes=33)
 
 
 async def test_ac_adm_22_a_suspended_company(api):
@@ -166,3 +176,50 @@ async def test_leaving_twice_at_the_same_moment_is_recorded_once(api):
     bob = await api.add(a, ann, BOB, "viewer")
     await asyncio.gather(*(bob.post("/auth/sign-out") for _ in range(4)))
     assert await entries(ann, a, action="sign_out") == [("sign_out", "account", "Bob")]
+
+
+async def test_ac_adm_21_signing_out_of_an_idle_back_office(api):
+    a, ann = await api.company("A", ANN)
+    operator = await api.operator()
+    office = await enter(api, operator, a)
+    await api.sql("UPDATE mrp.operator_session SET last_seen_at = now() - interval '31 minutes'")
+    await operator.post("/admin/auth/sign-out")
+    assert code_of(await office.inside(a, "GET", "/members")) == NOT_SIGNED_IN
+    assert await entries(ann, a, action="visit_end") == LEFT
+
+
+async def test_ac_adm_21_one_browser_has_one_session(api):
+    a, ann = await api.company("A", ANN)
+    b, _ = await api.company("B", BOB)
+    operator = await api.operator()
+    office = await enter(api, operator, a)
+    old = office.cookies["mrp_session"]
+    await office.post("/auth/visit", json={"token": await ticket(operator, b)})
+    thief = api.browser()
+    thief.cookies.set("mrp_session", old, domain="test", path="/api")
+    assert code_of(await thief.inside(a, "GET", "/members")) == NOT_SIGNED_IN
+    assert await entries(ann, a, action="visit_end") == LEFT
+    # signing in as a customer ends a visit, and the other way round
+    await office.sign_in(ANN)
+    assert await api.sql("SELECT 1 FROM mrp.support_visit") == []
+    old = office.cookies["mrp_session"]
+    await office.post("/auth/visit", json={"token": await ticket(operator, a)})
+    thief.cookies.set("mrp_session", old, domain="test", path="/api")
+    assert code_of(await thief.inside(a, "GET", "/members")) == NOT_SIGNED_IN
+
+
+async def test_ac_adm_21_disabling_and_entering_at_the_same_moment(api):
+    a, _ = await api.company("A", ANN)
+    for _ in range(5):
+        operator = await api.operator()
+        path = f"/admin/companies/{a.id}/visit"
+        tickets = [operator.post(path) for _ in range(5)]
+        await asyncio.gather(*tickets, platform.set_operator_active(api.auth, "ops", False))
+        assert await api.sql("SELECT 1 FROM mrp.support_visit") == []
+        await platform.set_operator_active(api.auth, "ops", True)
+
+
+async def test_the_log_shows_actions_of_a_newer_version(api):
+    a, ann = await api.company("A", ANN)
+    await api.sql("UPDATE mrp.action_log SET action = 'teleport' WHERE record_kind = 'member'")
+    assert ("update", "member", "Ann") in await entries(ann, a)

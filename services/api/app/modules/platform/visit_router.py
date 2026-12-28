@@ -13,9 +13,10 @@ from app.core.access import (
     USER_COOKIE,
     Principal,
     auth_database,
+    close_office,
     delete_cookie,
+    open_office,
     same_site,
-    set_cookie,
     someone,
 )
 from app.modules.identity import service as identity
@@ -50,7 +51,7 @@ async def start_visit(
     body: StartVisitRequest, request: Request, response: Response, auth: AuthDb
 ) -> StartedVisit:
     company_id, token = await service.start_visit(auth, body.token)
-    set_cookie(response, request, USER_COOKIE, token)
+    await open_office(response, request, token)
     return StartedVisit(company_id=company_id)
 
 
@@ -61,11 +62,8 @@ async def start_visit(
     tags=["auth"],
     dependencies=[Depends(same_site)],
 )
-async def sign_out(request: Request, response: Response, auth: AuthDb) -> None:
-    token = request.cookies.get(USER_COOKIE)
-    if token:
-        await service.end_visit(auth, token)
-        await identity.sign_out(auth, token)
+async def sign_out(request: Request, response: Response) -> None:
+    await close_office(request)
     delete_cookie(response, USER_COOKIE)
 
 

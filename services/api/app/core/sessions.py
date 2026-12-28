@@ -9,7 +9,18 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, LargeBinary, Uuid, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    LargeBinary,
+    Uuid,
+    delete,
+    func,
+    not_,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,25 +47,31 @@ class Sessions:
     model: Any
     idle: timedelta
 
-    async def start(self, db: AsyncSession, owner_id: uuid.UUID, **values: Any) -> str:
-        """The secret for the cookie; `values` are further columns. Also removes this person's
-        sessions that have ended."""
+    @property
+    def expired(self) -> ColumnElement[bool]:
         model = self.model
-        ended = or_(
+        return or_(
             model.last_seen_at <= func.now() - self.idle, model.created_at <= func.now() - MAX_AGE
         )
+
+    async def start(self, db: AsyncSession, owner_id: uuid.UUID) -> str:
+        """The secret for the cookie. Also removes this person's sessions that have ended."""
+        model = self.model
         await db.execute(
             delete(model)
-            .where(model.owner_id == owner_id, ended)
+            .where(model.owner_id == owner_id, self.expired)
             .execution_options(synchronize_session=False)
         )
         token, token_hash = new_token()
-        db.add(model(owner_id=owner_id, token_hash=token_hash, **values))
+        db.add(model(owner_id=owner_id, token_hash=token_hash))
         await db.flush()
         return token
 
-    async def find(self, db: AsyncSession, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
-        """(session, owner) of a valid session, whose idle time starts again."""
+    async def find(
+        self, db: AsyncSession, token: str, *only: ColumnElement[bool]
+    ) -> tuple[uuid.UUID, uuid.UUID] | None:
+        """(session, owner) of a valid session, whose idle time starts again. `only`: further
+        conditions."""
         model = self.model
         row = (
             await db.execute(
@@ -64,8 +81,8 @@ class Sessions:
                     (model.last_seen_at < func.now() - TOUCH_INTERVAL).label("stale"),
                 ).where(
                     model.token_hash == hash_token(token),
-                    model.last_seen_at > func.now() - self.idle,
-                    model.created_at > func.now() - MAX_AGE,
+                    not_(self.expired),
+                    *only,
                 )
             )
         ).one_or_none()
@@ -80,11 +97,12 @@ class Sessions:
             )
         return row.id, row.owner_id
 
-    async def end(self, db: AsyncSession, token: str) -> bool:
-        """False when it had ended before, e.g. through a second request at the same moment."""
+    async def end(self, db: AsyncSession, token: str) -> uuid.UUID | None:
+        """Its owner, also when it was idle for too long. None when it is gone already, e.g.
+        through a second request at the same moment."""
         model = self.model
-        statement = delete(model).where(model.token_hash == hash_token(token)).returning(model.id)
-        return (await db.execute(statement)).first() is not None
+        mine = model.token_hash == hash_token(token)
+        return (await db.execute(delete(model).where(mine).returning(model.owner_id))).scalar()
 
     async def end_all(
         self, db: AsyncSession, owner_id: uuid.UUID, *, keep: uuid.UUID | None = None

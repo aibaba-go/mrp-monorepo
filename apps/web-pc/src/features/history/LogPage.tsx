@@ -39,6 +39,7 @@ const FIELDS: Record<string, TextKey> = {
   permissions: "permissions",
   password: "log.field.password",
   link: "log.field.link",
+  last_action: "log.field.last_action",
 };
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
@@ -192,9 +193,11 @@ function DayField(props: { value?: string; onChosen: (day?: string) => void }) {
 /** Turns what the log has stored into words: codes of preset roles, states and permissions. */
 function useValueText() {
   const t = useT();
+  const moment = useMoment();
   const single = (field: string, value: unknown): string => {
     if (typeof value !== "string") return value == null ? "–" : String(value);
     if (value.startsWith("preset:")) return roleName(t, { name: null, preset: value.slice(7) });
+    if (field === "last_action") return moment(value);
     return field === "status" ? t(`status.${value}` as TextKey) : value;
   };
   return (field: string, value: unknown): string => {

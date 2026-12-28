@@ -37,6 +37,11 @@ async def _find_access(auth: Any, principal: Principal, tenant_id: uuid.UUID) ->
     return await accounts.find_access(auth, principal.user_id, tenant_id)
 
 
+async def _end_session(auth: Any, token: str) -> None:
+    await platform.end_visit(auth, token)
+    await accounts.sign_out(auth, token)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = create_engine(app.state.settings)
@@ -47,6 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         user=partial(_find_principal, auth),
         access=partial(_find_access, auth),
         operator=partial(platform.find_operator, auth),
+        end=partial(_end_session, auth),
     )
     health.install_drain_signal(app)
     try:

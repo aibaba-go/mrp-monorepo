@@ -126,7 +126,7 @@ async def visit_company(
     request: Request,
     auth: AuthDb,
 ) -> VisitLink:
-    ticket = await service.create_visit_ticket(auth, operator.operator_id, company_id)
+    ticket = await service.create_visit_ticket(auth, operator, company_id)
     return VisitLink(link=request.app.state.settings.link("visit", ticket))
 
 

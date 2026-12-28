@@ -61,6 +61,7 @@ const en = {
   "log.create": "Created",
   "log.delete": "Deleted",
   "log.empty": "Nothing has happened yet",
+  "log.field.last_action": "Last action",
   "log.field.link": "Link",
   "log.field.password": "Password",
   "log.ip": "IP address",

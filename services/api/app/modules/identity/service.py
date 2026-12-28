@@ -47,7 +47,6 @@ create_reset_token = accounts.create_reset_token
 administrators_of = repository.administrators_of
 administrator_role = repository.administrator_role
 get_me = accounts.get_me
-sign_out = accounts.sign_out
 permissions_of = accounts.permissions_of
 
 

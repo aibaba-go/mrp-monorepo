@@ -2,10 +2,10 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.core.access import Access, database, requires
 from app.core.action_log import Action
@@ -22,6 +22,11 @@ Reader = Annotated[Access, Depends(requires("members", "read"))]
 Day = Annotated[date, Field(ge=date(1900, 1, 1), le=date(2999, 12, 31))]
 
 
+_ACTIONS = frozenset(get_args(Action.__value__))
+# After going back to an earlier version the log may have actions that it does not know yet.
+KnownAction = Annotated[Action, BeforeValidator(lambda a: a if a in _ACTIONS else "update")]
+
+
 class LogEntry(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -29,7 +34,7 @@ class LogEntry(BaseModel):
     at: datetime
     actor_kind: Literal["member", "operator", "system"]
     actor_name: str | None = Field(description="Empty for operators of the platform")
-    action: Action
+    action: KnownAction
     record_kind: RecordKind
     record_id: uuid.UUID
     record_name: str = Field(description="preset:<code> for a preset role that has no own name")
