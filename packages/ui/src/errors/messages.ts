@@ -1,0 +1,57 @@
+import { ApiError, type MessageKey } from "@mrp/api-client";
+
+import { createUseT, type Catalog } from "../i18n/catalog";
+
+/** A text for every reason that an answer can give (AC-COM-29): without one, this file does not
+ * compile. Say what happened and, where it helps, what to do. */
+export const errorCatalog: Catalog<MessageKey> = {
+  en: {
+    "error.administrator_exists":
+      "This company already has an administrator, who can invite further people.",
+    "error.administrator_role": "The administrator role always has every permission.",
+    "error.already_invited":
+      "This email address already has an open invitation. Create a new link for it in the list.",
+    "error.already_member": "This person is already a member of this company.",
+    "error.company_required": "No company is chosen. Open the start page and choose one.",
+    "error.conflict": "Somebody else changed this at the same moment. Try again.",
+    "error.cross_site": "This request did not come from a page of this system.",
+    "error.email_unavailable": "This system cannot send email at the moment.",
+    "error.forbidden": "Your role does not allow this.",
+    "error.http": "The server did not accept this request.",
+    "error.internal": "Something went wrong on the server.",
+    "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
+    "error.last_administrator": "A company needs at least one active administrator.",
+    "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
+    "error.method_not_allowed": "The server did not accept this request.",
+    "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",
+    "error.name_taken": "This name is already in use.",
+    "error.network": "Cannot reach the server. Check your internet connection.",
+    "error.not_found": "This does not exist, or it was deleted.",
+    "error.not_signed_in": "Your session has ended. Sign in again.",
+    "error.other_account": "This invitation is for another account.",
+    "error.own_role": "You cannot change your own role.",
+    "error.password.common": "Too many people use this password. Choose another one.",
+    "error.password.length": "A password has {minimum} to {maximum} characters.",
+    "error.password.same_as_name": "The password must differ from your email and company name.",
+    "error.role_in_use":
+      "Members or open invitations still use this role. Give them another role first.",
+    "error.sign_in_first": "Sign in to your account first.",
+    "error.too_many_attempts": "Too many failed attempts. Try again in 15 minutes.",
+    "error.unavailable": "The system is not available right now. Try again in a moment.",
+    "error.validation": "Check this value.",
+    "error.wrong_password": "This is not your current password.",
+  },
+  th: {},
+  zh: {},
+};
+
+const useErrorT = createUseT(errorCatalog);
+
+/** Turns whatever was thrown into a sentence for the person. */
+export function useErrorText(): (error: unknown) => string {
+  const t = useErrorT();
+  return (error) =>
+    error instanceof ApiError && error.messageKey in errorCatalog.en
+      ? t(error.messageKey, error.details)
+      : t("error.internal");
+}

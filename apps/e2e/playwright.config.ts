@@ -10,5 +10,6 @@ export default defineConfig({
     locale: "en-US",
     ignoreHTTPSErrors: true, // the CI stack uses Caddy's own certificate authority
     trace: "retain-on-failure",
+    actionTimeout: 10_000,
   },
 });

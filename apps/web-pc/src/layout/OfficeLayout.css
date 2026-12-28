@@ -1,0 +1,6 @@
+.companies {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin-top: 16px;
+}

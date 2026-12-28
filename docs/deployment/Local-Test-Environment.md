@@ -3,8 +3,8 @@ doc_id: DEP-001
 title: "本机测试环境"
 type: guide
 status: active
-version: 1.1.0
-updated: 2026-12-28
+version: 1.2.0
+updated: 2026-12-29
 doc_source: manual
 ---
 
@@ -53,7 +53,9 @@ pnpm deploy:local
 docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <用户名>
 ```
 
-把 `create` 换成 `set-password`、`disable`、`enable`，可重设口令、停用、恢复。
+把 `create` 换成 `set-password`、`disable`、`enable`，可重设口令、停用、恢复。本地开发环境用 `node scripts/dev/local-api.mjs operator create <用户名>`。
+
+登录平台后台后，在“Companies”页开通公司，把邀请链接交给对方（没有发信服务时不会自动发邮件）。对方打开链接，建立账号后进入办公端。
 
 ## 与正式测试服务器的差别
 
@@ -67,6 +69,7 @@ docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.2.0 | 2026-12-29 | 说明如何开通公司 |
 | 1.1.0 | 2026-12-28 | 增加平台运营账号 |
 | 1.0.1 | 2026-12-28 | 部署脚本自动补充缺少的口令 |
 | 1.0.0 | 2026-12-27 | 初版 |

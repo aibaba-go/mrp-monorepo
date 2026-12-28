@@ -312,3 +312,45 @@ async def test_ac_iam_40_viewer_can_only_read(api):
     change = await bob.inside(a, "PATCH", f"/members/{member}", {"status": "inactive"})
     assert code_of(change) == FORBIDDEN
     assert await emails(ann, a) == [ANN, BOB]
+
+
+async def assignable(person, company) -> list[str]:
+    response = await person.inside(company, "GET", "/roles/assignable")
+    assert response.status_code == 200, response.text
+    assert all("permissions" not in role for role in response.json())
+    return sorted(role["preset"] or role["name"] for role in response.json())
+
+
+async def test_ac_iam_56_assignable_roles_without_seeing_roles(api):
+    company, ann = await api.company("A", ANN)
+    await custom_role(ann, company, "Remover", ["members:delete"])
+    inviter = await custom_role(ann, company, "Inviter", ["members:create"])
+    bob = await api.add(company, ann, BOB, inviter)
+    found = await assignable(bob, company)
+    assert "Inviter" in found and "sales" in found
+    assert "administrator" not in found and "Remover" not in found
+    assert code_of(await bob.inside(company, "GET", "/roles")) == FORBIDDEN
+    # exactly these are accepted in an invitation
+    for role in (await ann.inside(company, "GET", "/roles")).json():
+        body = {"email": f"{role['id']}@example.com", "role_id": role["id"]}
+        invited = await bob.inside(company, "POST", "/invitations", body)
+        name = role["preset"] or role["name"]
+        assert (invited.status_code == 201) == (name in found), name
+
+
+async def test_ac_iam_57_assignable_roles_need_a_permission(api):
+    company, ann = await api.company("A", ANN)
+    bob = await api.add(company, ann, BOB, "viewer")
+    assert code_of(await bob.inside(company, "GET", "/roles/assignable")) == FORBIDDEN
+    changer = await custom_role(ann, company, "Changer", ["members:update"])
+    eve = await api.add(company, ann, EVE, changer)
+    assert "sales" in await assignable(eve, company)
+
+
+async def test_ac_iam_58_assignable_roles_of_this_company_only(api):
+    a, ann = await api.company("A", ANN)
+    b, bob = await api.company("B", BOB)
+    await api.add(b, bob, ANN, "administrator")
+    await custom_role(ann, b, "Night shift", [])
+    assert "Night shift" in await assignable(ann, b)
+    assert "Night shift" not in await assignable(ann, a)

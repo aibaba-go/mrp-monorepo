@@ -7,7 +7,8 @@ import { afterEach } from "vitest";
 if (!window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      // jsdom never ends an animation, so dialogs would stay
+      matches: query === "(prefers-reduced-motion: reduce)",
       media: query,
       onchange: null,
       addListener: () => {},

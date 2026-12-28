@@ -112,6 +112,8 @@ jobs:
     timeout-minutes: 25
     env:
       IMAGE_TAG: ci
+      HTTP_PORT: 18080
+      HTTPS_PORT: 18443
     steps:
       - uses: actions/checkout@v4
       - name: build images
@@ -132,11 +134,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter "@mrp/e2e..."
       - run: pnpm --filter @mrp/e2e exec playwright install --with-deps chromium
-      - name: both applications in a browser (AC-PLAT-11, 12, 13)
+      - name: both applications in a browser
         run: pnpm --filter @mrp/e2e e2e
         env:
           E2E_APP_URL: https://app.localhost:18443
           E2E_ADMIN_URL: https://admin.localhost:18443
+          E2E_CLI: docker compose --project-directory temp/stack --project-name mrp-stack exec -T mrp-be-api-1 python -m app.cli
       - name: logs on failure
         if: failure()
         working-directory: temp/stack

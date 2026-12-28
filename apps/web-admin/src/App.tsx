@@ -1,11 +1,14 @@
 import { AppProviders } from "@mrp/ui";
+import { createBrowserRouter, RouterProvider } from "react-router";
 
-import { HomePage } from "./features/home";
+import { routes } from "./routes";
+
+const router = createBrowserRouter(routes);
 
 export function App() {
   return (
     <AppProviders>
-      <HomePage />
+      <RouterProvider router={router} />
     </AppProviders>
   );
 }

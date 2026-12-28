@@ -1,50 +1,181 @@
-import { useLanguage } from "@mrp/ui";
-import { act, render, screen } from "@testing-library/react";
+import type { components } from "@mrp/api-client";
+import {
+  cleanUp,
+  FakeBackend,
+  openApp,
+  refusal,
+  signInAs,
+  startFresh,
+  type Handler,
+} from "@mrp/ui/test/app";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { vi } from "vitest";
 
-import { App } from "./App";
-import { catalog } from "./i18n";
+import { routes } from "./routes";
 
-function backend(answer: () => Promise<Response>) {
-  const fetch = vi.fn(answer);
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
+beforeEach(startFresh);
+afterEach(cleanUp);
 
-const ready = async () =>
-  Response.json({ status: "ok", version: "abc123", database: "ok", draining: false });
+const OPS = { username: "ops" };
+const open = (path = "/") => openApp(routes, path);
+const signIn = () => signInAs("User name", "ops");
+const backend = (handlers: Record<string, Handler> = {}) =>
+  new FakeBackend([OPS], handlers, "/admin");
+const press = async (name: string) =>
+  userEvent.click(await screen.findByRole("button", { name }));
+const inDialog = async () => within(await screen.findByRole("dialog"));
 
-beforeEach(() => act(() => useLanguage.getState().setLang("en")));
-afterEach(() => vi.unstubAllGlobals());
-
-it("AC-PLAT-11 shows that the system runs, and its version", async () => {
-  backend(ready);
-  render(<App />);
-  expect(await screen.findByText("The system is running")).toBeInTheDocument();
-  expect(screen.getByText("Version abc123")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(catalog.en["home.title"]);
-  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-});
-
-it("AC-PLAT-12 says that the server cannot be reached, and Retry recovers", async () => {
-  const fetch = backend(async () => {
-    throw new TypeError("Failed to fetch");
+/** Company A waits for its administrator, company B has one. */
+function withCompanies() {
+  let companies: components["schemas"]["Company"][] = [
+    {
+      id: "a",
+      name: "Company A",
+      status: "active",
+      created_at: "2026-12-30T18:00:00Z", // the 31st in Thailand
+      administrator_joined: false,
+    },
+  ];
+  companies.push({ ...companies[0]!, id: "b", name: "Company B", administrator_joined: true });
+  const link = (n: number) => ({ link: `http://x/invitation#token=${n}`, email_sent: false });
+  const fake = backend({
+    "GET /admin/companies": () => companies,
+    "POST /admin/companies": ({ body }: { body: { name: string } }) => {
+      companies = [...companies, { ...companies[0]!, id: "c", name: body.name }];
+      return { id: "c", invitation: link(1) };
+    },
+    "POST /admin/companies/a/invitation": () => link(2),
+    "POST /admin/companies/a/suspend": () => void (companies[0]!.status = "suspended"),
+    "POST /admin/companies/a/resume": () => void (companies[0]!.status = "active"),
   });
-  render(<App />);
-  expect(await screen.findByText("Cannot reach the server")).toBeInTheDocument();
-  fetch.mockImplementation(ready);
-  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("The system is running")).toBeInTheDocument();
+  fake.me = OPS;
+  return fake;
+}
+const row = async (name: string) =>
+  within((await screen.findByRole("cell", { name })).closest("tr")!);
+
+it("signs in and out", async () => {
+  withCompanies().me = null;
+  const app = open();
+  await signIn();
+  await row("Company A");
+  await userEvent.click(screen.getByRole("button", { name: "ops" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Sign out" }));
+  await waitFor(() => expect(app.left).toEqual(["/sign-in"]));
 });
 
-it("AC-PLAT-13 switches the whole page to Thai", async () => {
-  backend(ready);
-  render(<App />);
-  await screen.findByText("The system is running");
-  await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
-  await userEvent.click(await screen.findByTitle("ไทย"));
-  expect(await screen.findByText("ระบบทำงานปกติ")).toBeInTheDocument();
-  expect(document.documentElement.lang).toBe("th");
-  expect(localStorage.getItem("mrp.lang")).toBe("th");
+it("AC-ADM-12 opens a company", async () => {
+  withCompanies();
+  open();
+  await press("Open company");
+  let dialog = await inDialog();
+  await userEvent.type(dialog.getByLabelText("Company name"), "ทดสอบ");
+  await userEvent.type(dialog.getByLabelText("Email of the administrator"), "ann@example.com");
+  await userEvent.click(dialog.getByRole("button", { name: "Open company" }));
+  expect(await screen.findByText(/No email was sent.*ann@example.com/)).toBeInTheDocument();
+  dialog = await inDialog();
+  expect(dialog.getByLabelText("Link")).toHaveValue("http://x/invitation#token=1");
+  expect(dialog.getByText(/After closing you cannot see it again/)).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+  expect((await row("ทดสอบ")).getByText("Not joined yet")).toBeInTheDocument();
+  expect((await row("ทดสอบ")).getByText("2026-12-31")).toBeInTheDocument();
+});
+
+it("AC-ADM-13 invites again only where nobody has joined", async () => {
+  withCompanies();
+  open();
+  await row("Company B");
+  expect(screen.queryByRole("button", { name: "New invitation: Company B" })).toBeNull();
+  await press("New invitation: Company A");
+  const dialog = await inDialog();
+  await userEvent.type(dialog.getByLabelText("Email of the administrator"), "ann@example.com");
+  await userEvent.click(dialog.getByRole("button", { name: "New invitation" }));
+  expect(await screen.findByLabelText("Link")).toHaveValue("http://x/invitation#token=2");
+});
+
+it("AC-ADM-14 suspends after asking, and resumes", async () => {
+  withCompanies();
+  open();
+  await press("Suspend: Company A");
+  const dialog = await inDialog();
+  expect(dialog.getByText("Suspend Company A?")).toBeInTheDocument();
+  expect(dialog.getByText(/No member.*from this moment.*All data stays/)).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole("button", { name: "Suspend" }));
+  expect(await screen.findByText("Suspended")).toBeInTheDocument();
+  await press("Resume: Company A");
+  await userEvent.click((await inDialog()).getByRole("button", { name: "Resume" }));
+  await waitFor(() => expect(screen.queryByText("Suspended")).toBeNull());
+  expect((await row("Company A")).getByText("Active")).toBeInTheDocument();
+});
+
+it("AC-ADM-15 offers no way to a customer's data", async () => {
+  withCompanies();
+  open();
+  await row("Company A");
+  const menu = within(screen.getByRole("navigation"));
+  expect(menu.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "Companies",
+    "Password reset",
+  ]);
+  expect(within(screen.getByRole("table")).queryAllByRole("link")).toEqual([]);
+  expect((await row("Company B")).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Suspend",
+  ]);
+});
+
+it("AC-ADM-16 keeps what was typed when the session has ended", async () => {
+  const fake = withCompanies();
+  open();
+  await press("Open company");
+  await userEvent.type(await screen.findByLabelText("Company name"), "Siam");
+  await userEvent.type(screen.getByLabelText("Email of the administrator"), "ann@example.com");
+  fake.me = null;
+  await userEvent.click((await inDialog()).getByRole("button", { name: "Open company" }));
+  await screen.findByText("Sign in to continue");
+  await signIn();
+  await waitFor(() => expect(screen.queryByText("Sign in to continue")).toBeNull());
+  expect(screen.getByLabelText("Company name")).toHaveValue("Siam");
+  expect(screen.getByLabelText("Email of the administrator")).toHaveValue("ann@example.com");
+  expect(screen.queryByRole("cell", { name: "Siam" })).toBeNull();
+});
+
+it("AC-ADM-17 creates a link for a new password", async () => {
+  const fake = backend({
+    "POST /admin/password-reset": ({ body }: { body: { email: string } }) =>
+      body.email === "ann@example.com"
+        ? { link: "http://x/new-password#token=3" }
+        : refusal(404, "not_found"),
+  });
+  fake.me = OPS;
+  open("/password-reset");
+  expect(await screen.findByText("First make sure who is asking")).toBeInTheDocument();
+  const email = screen.getByLabelText("Email of the account");
+  await userEvent.type(email, "nobody@example.com");
+  await press("Create link");
+  expect(await screen.findByText("There is no account with this email.")).toBeInTheDocument();
+  await userEvent.clear(email);
+  await userEvent.type(email, "ann@example.com");
+  await press("Create link");
+  expect(await screen.findByLabelText("Link")).toHaveValue("http://x/new-password#token=3");
+  await press("Close");
+  await waitFor(() => expect(screen.queryByLabelText("Link")).toBeNull());
+});
+
+describe("the status page", () => {
+  it("AC-PLAT-11 shows version and state without signing in", async () => {
+    const fake = backend();
+    open("/status");
+    expect(await screen.findByText("The system is running")).toBeInTheDocument();
+    expect(screen.getByText("Version abc123")).toBeInTheDocument();
+    expect(fake.count("GET /admin/me")).toBe(0);
+  });
+
+  it("AC-PLAT-13 is in the chosen language", async () => {
+    backend();
+    open("/status");
+    await userEvent.click(await screen.findByRole("combobox", { name: "Language" }));
+    await userEvent.click(await screen.findByTitle("ไทย"));
+    expect(await screen.findByText("ระบบทำงานปกติ")).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("th");
+  });
 });

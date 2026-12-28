@@ -3,6 +3,7 @@
 Every endpoint uses exactly one of these dependencies, or is listed as public:
 
     requires("members", "update")   a member of the company in X-Tenant-Id, with this permission
+    requires_any("a:read", "b:read")   the same, with at least one of these permissions
     signed_in                       a customer account, without a company
     operator_only                   a platform operator
 
@@ -92,8 +93,10 @@ async def operator_only(
 
 
 def requires(resource: str, action: str) -> Callable[..., Awaitable[Access]]:
-    permission = f"{resource}:{action}"
+    return requires_any(f"{resource}:{action}")
 
+
+def requires_any(*permissions: str) -> Callable[..., Awaitable[Access]]:
     async def dependency(
         request: Request,
         principal: Annotated[Principal, Depends(signed_in)],
@@ -110,11 +113,11 @@ def requires(resource: str, action: str) -> Callable[..., Awaitable[Access]]:
         if access is None:  # unknown, suspended or not a member: the same answer
             raise not_found()
         enter_company(tenant_id)
-        if permission not in access.permissions:
+        if access.permissions.isdisjoint(permissions):
             raise AppError(403, "forbidden", "error.forbidden")
         return access
 
-    dependency.permission = permission  # type: ignore[attr-defined]  # read by the test
+    dependency.permissions = frozenset(permissions)  # type: ignore[attr-defined]  # read by the test
     return dependency
 
 

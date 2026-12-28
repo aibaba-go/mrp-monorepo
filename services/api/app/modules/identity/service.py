@@ -67,10 +67,14 @@ def _conflict(code: str) -> AppError:
     return AppError(409, code, f"error.{code}")
 
 
-def _check_not_above(actor: Access, role: Role) -> None:
-    if not accounts.permissions_of(role) <= actor.permissions or (
+def _is_above(actor: Access, role: Role) -> bool:
+    return not accounts.permissions_of(role) <= actor.permissions or (
         role.is_administrator and not actor.is_administrator
-    ):
+    )
+
+
+def _check_not_above(actor: Access, role: Role) -> None:
+    if _is_above(actor, role):
         raise _forbidden("more_rights_than_own")
 
 
@@ -160,6 +164,10 @@ async def create_role(
         return role
     except IntegrityError:
         raise _conflict("name_taken") from None
+
+
+async def list_assignable_roles(database: Database, actor: Access) -> list[Role]:
+    return [role for role in await list_roles(database) if not _is_above(actor, role)]
 
 
 async def _editable_role(db: AsyncSession, actor: Access, role_id: uuid.UUID) -> Role:

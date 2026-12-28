@@ -1,23 +1,30 @@
 import { expect, it } from "vitest";
 
-import { catalogProblems, translate } from "./catalog";
+import { errorCatalog } from "../errors/messages";
+import { checkCatalog } from "../test/translations";
+import { catalogProblems, missingTranslations, translate, type Catalog } from "./catalog";
 import { uiCatalog } from "./messages";
 
 it("the shared texts are complete", () => {
-  expect(catalogProblems(uiCatalog)).toEqual([]);
+  checkCatalog(uiCatalog);
+  checkCatalog(errorCatalog);
 });
 
-it("AC-PLAT-14 a missing translation is reported by name", () => {
-  expect(
-    catalogProblems({
-      en: { save: "Save", rows: "{n} rows" },
-      th: { rows: "แถว" },
-      zh: { save: " ", rows: "{n} 行", old: "旧" },
-    }),
-  ).toEqual([
-    "th: save: missing",
+const incomplete: Catalog<string> = {
+  en: { save: "Save", rows: "{n} rows" },
+  th: { rows: "แถว" },
+  zh: { save: " ", rows: "{n} 行", old: "旧" },
+};
+
+it("AC-PLAT-14 English is shown where a translation is missing, and the check names it", () => {
+  expect(translate(incomplete, "th", "save")).toBe("Save");
+  expect(translate(incomplete, "zh", "save")).toBe("Save");
+  expect(missingTranslations(incomplete)).toEqual(["th: save", "zh: save"]);
+});
+
+it("reports texts that are wrong in any case", () => {
+  expect(catalogProblems(incomplete)).toEqual([
     "th: rows: placeholders differ",
-    "zh: save: missing",
     "zh: old: not in English",
   ]);
 });

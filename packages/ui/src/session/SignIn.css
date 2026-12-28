@@ -1,0 +1,44 @@
+.entry-page {
+  min-height: 100vh;
+}
+
+.entry-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+}
+
+.entry-page__brand {
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.entry-page__main {
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.entry-page__card {
+  width: 100%;
+  max-width: 420px;
+  box-shadow: var(--shadow-sm);
+}
+
+.entry-page__title.ant-typography {
+  margin: 0 0 24px;
+  font-size: 22px;
+  line-height: 32px;
+}
+
+@media (max-width: 480px) {
+  .entry-page__header {
+    padding: 12px 16px;
+  }
+
+  .entry-page__main {
+    padding: 16px;
+  }
+}

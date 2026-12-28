@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+const APP = process.env.E2E_APP_URL ?? "http://127.0.0.1:5184";
 const APPS = {
-  "web-pc": process.env.E2E_APP_URL ?? "http://127.0.0.1:5184",
-  "web-admin": process.env.E2E_ADMIN_URL ?? "http://127.0.0.1:5185",
+  "web-pc": `${APP}/status`,
+  "web-admin": `${process.env.E2E_ADMIN_URL ?? "http://127.0.0.1:5185"}/status`,
 };
 
 for (const [app, url] of Object.entries(APPS)) {
-  test(`${app}: AC-PLAT-11 the home page shows that the system runs`, async ({ page }) => {
+  test(`${app}: AC-PLAT-11 the status page shows that the system runs`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {

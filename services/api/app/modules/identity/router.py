@@ -14,6 +14,7 @@ from app.core.access import (
     database,
     delete_cookie,
     requires,
+    requires_any,
     same_site,
     set_cookie,
     signed_in,
@@ -172,6 +173,18 @@ async def list_roles(db: Db) -> list[schemas.RoleDetails]:
         )
         for role in found
     ]
+
+
+@roles.get("/assignable", operation_id="listAssignableRoles")
+async def list_assignable_roles(
+    actor: Annotated[
+        Access, Depends(requires_any("members:create", "members:update", "members:delete"))
+    ],
+    db: Db,
+) -> list[schemas.RoleSummary]:
+    """The roles this member may give to others, and whose members they may act on (FR-IAM-20)."""
+    found = await service.list_assignable_roles(db, actor)
+    return [schemas.RoleSummary.model_validate(role) for role in found]
 
 
 @roles.post("", operation_id="createRole", status_code=201)
