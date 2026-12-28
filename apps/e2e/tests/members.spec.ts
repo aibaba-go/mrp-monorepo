@@ -283,12 +283,11 @@ test("AC-ADM-18, 24 an operator enters a company, changes a role and leaves", as
   const office = await newPage(browser);
   await createAccount(office, await openCompany(ops, company, ann.email), ann);
 
-  // the stack in CI does not know its port
-  await ops.route("**/companies/*/visit", async (route) => {
-    const response = await route.fetch();
-    const { pathname, hash } = new URL(((await response.json()) as { link: string }).link);
-    await route.fulfill({ response, json: { link: APP + pathname + hash } });
-  });
+  // the stack in CI does not know its port; the browser takes the part behind "#" along
+  await ops.context().route(
+    ({ origin, pathname }) => pathname === "/visit" && origin !== new URL(APP).origin,
+    (route) => route.fulfill({ status: 302, headers: { location: `${APP}/visit` } }),
+  );
   const opened = ops.context().waitForEvent("page");
   await ops.getByRole("button", { name: `Enter: ${company}` }).click();
   const visit = await opened;
