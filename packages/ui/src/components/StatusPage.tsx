@@ -13,7 +13,7 @@ export interface StatusPageProps {
   fetchStatus: () => Promise<BackendStatus>;
 }
 
-/** The first page of both applications until login exists: is the system up? (FR-PLAT-06) */
+/** Is the system up? Open to everybody, at /status (FR-PLAT-06). */
 export function StatusPage({ title, fetchStatus }: StatusPageProps) {
   const t = useUiT();
   const { data, isFetching, refetch } = useQuery({

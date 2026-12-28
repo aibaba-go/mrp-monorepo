@@ -10,14 +10,18 @@ const NAMES: { value: Lang; label: string }[] = [
   { value: "zh", label: "中文" },
 ];
 
-export function LanguageSwitch() {
+/** `onChosen`: what else a choice does, e.g. saving it in the account. */
+export function LanguageSwitch({ onChosen }: { onChosen?: (lang: Lang) => void }) {
   const t = useUiT();
   const { lang, setLang } = useLanguage();
   return (
     <Select<Lang>
       aria-label={t("language")}
       value={lang}
-      onChange={setLang}
+      onChange={(chosen) => {
+        setLang(chosen);
+        onChosen?.(chosen);
+      }}
       options={NAMES}
       style={{ width: 112 }}
     />

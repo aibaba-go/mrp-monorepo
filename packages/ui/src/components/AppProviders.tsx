@@ -7,7 +7,11 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { loadChineseFont } from "../fonts";
 import { useLanguage } from "../i18n/language";
-import { theme } from "../theme";
+import { theme as base } from "../theme";
+
+// People who switched animations off in their system get none here either.
+const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const theme = { ...base, token: { ...base.token, motion } };
 
 const LOCALES = { th: thTH, en: enUS, zh: zhCN };
 
@@ -15,7 +19,13 @@ const LOCALES = { th: thTH, en: enUS, zh: zhCN };
 export function AppProviders({ children }: { children: ReactNode }) {
   const lang = useLanguage((s) => s.lang);
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // No request without a person behind it: it would keep the session alive (plan W3).
+          queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
+        },
+      }),
   );
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -1,0 +1,72 @@
+import { call, getBackendStatus } from "@mrp/api-client";
+import { ErrorPanel, SignOutPage, StatusPage } from "@mrp/ui";
+import { useRouteError, type RouteObject } from "react-router";
+
+import { HomePage } from "../features/home";
+import { SignInPage } from "../features/identity";
+import { useT } from "../i18n";
+import {
+  Allowed,
+  CompaniesPage,
+  CompanyLayout,
+  NotFoundPage,
+  PersonLayout,
+  SignedIn,
+} from "../layout/OfficeLayout";
+import { api } from "../services";
+
+const signOut = () => call(api.POST("/api/v1/auth/sign-out"));
+
+function Status() {
+  const t = useT();
+  return <StatusPage title={t("statusPage.title")} fetchStatus={() => getBackendStatus(api)} />;
+}
+
+/** A page that crashed, or whose code could not be loaded after a new version was deployed. */
+function PageCrashed() {
+  return <ErrorPanel error={useRouteError()} retry={() => window.location.reload()} />;
+}
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <PageCrashed />,
+    children: [
+      { path: "/status", element: <Status /> },
+      { path: "/sign-in", element: <SignInPage /> },
+      { path: "/sign-out", element: <SignOutPage signOut={signOut} /> },
+      {
+        element: <SignedIn />,
+        children: [
+          {
+            element: <PersonLayout />,
+            children: [
+              { path: "/", element: <CompaniesPage /> },
+              { path: "*", element: <NotFoundPage /> },
+            ],
+          },
+          {
+            path: "/c/:companyId",
+            element: <CompanyLayout />,
+            children: [
+              { index: true, element: <HomePage /> },
+              {
+                path: "settings/members",
+                lazy: async () => {
+                  const { MembersPage } = await import("../features/identity/MembersPage");
+                  return {
+                    element: (
+                      <Allowed permission="members:read">
+                        <MembersPage />
+                      </Allowed>
+                    ),
+                  };
+                },
+              },
+              { path: "*", element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];

@@ -1,0 +1,90 @@
+.shell.ant-layout {
+  min-height: 100vh;
+}
+
+.shell__skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.shell__skip:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 10;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+.shell__side.ant-layout-sider {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.shell__side .ant-menu {
+  border-inline-end: 0;
+}
+
+.shell__brand {
+  height: 56px;
+  padding: 0 16px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 56px;
+}
+
+.shell__bar.ant-layout-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 16px;
+  line-height: normal;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.shell__place {
+  flex: 1;
+  min-width: 0;
+}
+
+.shell__name {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell__page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  padding: 24px;
+}
+
+.shell__page:focus {
+  outline: none;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: 16px;
+}
+
+.page-header__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}

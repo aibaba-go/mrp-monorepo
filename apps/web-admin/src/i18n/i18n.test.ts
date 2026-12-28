@@ -1,7 +1,5 @@
-import { catalogProblems } from "@mrp/ui";
+import { checkCatalog } from "@mrp/ui/test/translations";
 
 import { catalog } from ".";
 
-it("AC-PLAT-14 every text has Thai, English and Chinese", () => {
-  expect(catalogProblems(catalog)).toEqual([]);
-});
+it("the texts of this application are complete", () => checkCatalog(catalog));
