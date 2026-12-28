@@ -12,7 +12,7 @@ from typing import Any, Literal
 from sqlalchemy import DateTime, Index, Text, Uuid, event, func, insert, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, ORMExecuteState, SessionTransaction, mapped_column
 
 from app.core.actor import Actor, actor_var, ip_var
 from app.core.db import Base, CompanySession
@@ -113,10 +113,11 @@ async def last_change(
 # ---- the check at the end of each transaction
 
 
-@event.listens_for(CompanySession, "after_begin")
-def _start(session: CompanySession, *_: Any) -> None:
-    session.info.pop("recorded", None)
-    session.info.pop("changed_table", None)
+@event.listens_for(CompanySession, "after_transaction_end")
+def _forget(session: CompanySession, transaction: SessionTransaction) -> None:
+    if transaction.parent is None:  # not a savepoint
+        session.info.pop("recorded", None)
+        session.info.pop("changed_table", None)
 
 
 @event.listens_for(CompanySession, "after_flush")
@@ -129,6 +130,15 @@ def _notice(session: CompanySession, _context: Any) -> None:
     for obj in touched:
         if getattr(obj, "needs_record", False):
             session.info["changed_table"] = obj.__tablename__
+
+
+@event.listens_for(CompanySession, "do_orm_execute")
+def _notice_bulk(state: ORMExecuteState) -> None:
+    """UPDATE, DELETE and INSERT statements, which no flush shows."""
+    if state.is_select or state.bind_mapper is None:
+        return
+    if getattr(state.bind_mapper.class_, "needs_record", False):
+        state.session.info["changed_table"] = state.bind_mapper.class_.__tablename__
 
 
 @event.listens_for(CompanySession, "before_commit")

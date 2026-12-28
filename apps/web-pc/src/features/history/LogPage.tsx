@@ -40,6 +40,10 @@ const FIELDS: Record<string, TextKey> = {
 };
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
+/** Somebody can write anything into an address. */
+const known = <K extends string>(all: Record<K, unknown>, value?: string): K | undefined =>
+  value && value in all ? (value as K) : undefined;
+
 /** PG-IAM-08: who did what (FR-IAM-22). */
 export function LogPage() {
   const t = useT();
@@ -48,10 +52,15 @@ export function LogPage() {
   const { page, filters, filter } = state;
   const moment = useMoment();
   const text = useValueText();
+  const query = {
+    ...filters,
+    page,
+    action: known(ACTIONS, filters.action),
+    kind: known(KINDS, filters.kind),
+  };
   const log = useQuery({
-    queryKey: key("log", JSON.stringify({ page, ...filters })),
-    queryFn: () =>
-      call(api.GET("/api/v1/action-log", { params: { query: { page, ...filters } } })),
+    queryKey: key("log", JSON.stringify(query)),
+    queryFn: () => call(api.GET("/api/v1/action-log", { params: { query } })),
     placeholderData: keepPreviousData,
   });
   const people = useQuery({
@@ -97,10 +106,10 @@ export function LogPage() {
         {(["since", "until"] as const).map((name) => (
           <label key={name} className="log-filters__day">
             {t(`log.${name}`)}
-            <Input
-              type="date"
-              value={filters[name] ?? ""}
-              onChange={(event) => filter({ [name]: event.target.value || undefined })}
+            <DayField
+              key={filters[name]}
+              value={filters[name]}
+              onChosen={(day) => filter({ [name]: day })}
             />
           </label>
         ))}
@@ -121,14 +130,14 @@ export function LogPage() {
           {
             title: t("log.record"),
             render: (_, { record_kind, record_name }) =>
-              `${t(KINDS[record_kind].label)}: ${text(record_name)}`,
+              `${t(KINDS[record_kind].label)}: ${text("name", record_name)}`,
           },
           {
             title: t("log.changes"),
             render: (_, { changes }) =>
               Object.entries(changes ?? {}).map(([field, change]) => (
                 <div key={field}>
-                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(change)}
+                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(field, change)}
                 </div>
               )),
           },
@@ -160,22 +169,40 @@ function SearchField(props: { value?: string; onSearch: (q?: string) => void }) 
   );
 }
 
+/** Counts when the field is left or with Enter: while a year is typed, 0002 is a date as well. */
+function DayField(props: { value?: string; onChosen: (day?: string) => void }) {
+  const { value = "", onChosen } = props;
+  const [typed, setTyped] = useState(value);
+  const choose = () => typed !== value && onChosen(typed || undefined);
+  return (
+    <Input
+      type="date"
+      min="1900-01-01"
+      max="2999-12-31"
+      value={typed}
+      onChange={(event) => setTyped(event.target.value)}
+      onPressEnter={choose}
+      onBlur={choose}
+    />
+  );
+}
+
 /** Turns what the log has stored into words: codes of preset roles, states and permissions. */
 function useValueText() {
   const t = useT();
-  const single = (value: unknown): string => {
+  const single = (field: string, value: unknown): string => {
     if (typeof value !== "string") return value == null ? "–" : String(value);
     if (value.startsWith("preset:")) return roleName(t, { name: null, preset: value.slice(7) });
-    if (value === "active" || value === "inactive" || value === "suspended")
-      return t(`status.${value}`);
-    return value;
+    return field === "status" ? t(`status.${value}` as TextKey) : value;
   };
-  return (value: unknown): string => {
+  return (field: string, value: unknown): string => {
     if (value === null) return t("log.changed");
-    if (!Array.isArray(value)) return single(value);
+    if (!Array.isArray(value)) return single(field, value);
     const [before, after] = value as [unknown, unknown];
     if (!Array.isArray(after))
-      return before == null ? single(after) : `${single(before)} → ${single(after)}`;
+      return before == null
+        ? single(field, after)
+        : `${single(field, before)} → ${single(field, after)}`;
     const old = Array.isArray(before) ? (before as string[]) : [];
     const added = (after as string[]).filter((item) => !old.includes(item));
     const removed = old.filter((item) => !after.includes(item));

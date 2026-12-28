@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.exc import ProgrammingError
 
 from app.core.db import create_engine
@@ -272,3 +272,38 @@ async def test_ac_iam_71_only_this_company(api):
     assert len(await entries(ann, b, q="Only")) == 1
     people = (await ann.inside(a, "GET", "/action-log/people")).json()
     assert [p["name"] for p in people] == ["Ann"]
+
+
+async def test_odd_filters_are_no_errors(api):
+    a, ann = await api.company("A", ANN)
+    assert (await log(ann, a, q="%00"))["total"] > 0
+    for query in ("until=9999-12-31", "since=0001-01-01", "action=fly", "kind=table"):
+        assert (await ann.inside(a, "GET", f"/action-log?{query}")).status_code == 422
+    assert (await log(ann, a, since="1900-01-01", until="2999-12-31"))["total"] > 0
+
+
+async def test_no_role_can_look_like_a_preset_one(api):
+    a, ann = await api.company("A", ANN)
+    body = {"name": "Preset:sales", "permissions": []}
+    for method, path in (("POST", "/roles"), ("PATCH", f"/roles/{a.roles['sales']}")):
+        refused = await ann.inside(a, method, path, body)
+        assert (refused.status_code, refused.json()["fields"]) == (422, ["name"])
+
+
+async def test_a_replaced_invitation_is_recorded(api):
+    operator = await api.operator()
+    body = {"name": "A", "administrator_email": BOB}
+    a = (await operator.post("/admin/companies", json=body)).json()["id"]
+    again = await operator.post(f"/admin/companies/{a}/invitation", json={"email": ANN})
+    ann = await api.join(again.json()["link"], ANN)
+    assert await entries(ann, a, kind="invitation") == [
+        ("create", "invitation", ANN),
+        ("delete", "invitation", BOB),
+        ("create", "invitation", BOB),
+    ]
+
+
+async def test_bulk_statements_need_an_entry_too(db, companies):
+    with company_scope(companies.a), pytest.raises(RuntimeError, match="role was changed without"):
+        async with db.begin() as session:
+            await session.execute(delete(Role))

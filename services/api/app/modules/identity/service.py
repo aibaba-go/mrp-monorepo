@@ -22,7 +22,7 @@ from app.core.permissions import PERMISSIONS, with_read
 from app.core.versions import check_version
 from app.integrations.email import EmailNotSent, Mailer
 from app.modules.identity import accounts, messages, repository
-from app.modules.identity.models import Invitation, Role
+from app.modules.identity.models import PRESET_LABEL, Invitation, Role
 
 logger = logging.getLogger("app.identity")
 
@@ -167,7 +167,7 @@ async def list_roles(database: Database) -> Sequence[Role]:
 async def create_role(
     database: Database, actor: Access, sent: Submission, name: str, permissions: Iterable[str]
 ) -> Role:
-    role = Role(name=name, permissions=_checked_permissions(actor, permissions))
+    role = Role(name=_checked_name(name), permissions=_checked_permissions(actor, permissions))
     try:
         async with database.begin() as db:
             if (earlier := await earlier_result(db, sent)) is not None:
@@ -191,6 +191,12 @@ async def list_assignable_roles(database: Database, actor: Access) -> list[Role]
 
 def _state(role: Role) -> dict[str, Any]:
     return {"name": role.label, "permissions": list(role.permissions)}
+
+
+def _checked_name(name: str) -> str:
+    if name.lower().startswith(PRESET_LABEL):
+        raise AppError(422, "validation_error", "error.validation", ["name"])
+    return name
 
 
 async def _editable_role(db: AsyncSession, actor: Access, role_id: uuid.UUID, version: int) -> Role:
@@ -219,7 +225,7 @@ async def update_role(
             role = await _editable_role(db, actor, role_id, version)
             before = _state(role)
             if name is not None:
-                role.name = name
+                role.name = _checked_name(name)
             if permissions is not None:
                 role.permissions = _checked_permissions(actor, permissions)
             if differences := changed(before, _state(role)):
@@ -346,7 +352,8 @@ async def invite_first_administrator(db: AsyncSession, tenant_id: uuid.UUID, ema
     if await repository.has_administrator(db, tenant_id):
         raise _conflict("administrator_exists")
     role_id = await repository.administrator_role_id(db, tenant_id)
-    await repository.delete_invitations_of_role(db, tenant_id, role_id)
+    for replaced, old_email in await repository.delete_invitations_of_role(db, tenant_id, role_id):
+        await record(db, "delete", "invitation", replaced, old_email, tenant_id=tenant_id)
     token, token_hash = new_token()
     invitation = Invitation(
         tenant_id=tenant_id,

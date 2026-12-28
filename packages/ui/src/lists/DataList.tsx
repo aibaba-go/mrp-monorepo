@@ -36,7 +36,13 @@ export function DataList<T extends { id: string }>(props: {
           columns={columns}
           loading={query.isPlaceholderData}
           locale={{
-            emptyText: state.filtered ? (
+            emptyText: total > 0 ? (
+              // an old address: the list has become shorter
+              <>
+                <p>{t("list.noPage")}</p>
+                <Button onClick={() => state.toPage(1)}>{t("list.toFirst")}</Button>
+              </>
+            ) : state.filtered ? (
               <>
                 <p>{t("list.nothingFound")}</p>
                 <Button onClick={state.clear}>{t("list.clear")}</Button>

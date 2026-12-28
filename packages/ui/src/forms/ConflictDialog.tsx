@@ -40,6 +40,8 @@ export function ConflictDialog(props: {
       width={640}
       title={t("conflict.title")}
       onCancel={onClose}
+      closable={!keep.pending} // closing would not stop the request
+      keyboard={!keep.pending}
       maskClosable={false}
       footer={[
         <Button key="load" onClick={onLoad} disabled={keep.pending}>

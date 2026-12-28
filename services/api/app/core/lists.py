@@ -62,7 +62,7 @@ async def read_page(
 ) -> tuple[Sequence[Any], int, bool]:
     """(rows, total, whether there are more than that). `row_id` comes last in the order, so
     pages never overlap (AC-COM-02)."""
-    node = search.parse(query.q or "")
+    node = search.parse((query.q or "").replace("\0", ""))  # no text in the database has it
     if node is not None:
         statement = statement.where(search_condition(node, searched))
     sort = query.sort or default_sort

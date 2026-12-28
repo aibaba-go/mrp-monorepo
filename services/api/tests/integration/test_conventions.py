@@ -12,7 +12,7 @@ from app.core.events import Events
 from app.core.jobs.registry import JobRegistry
 from app.core.lists import ListQuery, read_page
 from app.core.numbers import change_series, take_number
-from app.core.once import Submission, submission
+from app.core.once import EVENT_LIFE, Submission, first_time, submission
 from app.core.tenancy import company_scope
 from app.main import create_app
 from app.workers.loop import Worker, WorkerOptions
@@ -244,6 +244,18 @@ async def test_ac_set_04_other_settings(db, demo, orders):
         assert (await names(db, "CO00005"))[1] == 1
 
 
+async def test_used_numbers_never_come_back(db, demo, orders):
+    with company_scope(demo.a):
+        for _ in range(10):
+            await create(db)
+        with pytest.raises(AppError):
+            async with db.begin() as session:
+                await change_series(session, "demo", "CO", 5, 5)
+        async with db.begin() as session:
+            await change_series(session, "demo", "C", 5, 5)  # another prefix: other numbers
+        assert await create(db) == "C00005"
+
+
 async def test_a_number_can_outgrow_its_width(db, demo, orders):
     with company_scope(demo.a):
         async with db.begin() as session:
@@ -375,6 +387,19 @@ async def test_ac_plat_63_a_repeat_has_no_effect(db, demo, listeners, admin_engi
     await listeners.work()
     with company_scope(demo.a):
         assert await results(db) == ["first x", "second x"]
+
+
+async def test_forgetting_old_marks_makes_nobody_wait(db, demo, admin_engine):
+    with company_scope(demo.a):
+        async with db.begin() as session:
+            await first_time(session, "event", uuid.uuid4(), EVENT_LIFE)
+        async with admin_engine.begin() as conn:
+            await conn.execute(
+                text("UPDATE mrp.done_once SET created_at = now() - interval '1 year'")
+            )
+        async with db.begin() as slow, db.begin() as other:
+            assert await first_time(slow, "event", uuid.uuid4(), EVENT_LIFE)
+            assert await asyncio.wait_for(first_time(other, "event", uuid.uuid4(), EVENT_LIFE), 2)
 
 
 def test_submission_scope_names_the_person():

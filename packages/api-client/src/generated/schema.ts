@@ -904,8 +904,8 @@ export interface operations {
             query?: {
                 /** @description ID of a person, "operator" or "system" */
                 actor?: string | null;
-                action?: string | null;
-                kind?: string | null;
+                action?: components["schemas"]["Action"] | null;
+                kind?: components["schemas"]["RecordKind"] | null;
                 since?: string | null;
                 /** @description This day included */
                 until?: string | null;

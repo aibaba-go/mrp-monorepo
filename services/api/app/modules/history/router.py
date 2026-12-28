@@ -18,6 +18,10 @@ Db = Annotated[Any, Depends(database)]
 Reader = Annotated[Access, Depends(requires("members", "read"))]
 
 
+# Far enough from the ends of the calendar for time zones and "the day after".
+Day = Annotated[date, Field(ge=date(1900, 1, 1), le=date(2999, 12, 31))]
+
+
 class LogEntry(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -48,10 +52,10 @@ async def list_action_log(
     actor: Annotated[
         str | None, Query(max_length=40, description='ID of a person, "operator" or "system"')
     ] = None,
-    action: Annotated[str | None, Query(max_length=40)] = None,
-    kind: Annotated[str | None, Query(max_length=40)] = None,
-    since: date | None = None,
-    until: Annotated[date | None, Query(description="This day included")] = None,
+    action: Action | None = None,
+    kind: RecordKind | None = None,
+    since: Day | None = None,
+    until: Annotated[Day | None, Query(description="This day included")] = None,
 ) -> Page[LogEntry]:
     wanted = service.LogFilter(actor, action, kind, since, until)
     rows, total, more = await service.read_log(db, reader, listing, wanted)

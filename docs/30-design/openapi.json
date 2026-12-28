@@ -1035,8 +1035,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 40,
-                  "type": "string"
+                  "$ref": "#/components/schemas/Action"
                 },
                 {
                   "type": "null"
@@ -1052,8 +1051,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 40,
-                  "type": "string"
+                  "$ref": "#/components/schemas/RecordKind"
                 },
                 {
                   "type": "null"

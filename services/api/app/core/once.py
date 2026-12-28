@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    and_,
     delete,
     func,
     select,
@@ -60,8 +61,17 @@ async def first_time(
     content_hash: bytes | None = None,
 ) -> bool:
     """True once for each key; also forgets the old keys of this scope."""
-    old = delete(DoneOnce).where(DoneOnce.scope == scope, DoneOnce.created_at < func.now() - keep)
-    await db.execute(old, execution_options={"synchronize_session": False})
+    # Skips what another transaction is cleaning already, so nobody waits for its end; except
+    # for this key itself, which must be gone when it is too old.
+    old = (
+        select(DoneOnce.id)
+        .where(DoneOnce.scope == scope, DoneOnce.created_at < func.now() - keep)
+        .with_for_update(skip_locked=True)
+    )
+    this = (DoneOnce.scope == scope, DoneOnce.key == key, DoneOnce.created_at < func.now() - keep)
+    for expired in (DoneOnce.id.in_(old), and_(*this)):
+        statement = delete(DoneOnce).where(expired)
+        await db.execute(statement, execution_options={"synchronize_session": False})
     statement = (
         insert(DoneOnce)
         .values(scope=scope, key=key, content_hash=content_hash)

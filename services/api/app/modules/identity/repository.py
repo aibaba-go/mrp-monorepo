@@ -140,10 +140,14 @@ async def administrator_role_id(db: AsyncSession, tenant_id: uuid.UUID) -> uuid.
 
 async def delete_invitations_of_role(
     db: AsyncSession, tenant_id: uuid.UUID, role_id: uuid.UUID
-) -> None:
-    await db.execute(
-        delete(Invitation).where(Invitation.tenant_id == tenant_id, Invitation.role_id == role_id)
+) -> Sequence[Row[uuid.UUID, str]]:
+    """(ID, email) of each one that was deleted."""
+    statement = (
+        delete(Invitation)
+        .where(Invitation.tenant_id == tenant_id, Invitation.role_id == role_id)
+        .returning(Invitation.id, Invitation.email)
     )
+    return (await db.execute(statement)).all()
 
 
 # ---- as mrp_app: inside the current company

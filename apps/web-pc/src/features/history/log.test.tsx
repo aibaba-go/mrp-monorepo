@@ -81,6 +81,7 @@ it("AC-IAM-67 filters on the server", async () => {
   await choose("Action", "Changed");
   await userEvent.type(screen.getByRole("searchbox"), "shift && -day{Enter}");
   await userEvent.type(screen.getByLabelText("From"), "2026-12-29");
+  await userEvent.tab();
   const wanted = { actor: "ann", action: "update", q: "shift && -day", since: "2026-12-29" };
   await waitFor(() => expect(asked.at(-1)).toEqual({ page: "1", ...wanted }));
   expect(app.address()).toContain("since=2026-12-29");
@@ -107,6 +108,20 @@ it("AC-COM-36 nothing found is not nothing there", async () => {
   await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Clear filters" }));
   expect(await screen.findByText("Role: Role 1")).toBeInTheDocument();
   expect(app.address()).toBe("/c/a/settings/log");
+});
+
+it("a page after the last one leads back", async () => {
+  const { app } = setUp("?page=9");
+  expect(await screen.findByText(/does not have this many pages/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "To the first page" }));
+  expect(await screen.findByText("Role: Role 1")).toBeInTheDocument();
+  expect(app.address()).toBe("/c/a/settings/log");
+});
+
+it("translates codes only where they are codes", async () => {
+  setUp("", [entry(1, { action: "update", record_name: "active", changes: { name: ["inactive", "active"] } })]);
+  expect(await screen.findByText("Role: active")).toBeInTheDocument();
+  expect(screen.getByText("Name: inactive → active")).toBeInTheDocument();
 });
 
 it("without any entry it says so", async () => {

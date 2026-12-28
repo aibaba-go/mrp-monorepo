@@ -63,6 +63,10 @@ class PasswordReset(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+# Begins the label of a preset role without an own name; no other name may begin with it.
+PRESET_LABEL = "preset:"
+
+
 class Role(VersionMixin, TenantMixin, Base):
     __tablename__ = "role"
     __table_args__ = (
@@ -87,7 +91,7 @@ class Role(VersionMixin, TenantMixin, Base):
     @property
     def label(self) -> str:
         """Its name in the action log, where a page translates the preset ones."""
-        return self.name or f"preset:{self.preset}"
+        return self.name or PRESET_LABEL + str(self.preset)
 
 
 class Membership(TenantMixin, Base):
