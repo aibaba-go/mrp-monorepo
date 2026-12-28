@@ -15,6 +15,8 @@ export type Handler = (request: {
   body: never;
   /** The company that the request is about. */
   company: string | null;
+  headers: Headers;
+  query: URLSearchParams;
 }) => Answer | Promise<Answer>;
 
 /** A backend for the pages of an application: who is signed in, and answers by "METHOD /path". */
@@ -51,7 +53,12 @@ export class FakeBackend<P extends object> {
     }
     if (!this.me && !path.startsWith(`${this.prefix}/auth/`)) return refusal(401, "not_signed_in");
     if (name === `GET ${this.prefix}/me` && !handler) return Response.json(this.me);
-    const answer = await handler?.({ body, company: request.headers.get("X-Tenant-Id") });
+    const answer = await handler?.({
+      body,
+      company: request.headers.get("X-Tenant-Id"),
+      headers: request.headers,
+      query: new URL(request.url).searchParams,
+    });
     if (answer instanceof Response) return answer;
     if (!handler) return refusal(404, "not_found");
     return answer ? Response.json(answer) : new Response(null, { status: 204 });
@@ -89,7 +96,8 @@ export function openApp(routes: RouteObject[], path: string) {
     const { pathname, search, hash } = router.state.location;
     return pathname + search + hash;
   };
-  return { left, address, at: () => router.state.location.pathname, goTo: router.navigate };
+  const goTo = (to: string | number) => router.navigate(to as string);
+  return { left, address, at: () => router.state.location.pathname, goTo };
 }
 
 /** Fills in the sign-in form of a page or dialog. */

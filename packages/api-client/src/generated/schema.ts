@@ -510,6 +510,8 @@ export interface components {
              */
             company_id: string;
         };
+        /** @enum {string} */
+        Action: "create" | "update" | "delete" | "status" | "sign_in" | "sign_out" | "password" | "password_link";
         /** AdministratorRequest */
         AdministratorRequest: {
             /** Email */
@@ -623,8 +625,7 @@ export interface components {
         };
         /** LogEntry */
         LogEntry: {
-            /** Action */
-            action: string;
+            action: components["schemas"]["Action"];
             /**
              * Actor Kind
              * @enum {string}
@@ -659,8 +660,7 @@ export interface components {
              * Format: uuid
              */
             record_id: string;
-            /** Record Kind */
-            record_kind: string;
+            record_kind: components["schemas"]["RecordKind"];
             /**
              * Record Name
              * @description preset:<code> for a preset role that has no own name
@@ -786,6 +786,8 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** @enum {string} */
+        RecordKind: "account" | "company" | "invitation" | "member" | "role";
         /** ResetLink */
         ResetLink: {
             /**
@@ -900,6 +902,7 @@ export interface operations {
     listActionLog: {
         parameters: {
             query?: {
+                /** @description ID of a person, "operator" or "system" */
                 actor?: string | null;
                 action?: string | null;
                 kind?: string | null;

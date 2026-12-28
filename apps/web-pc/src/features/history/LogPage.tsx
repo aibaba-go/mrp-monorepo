@@ -1,0 +1,186 @@
+import { call, type components } from "@mrp/api-client";
+import { DataList, PageHeader, useListState, useMoment } from "@mrp/ui";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Button, Input, Select } from "antd";
+import { useState } from "react";
+
+import { useT, type TextKey } from "../../i18n";
+import { useCompany } from "../../layout/company";
+import { permissionName, roleName } from "../identity";
+import "./LogPage.css";
+
+type Entry = components["schemas"]["LogEntry"];
+type Kind = Entry["record_kind"];
+
+const ACTIONS: Record<Entry["action"], TextKey> = {
+  create: "log.create",
+  update: "log.update",
+  status: "log.status",
+  delete: "log.delete",
+  sign_in: "log.sign_in",
+  sign_out: "log.sign_out",
+  password: "log.password",
+  password_link: "log.password_link",
+};
+/** With the right that somebody needs to see entries of this kind. */
+const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
+  member: { label: "log.kind.member", needs: "members:read" },
+  invitation: { label: "log.kind.invitation", needs: "members:read" },
+  role: { label: "log.kind.role", needs: "roles:read" },
+  account: { label: "log.kind.account", needs: "members:read" },
+  company: { label: "log.kind.company", needs: "members:read" },
+};
+const FIELDS: Record<string, TextKey> = {
+  name: "name",
+  role: "role",
+  status: "status",
+  permissions: "permissions",
+  password: "log.field.password",
+  link: "log.field.link",
+};
+const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
+
+/** PG-IAM-08: who did what (FR-IAM-22). */
+export function LogPage() {
+  const t = useT();
+  const { api, can, key } = useCompany();
+  const state = useListState(FILTERS);
+  const { page, filters, filter } = state;
+  const moment = useMoment();
+  const text = useValueText();
+  const log = useQuery({
+    queryKey: key("log", JSON.stringify({ page, ...filters })),
+    queryFn: () =>
+      call(api.GET("/api/v1/action-log", { params: { query: { page, ...filters } } })),
+    placeholderData: keepPreviousData,
+  });
+  const people = useQuery({
+    queryKey: key("log", "people"),
+    queryFn: () => call(api.GET("/api/v1/action-log/people")),
+  });
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((kind) => can(KINDS[kind].needs));
+
+  return (
+    <>
+      <PageHeader title={t("log")} />
+      <div className="log-filters" role="search">
+        <SearchField key={filters.q} value={filters.q} onSearch={(q) => filter({ q })} />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          aria-label={t("log.person")}
+          placeholder={t("log.person")}
+          value={filters.actor}
+          onChange={(actor?: string) => filter({ actor })}
+          options={[
+            ...(people.data ?? []).map(({ id, name }) => ({ value: id, label: name })),
+            { value: "operator", label: t("log.operator") },
+          ]}
+        />
+        <Select
+          allowClear
+          aria-label={t("log.action")}
+          placeholder={t("log.action")}
+          value={filters.action}
+          onChange={(action?: string) => filter({ action })}
+          options={Object.entries(ACTIONS).map(([value, label]) => ({ value, label: t(label) }))}
+        />
+        <Select
+          allowClear
+          aria-label={t("log.kind")}
+          placeholder={t("log.kind")}
+          value={filters.kind}
+          onChange={(kind?: string) => filter({ kind })}
+          options={kinds.map((value) => ({ value, label: t(KINDS[value].label) }))}
+        />
+        {(["since", "until"] as const).map((name) => (
+          <label key={name} className="log-filters__day">
+            {t(`log.${name}`)}
+            <Input
+              type="date"
+              value={filters[name] ?? ""}
+              onChange={(event) => filter({ [name]: event.target.value || undefined })}
+            />
+          </label>
+        ))}
+        {state.filtered && <Button onClick={state.clear}>{t("log.clear")}</Button>}
+      </div>
+      <DataList<Entry>
+        query={log}
+        state={state}
+        empty={t("log.empty")}
+        columns={[
+          { title: t("log.time"), render: (_, { at }) => moment(at) },
+          {
+            title: t("log.person"),
+            render: (_, { actor_kind, actor_name }) =>
+              actor_name ?? t(actor_kind === "operator" ? "log.operator" : "log.system"),
+          },
+          { title: t("log.action"), render: (_, { action }) => t(ACTIONS[action]) },
+          {
+            title: t("log.record"),
+            render: (_, { record_kind, record_name }) =>
+              `${t(KINDS[record_kind].label)}: ${text(record_name)}`,
+          },
+          {
+            title: t("log.changes"),
+            render: (_, { changes }) =>
+              Object.entries(changes ?? {}).map(([field, change]) => (
+                <div key={field}>
+                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(change)}
+                </div>
+              )),
+          },
+          { title: t("log.ip"), render: (_, { ip }) => ip ?? "–" },
+        ]}
+      />
+    </>
+  );
+}
+
+/** Searches with Enter or when the field is left, not with every letter. */
+function SearchField(props: { value?: string; onSearch: (q?: string) => void }) {
+  const t = useT();
+  const { value = "", onSearch } = props;
+  const [typed, setTyped] = useState(value);
+  const search = () => typed.trim() !== value && onSearch(typed.trim() || undefined);
+  return (
+    <Input
+      type="search"
+      aria-label={t("log.search")}
+      placeholder={t("log.search")}
+      title={t("log.searchHint")}
+      maxLength={200}
+      value={typed}
+      onChange={(event) => setTyped(event.target.value)}
+      onPressEnter={search}
+      onBlur={search}
+    />
+  );
+}
+
+/** Turns what the log has stored into words: codes of preset roles, states and permissions. */
+function useValueText() {
+  const t = useT();
+  const single = (value: unknown): string => {
+    if (typeof value !== "string") return value == null ? "–" : String(value);
+    if (value.startsWith("preset:")) return roleName(t, { name: null, preset: value.slice(7) });
+    if (value === "active" || value === "inactive" || value === "suspended")
+      return t(`status.${value}`);
+    return value;
+  };
+  return (value: unknown): string => {
+    if (value === null) return t("log.changed");
+    if (!Array.isArray(value)) return single(value);
+    const [before, after] = value as [unknown, unknown];
+    if (!Array.isArray(after))
+      return before == null ? single(after) : `${single(before)} → ${single(after)}`;
+    const old = Array.isArray(before) ? (before as string[]) : [];
+    const added = (after as string[]).filter((item) => !old.includes(item));
+    const removed = old.filter((item) => !after.includes(item));
+    const list = (sign: string, items: string[]) =>
+      items.map((item) => `${sign} ${permissionName(t, item)}`);
+    return [...list("+", added), ...list("−", removed)].join(", ") || "–";
+  };
+}

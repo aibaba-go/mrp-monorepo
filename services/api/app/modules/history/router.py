@@ -8,7 +8,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.access import Access, database, requires
+from app.core.action_log import Action
 from app.core.lists import Listing, Page
+from app.core.permissions import RecordKind
 from app.modules.history import service
 
 router = APIRouter(prefix="/api/v1/action-log", tags=["action-log"])
@@ -23,8 +25,8 @@ class LogEntry(BaseModel):
     at: datetime
     actor_kind: Literal["member", "operator", "system"]
     actor_name: str | None = Field(description="Empty for operators of the platform")
-    action: str
-    record_kind: str
+    action: Action
+    record_kind: RecordKind
     record_id: uuid.UUID
     record_name: str = Field(description="preset:<code> for a preset role that has no own name")
     changes: dict[str, Any] | None = Field(
@@ -43,7 +45,9 @@ async def list_action_log(
     reader: Reader,
     db: Db,
     listing: Listing,
-    actor: Annotated[str | None, Query(max_length=40)] = None,
+    actor: Annotated[
+        str | None, Query(max_length=40, description='ID of a person, "operator" or "system"')
+    ] = None,
     action: Annotated[str | None, Query(max_length=40)] = None,
     kind: Annotated[str | None, Query(max_length=40)] = None,
     since: date | None = None,

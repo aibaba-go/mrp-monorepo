@@ -121,6 +121,19 @@ export const routes: RouteObject[] = [
                     },
                   },
                   {
+                    path: "settings/log",
+                    lazy: async () => {
+                      const { LogPage } = await import("../features/history");
+                      return {
+                        element: (
+                          <Allowed permission="members:read">
+                            <LogPage />
+                          </Allowed>
+                        ),
+                      };
+                    },
+                  },
+                  {
                     path: "settings/members",
                     lazy: async () => {
                       const { MembersPage } = await import("../features/identity/MembersPage");

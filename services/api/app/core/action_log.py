@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.actor import Actor, actor_var, ip_var
 from app.core.db import Base, CompanySession
-from app.core.permissions import RECORD_KINDS
+from app.core.permissions import RecordKind
 from app.core.request_context import request_id_var
 from app.core.tenant_tables import TenantMixin
 
@@ -61,7 +61,7 @@ class ActionLog(TenantMixin, Base):
 async def record(
     db: AsyncSession,
     action: Action,
-    kind: str,
+    kind: RecordKind,
     record_id: uuid.UUID,
     name: str,
     changes: Changes | None = None,
@@ -70,8 +70,6 @@ async def record(
     tenant_id: uuid.UUID | None = None,
 ) -> None:
     """`actor` and `tenant_id` only outside of a company, e.g. while signing in."""
-    if kind not in RECORD_KINDS:
-        raise ValueError(f"{kind} is not in RECORD_KINDS")
     actor = actor or actor_var.get()
     values: dict[str, Any] = {
         "actor_kind": actor.kind,

@@ -55,6 +55,19 @@
         "title": "AcceptedInvitation",
         "type": "object"
       },
+      "Action": {
+        "enum": [
+          "create",
+          "update",
+          "delete",
+          "status",
+          "sign_in",
+          "sign_out",
+          "password",
+          "password_link"
+        ],
+        "type": "string"
+      },
       "AdministratorRequest": {
         "properties": {
           "email": {
@@ -295,8 +308,7 @@
       "LogEntry": {
         "properties": {
           "action": {
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/Action"
           },
           "actor_kind": {
             "enum": [
@@ -359,8 +371,7 @@
             "type": "string"
           },
           "record_kind": {
-            "title": "Record Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/RecordKind"
           },
           "record_name": {
             "description": "preset:<code> for a preset role that has no own name",
@@ -654,6 +665,16 @@
         ],
         "title": "ReadyResponse",
         "type": "object"
+      },
+      "RecordKind": {
+        "enum": [
+          "account",
+          "company",
+          "invitation",
+          "member",
+          "role"
+        ],
+        "type": "string"
       },
       "ResetLink": {
         "properties": {
@@ -989,6 +1010,7 @@
         "operationId": "listActionLog",
         "parameters": [
           {
+            "description": "ID of a person, \"operator\" or \"system\"",
             "in": "query",
             "name": "actor",
             "required": false,
@@ -1002,6 +1024,7 @@
                   "type": "null"
                 }
               ],
+              "description": "ID of a person, \"operator\" or \"system\"",
               "title": "Actor"
             }
           },

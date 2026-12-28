@@ -36,9 +36,13 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.role_in_use":
       "Members or open invitations still use this role. Give them another role first.",
     "error.sign_in_first": "Sign in to your account first.",
+    "error.submission_required": "This page is out of date. Reload it, then try again.",
+    "error.submission_reused": "This was already sent with other content. Reload the page.",
     "error.too_many_attempts": "Too many failed attempts. Try again in 15 minutes.",
     "error.unavailable": "The system is not available right now. Try again in a moment.",
     "error.validation": "Check this value.",
+    "error.version_conflict": "Somebody else changed this meanwhile. Reload the page to see it.",
+    "error.version_required": "This page is out of date. Reload it, then try again.",
     "error.wrong_password": "This is not your current password.",
   },
   th: {},

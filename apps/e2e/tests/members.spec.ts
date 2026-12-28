@@ -70,6 +70,21 @@ test("from opening a company to a member who may no longer enter", async ({ brow
   await expect(bobs.getByText("This company cannot be opened")).toBeVisible();
   await expect(bobs.getByRole("cell")).toHaveCount(0);
 
+  await test.step("the action log tells about it", async () => {
+    await office.getByRole("menuitem", { name: "Action log" }).getByRole("link").click();
+    const newest = office.getByRole("row").nth(1);
+    await expect(newest).toContainText("Member: Bob");
+    await expect(newest).toContainText("Status: Active → Deactivated");
+    expect(await fits(office)).toBe(true);
+    await office.getByRole("searchbox").fill("bob && -example");
+    await office.getByRole("searchbox").press("Enter");
+    await expect(office).toHaveURL(/q=bob/);
+    await expect(office.getByRole("row", { name: /Role: Sales → Viewer/ })).toBeVisible();
+    await expect(office.getByText("Invitation:")).toHaveCount(0);
+    await office.reload();
+    await expect(office.getByRole("row", { name: /Role: Sales → Viewer/ })).toBeVisible();
+  });
+
   await test.step("AC-IAM-45, 46 a link of the operator sets a new password, once", async () => {
     await ops.getByRole("menuitem", { name: "Password reset" }).getByRole("link").click();
     await ops.getByLabel("Email of the account").fill(ann.email);
@@ -237,4 +252,26 @@ test("AC-COM-24 signing out in one tab ends the other", async ({ browser }) => {
   await first.getByRole("link", { name: "Sign out" }).click();
   await expect(first.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(second.getByText("Sign in to continue")).toBeVisible();
+});
+
+test("AC-COM-05 two people edit the same role", async ({ browser }) => {
+  const ann = person("Ann");
+  const ops = await operator(browser);
+  const first = await newPage(browser);
+  await createAccount(first, await openCompany(ops, unique("Company"), ann.email), ann);
+  await first.goto(`${first.url()}/settings/roles`);
+  await first.getByRole("link", { name: "Sales" }).click();
+  await expect(first.getByLabel("Name")).toHaveValue("Sales");
+  const second = await first.context().newPage();
+  await second.goto(first.url());
+  await second.getByLabel("Members and invitations: View").check();
+  await second.getByRole("button", { name: "Save role" }).click();
+  await expect(second.getByRole("heading", { name: "Roles" })).toBeVisible();
+  await first.getByLabel("Name").fill("Sellers");
+  await first.getByRole("button", { name: "Save role" }).click();
+  await expect(first.getByText(/Ann saved this at/)).toBeVisible();
+  await first.getByRole("button", { name: "Keep mine and save" }).click();
+  await expect(
+    first.getByRole("row", { name: "Sellers Members and invitations: View" }),
+  ).toBeVisible();
 });

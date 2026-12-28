@@ -1,6 +1,7 @@
 """The permissions that exist. A module adds its resources here with its first endpoint."""
 
 from collections.abc import Iterable
+from typing import Literal
 
 READ, CREATE, UPDATE, DELETE = "read", "create", "update", "delete"
 _ALL = (READ, CREATE, UPDATE, DELETE)
@@ -15,7 +16,8 @@ PERMISSIONS = frozenset(
 )
 
 # What the action log tells about: kind of record, and the resource whose readers may see it.
-RECORD_KINDS = {
+type RecordKind = Literal["account", "company", "invitation", "member", "role"]
+RECORD_KINDS: dict[RecordKind, str] = {
     "account": "members",
     "company": "members",
     "invitation": "members",
