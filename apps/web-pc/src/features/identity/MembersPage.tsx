@@ -1,7 +1,7 @@
 import { call } from "@mrp/api-client";
-import { PageHeader, QueryView } from "@mrp/ui";
+import { PageHeader, QueryView, StatusTag } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Table, Tag } from "antd";
+import { Table } from "antd";
 
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
@@ -31,9 +31,9 @@ export function MembersPage() {
               {
                 title: t("status"),
                 render: (_, { status }) => (
-                  <Tag color={status === "active" ? "success" : "default"}>
+                  <StatusTag tone={status === "active" ? "success" : "neutral"}>
                     {t(`status.${status}`)}
-                  </Tag>
+                  </StatusTag>
                 ),
               },
             ]}

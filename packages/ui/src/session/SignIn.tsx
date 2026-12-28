@@ -45,7 +45,7 @@ export function SignInForm({ nameLabel, email, submit, done }: SignInFormProps) 
     try {
       await submit(name.trim(), password);
     } catch (thrown) {
-      form.resetFields(["password"]);
+      form.setFieldValue("password", ""); // resetFields would drop the focus
       form.getFieldInstance("password")?.focus();
       throw thrown;
     }

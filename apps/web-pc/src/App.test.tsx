@@ -55,6 +55,7 @@ describe("signing in", () => {
       expect(await screen.findByText(text)).toBeInTheDocument();
       expect(screen.getByLabelText("Email")).toHaveValue(ANN.email);
       expect(screen.getByLabelText("Password")).toHaveValue("");
+      expect(screen.getByLabelText("Password")).toHaveFocus();
     }
   });
 });

@@ -1,6 +1,7 @@
 export { AppProviders } from "./components/AppProviders";
 export { LanguageSwitch } from "./components/LanguageSwitch";
 export { StatusPage } from "./components/StatusPage";
+export { StatusTag } from "./components/StatusTag";
 export { ErrorAlert, ErrorPanel, Loading, NoPermission, QueryView } from "./errors/ErrorPanel";
 export { useErrorText } from "./errors/messages";
 export { ConfirmDialog, LinkDialog, useUnsaved } from "./forms/dialogs";

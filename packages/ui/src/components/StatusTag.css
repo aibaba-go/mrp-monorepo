@@ -1,0 +1,23 @@
+.status-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.status-tag--success {
+  color: var(--success-text);
+  background: var(--success-bg);
+}
+
+.status-tag--warning {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.status-tag--neutral {
+  color: var(--text-secondary);
+  background: var(--surface-muted);
+}
