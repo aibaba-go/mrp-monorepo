@@ -53,7 +53,13 @@ export function SignInForm({ nameLabel, email, initialName, submit, done }: Sign
     await done();
   });
   return (
-    <Form form={form} layout="vertical" requiredMark={false} onFinish={(values) => void run(values)}>
+    <Form
+      form={form}
+      name="sign-in" // its fields must not share an id with those of the page below the dialog
+      layout="vertical"
+      requiredMark={false}
+      onFinish={(values) => void run(values)}
+    >
       <ErrorAlert error={error} />
       <Form.Item
         name="name"

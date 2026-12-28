@@ -17,6 +17,13 @@ export function useMenu(): MenuEntry[] {
       group,
       needs: "members:read",
     },
+    {
+      path: path("/settings/roles"),
+      label: t("roles"),
+      icon: "roles",
+      group,
+      needs: "roles:read",
+    },
   ];
   return pages.filter(({ needs }) => !needs || can(needs));
 }

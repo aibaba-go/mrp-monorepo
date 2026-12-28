@@ -11,7 +11,11 @@ const member = (name: string) => ({
   status: "active",
   role: ANN.companies[0]!.role,
 });
-const members = { "GET /members": ({ company }: { company: string | null }) => [member(`Of ${company}`)] };
+const members = {
+  "GET /members": ({ company }: { company: string | null }) => [member(`Of ${company}`)],
+  "GET /invitations": () => [],
+  "GET /roles/assignable": () => [],
+};
 const A = "/c/a/settings/members";
 
 beforeEach(startFresh);

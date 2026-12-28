@@ -28,6 +28,9 @@ export function useSubmit<A extends unknown[]>(action: (...args: A) => Promise<u
   return { run, pending, error, reset };
 }
 
+/** The field that a reason of the backend is about. */
+export type FieldOf<V> = Partial<Record<MessageKey, keyof V & string>>;
+
 /** `useSubmit` for a form: a refusal that concerns a field stands at that field and what was
  * typed stays; `error` is only what concerns no field (FR-COM-06).
  *
@@ -35,7 +38,7 @@ export function useSubmit<A extends unknown[]>(action: (...args: A) => Promise<u
 export function useFormSubmit<V extends object>(
   form: FormInstance<V>,
   action: (values: V) => Promise<unknown>,
-  fieldOf: Partial<Record<MessageKey, keyof V & string>> = {},
+  fieldOf: FieldOf<V> = {},
 ) {
   const text = useErrorText();
   return useSubmit(async (values: V) => {

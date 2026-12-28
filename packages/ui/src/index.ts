@@ -4,7 +4,7 @@ export { StatusPage } from "./components/StatusPage";
 export { StatusTag } from "./components/StatusTag";
 export { ErrorAlert, ErrorPanel, Loading, NoPermission, QueryView } from "./errors/ErrorPanel";
 export { useErrorText } from "./errors/messages";
-export { ConfirmDialog, LinkDialog, useUnsaved } from "./forms/dialogs";
+export { ConfirmDialog, FormDialog, LinkDialog, useDialog, useUnsaved } from "./forms/dialogs";
 export { useFormSubmit, useSubmit } from "./forms/useSubmit";
 export { createUseT, type Catalog } from "./i18n/catalog";
 export { useLanguage, type Lang } from "./i18n/language";

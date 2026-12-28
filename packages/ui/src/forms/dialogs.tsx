@@ -1,13 +1,35 @@
-import { Button, Input, Modal, Space, Typography, type InputRef } from "antd";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Form, Input, Modal, Space, Typography, type FormInstance, type InputRef } from "antd";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useBlocker } from "react-router";
 
 import { ErrorAlert } from "../errors/ErrorPanel";
 import { useUiT } from "../i18n/messages";
 import { page } from "../session/page";
-import { useSubmit } from "./useSubmit";
+import { useFormSubmit, useSubmit, type FieldOf } from "./useSubmit";
 
-/** Says what will happen, then does it. A refusal is shown here and changes nothing. */
+/** Which dialog of a page is open: one after the other, never two. After the last one the focus
+ * goes back to the button that opened the first (AC-COM-34). */
+export function useDialog<D>() {
+  const [dialog, setDialog] = useState<D>();
+  const opener = useRef<Element | null>(null);
+  const open = (next: D) => {
+    if (dialog === undefined) opener.current = document.activeElement;
+    setDialog(next);
+  };
+  const close = () => setDialog(undefined);
+  useEffect(() => {
+    if (dialog !== undefined || !opener.current) return;
+    const button = opener.current;
+    opener.current = null;
+    // the button may be gone with its row: then the page itself
+    const target = button.isConnected ? button : document.getElementById("page");
+    if (target instanceof HTMLElement) target.focus();
+  }, [dialog]);
+  return { dialog, open, close };
+}
+
+/** Says what will happen, then does it. A refusal is shown here and changes nothing.
+ * `onConfirm` closes the dialog, or opens the next one. */
 export function ConfirmDialog(props: {
   title: string;
   children: ReactNode;
@@ -18,10 +40,7 @@ export function ConfirmDialog(props: {
   onClose: () => void;
 }) {
   const t = useUiT();
-  const { run, pending, error } = useSubmit(async () => {
-    await props.onConfirm();
-    props.onClose();
-  });
+  const { run, pending, error } = useSubmit(props.onConfirm);
   return (
     <Modal
       open
@@ -35,6 +54,50 @@ export function ConfirmDialog(props: {
     >
       <ErrorAlert error={error} />
       {props.children}
+    </Modal>
+  );
+}
+
+/** A short form. `submit` closes the dialog, or opens the next one. */
+export function FormDialog<V extends object>(props: {
+  title: string;
+  action: string;
+  submit: (values: V) => Promise<unknown>;
+  fieldOf?: FieldOf<V>;
+  initialValues?: Partial<V>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useUiT();
+  const id = useId().replaceAll(":", ""); // as in SignInForm: no id twice on a page
+  const [form] = Form.useForm() as [FormInstance<V>];
+  const [changed, setChanged] = useState(false);
+  const unsaved = useUnsaved(changed);
+  const { run, pending, error } = useFormSubmit(form, props.submit, props.fieldOf);
+  return (
+    <Modal
+      open
+      title={props.title}
+      okText={props.action}
+      okButtonProps={{ htmlType: "submit", form: id }}
+      confirmLoading={pending}
+      cancelText={t("cancel")}
+      maskClosable={false}
+      onCancel={props.onClose}
+    >
+      {unsaved.dialog}
+      <Form
+        name={id}
+        form={form}
+        layout="vertical"
+        requiredMark={false}
+        initialValues={props.initialValues}
+        onValuesChange={() => setChanged(true)}
+        onFinish={(values) => void run(values)}
+      >
+        <ErrorAlert error={error} />
+        {props.children}
+      </Form>
     </Modal>
   );
 }
