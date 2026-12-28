@@ -5,14 +5,13 @@ import {
   Shell,
   useLanguage,
   useMe,
-  type Lang,
   type MenuEntry,
 } from "@mrp/ui";
-import { App, Button, Card, Dropdown, Result, Typography } from "antd";
+import { Button, Card, Dropdown, Result, Typography } from "antd";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useParams } from "react-router";
 
-import { roleName, UserSignInForm } from "../features/identity";
+import { roleName, UserSignInForm, useSaveLanguage } from "../features/identity";
 import { useT } from "../i18n";
 import { api } from "../services";
 import {
@@ -47,14 +46,14 @@ export function SignedIn() {
 function Frame(props: { menu: MenuEntry[]; place?: ReactNode; children: ReactNode }) {
   const t = useT();
   const me = useMe<Me>();
-  const { message } = App.useApp();
-  const saveLanguage = (locale: Lang) => {
-    call(api.PATCH("/api/v1/me", { body: { locale } })).catch(
-      () => void message.warning(t("languageNotSaved")),
-    );
-  };
   return (
-    <Shell menu={props.menu} place={props.place} person={me.name} onLanguage={saveLanguage}>
+    <Shell
+      menu={props.menu}
+      place={props.place}
+      person={me.name}
+      personMenu={[{ path: "/account", label: t("account") }]}
+      onLanguage={useSaveLanguage()}
+    >
       {props.children}
     </Shell>
   );

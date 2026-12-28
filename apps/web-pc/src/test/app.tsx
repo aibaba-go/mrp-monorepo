@@ -99,7 +99,11 @@ export function open(path: string) {
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  return { left, at: () => router.state.location.pathname, goTo: router.navigate };
+  const address = () => {
+    const { pathname, search, hash } = router.state.location;
+    return pathname + search + hash;
+  };
+  return { left, address, at: () => router.state.location.pathname, goTo: router.navigate };
 }
 
 export async function signIn(email: string, password = "right") {

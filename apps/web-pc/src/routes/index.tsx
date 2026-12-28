@@ -33,6 +33,27 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/status", element: <Status /> },
       { path: "/sign-in", element: <SignInPage /> },
+      {
+        path: "/forgot-password",
+        lazy: async () => {
+          const { ForgotPasswordPage } = await import("../features/identity/PasswordResetPages");
+          return { element: <ForgotPasswordPage /> };
+        },
+      },
+      {
+        path: "/new-password",
+        lazy: async () => {
+          const { NewPasswordPage } = await import("../features/identity/PasswordResetPages");
+          return { element: <NewPasswordPage /> };
+        },
+      },
+      {
+        path: "/invitation",
+        lazy: async () => {
+          const { InvitationPage } = await import("../features/identity/InvitationPage");
+          return { element: <InvitationPage /> };
+        },
+      },
       { path: "/sign-out", element: <SignOutPage signOut={signOut} /> },
       {
         element: <SignedIn />,
@@ -41,6 +62,13 @@ export const routes: RouteObject[] = [
             element: <PersonLayout />,
             children: [
               { path: "/", element: <CompaniesPage /> },
+              {
+                path: "/account",
+                lazy: async () => {
+                  const { AccountPage } = await import("../features/identity/AccountPage");
+                  return { element: <AccountPage /> };
+                },
+              },
               { path: "*", element: <NotFoundPage /> },
             ],
           },

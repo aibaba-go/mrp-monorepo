@@ -40,7 +40,7 @@
 
 | 应用 | 不需要登录 | 需要登录 |
 |---|---|---|
-| 办公端 | `/sign-in`、`/new-password`、`/invitation`、`/status` | `/`（选择或进入公司）、`/account`、`/c/<公司>`、`/c/<公司>/settings/members`、`/c/<公司>/settings/roles`、`…/roles/new`、`…/roles/<角色>` |
+| 办公端 | `/sign-in`、`/forgot-password`、`/new-password`、`/invitation`、`/status` | `/`（选择或进入公司）、`/account`、`/c/<公司>`、`/c/<公司>/settings/members`、`/c/<公司>/settings/roles`、`…/roles/new`、`…/roles/<角色>` |
 | 平台后台 | `/sign-in`、`/status` | `/`（公司）、`/password-reset` |
 
 `/invitation` 与 `/new-password` 已被后端用在链接中，不能改变。

@@ -34,11 +34,12 @@ export interface SignInFormProps {
   nameLabel: string;
   /** Emails get the matching keyboard on phones. */
   email?: boolean;
+  initialName?: string;
   submit: (name: string, password: string) => Promise<unknown>;
   done: () => void | Promise<void>;
 }
 
-export function SignInForm({ nameLabel, email, submit, done }: SignInFormProps) {
+export function SignInForm({ nameLabel, email, initialName, submit, done }: SignInFormProps) {
   const t = useUiT();
   const [form] = Form.useForm<{ name: string; password: string }>();
   const { run, pending, error } = useFormSubmit(form, async ({ name, password }) => {
@@ -57,13 +58,14 @@ export function SignInForm({ nameLabel, email, submit, done }: SignInFormProps) 
       <Form.Item
         name="name"
         label={nameLabel}
+        initialValue={initialName}
         validateTrigger="onSubmit"
         rules={[
           { required: true, whitespace: true, message: t("required") },
           ...(email ? [{ pattern: /^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$/, message: t("emailWrong") }] : []),
         ]}
       >
-        <Input autoFocus autoComplete="username" inputMode={email ? "email" : undefined} />
+        <Input autoFocus={!initialName} autoComplete="username" inputMode={email ? "email" : undefined} />
       </Form.Item>
       <Form.Item
         name="password"
@@ -71,7 +73,7 @@ export function SignInForm({ nameLabel, email, submit, done }: SignInFormProps) 
         rules={[{ required: true, message: t("required") }]}
         validateTrigger="onSubmit"
       >
-        <Input.Password autoComplete="current-password" />
+        <Input.Password autoFocus={!!initialName} autoComplete="current-password" />
       </Form.Item>
       <Button type="primary" htmlType="submit" block loading={pending}>
         {t("signIn")}
