@@ -19,7 +19,10 @@ for _ in $(seq 60); do
 done
 psql() { docker exec -i "$name" psql -XqtA -v ON_ERROR_STOP=1 -U postgres "$@"; }
 
-psql -c "CREATE ROLE mrp_app" -c "CREATE ROLE mrp_migrator" -c "CREATE DATABASE restored"
+# A dump holds no accounts, but its privileges and policies name them. A real restore creates
+# them with db-roles.sql first.
+for role in mrp_migrator mrp_app mrp_dispatcher; do psql -c "CREATE ROLE $role"; done
+psql -c "CREATE DATABASE restored"
 if ! docker exec -i "$name" pg_restore --exit-on-error -U postgres -d restored <"$dump"; then
   echo "restore-check FAILED: pg_restore could not restore $dump" >&2
   exit 1
