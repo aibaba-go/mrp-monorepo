@@ -3,7 +3,7 @@ doc_id: DES-001
 title: "MRP 系统 — 整体设计方案"
 type: design
 status: draft
-version: 0.4.5
+version: 0.4.6
 updated: 2026-12-29
 doc_source: manual
 related: [DES-002, DES-003, DES-004, ADR-001, ADR-002, ADR-003]
@@ -388,8 +388,9 @@ CI 沿用 SaiFlow 的五组检查（后端、前端、契约、脚本、整套�
 2. `tenant-isolation`：RLS、数据库账号、跨租户测试
 3. `identity-and-members`：登录、成员、权限
 4. `web-shells`：web-pc 与 web-admin 的外壳与共用组件，登录、成员与角色页面，平台后台的公司与重设口令页面
-5. `platform-services`：审计、事件、编号、幂等、列表约定
-6. `wal-archiving`：WAL 持续归档与按时间点恢复，**录入任何真实客户数据之前完成**
+5. `platform-services`：操作日志、列表、同时修改、重复提交、编号、事件
+6. `operator-access`：平台运营人员进入客户公司查看和修改数据，并留下记录
+7. `wal-archiving`：WAL 持续归档与按时间点恢复，**录入任何真实客户数据之前完成**
 
 ## 9. 部署与运行
 
@@ -428,6 +429,7 @@ CI 沿用 SaiFlow 的五组检查（后端、前端、契约、脚本、整套�
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.4.6 | 2026-12-29 | 运营人员访问客户数据单独列为 `operator-access` |
 | 0.4.5 | 2026-12-29 | `web-shells` 包含平台后台的页面 |
 | 0.4.4 | 2026-12-28 | 明确 `mrp_auth` 的范围 |
 | 0.4.3 | 2026-12-28 | 页面先于平台服务（步骤 4、5 对调） |
