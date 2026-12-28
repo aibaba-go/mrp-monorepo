@@ -3,8 +3,8 @@ doc_id: DES-001
 title: "MRP 系统 — 整体设计方案"
 type: design
 status: draft
-version: 0.4.1
-updated: 2026-12-27
+version: 0.4.2
+updated: 2026-12-28
 doc_source: manual
 related: [DES-002, DES-003, DES-004, ADR-001, ADR-002, ADR-003]
 ---
@@ -170,8 +170,10 @@ def set_tenant(session, transaction, connection):
 | `mrp_migrator` | Alembic | 表的所有者，运行期不用 |
 | `mrp_app` | API、worker 的业务处理 | 受 RLS 限制；流水、审计只能新增 |
 | `mrp_auth` | 登录与会话 | 只读少数身份表 |
-| `mrp_dispatcher`（新增） | worker 领取事件 | 只能跨租户访问 `outbox_event`（A-05） |
+| `mrp_dispatcher`（新增） | worker 领取任务与事件 | 只能跨租户访问 `job` 与以后的 `outbox_event`（A-05） |
 | `mrp_maintenance`（新增） | 清理与删除公司数据 | 只在专用任务中使用（A-06） |
+
+**平台运营人员**可以直接查看任何一家客户公司的业务数据，不需要客户授权（负责人 2026-12-28 决定）。做法是进入某一家公司，使用只读事务，由数据库拒绝写入；不另设能跨公司读取业务表的账号（FR-PLAT-20）。
 
 ### 4.3 库存与预订
 
@@ -304,7 +306,7 @@ flowchart LR
 |---|---|---|
 | web-pc | 销售、工程、计划、采购、仓库、管理者 | 密集表格、行编辑、排程日历与甘特图；1280 px 以上为主 |
 | shop-floor（V2） | 操作工、仓库 | 大按钮、扫码、PIN 换人；断线时保留输入，重发不重复 |
-| web-admin | 平台运营 | 公司开通、停用、用量与任务状态 |
+| web-admin | 平台运营 | 公司开通、停用、用量与任务状态；查看客户公司的业务数据（只读） |
 
 - 结构按 STD-006；保留的页面沿用原设计的 `PG-*` 编号，新增页面往后编号。
 - 颜色、字体、间距只在 `packages/ui` 定义。沿用 SaiFlow 的字体（IBM Plex Sans、Plex Sans Thai、Noto Sans SC），**不沿用原型的字体、配色和版式**（P-01）。
@@ -426,6 +428,7 @@ CI 沿用 SaiFlow 的五组检查（后端、前端、契约、脚本、整套�
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.4.2 | 2026-12-28 | 平台运营人员可直接查看客户数据（只读） |
 | 0.4.1 | 2026-12-27 | 业务文件确定使用阿里云 OSS（D15） |
 | 0.4.0 | 2026-12-27 | 排程与原型对齐，甘特图与人员需求表进入 V1；确定单机起步与扩展路线；试点工厂后置；加入开发基座 |
 | 0.3.0 | 2026-12-27 | 确定 Python 栈、财务边界与 CRM 定位；新增 CRM 闭环；排程进入 V1；写入技术验证结论；调整交付顺序 |
