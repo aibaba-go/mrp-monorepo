@@ -115,11 +115,13 @@ jobs:
             bash scripts/smoke-check.sh "https://$host" "$SHA" --timeout-seconds 120
           done
 
-      - name: the database is closed from outside (AC-PLAT-26)
+      - name: database and internal entry are closed from outside (AC-PLAT-26)
         run: |
-          if nc -z -w 5 "$VPS_HOST" 5432; then
-            echo "::error::port 5432 on $VPS_HOST is reachable from the internet"; exit 1
-          fi
+          for port in 5432 18090; do # 18090: our entry for SaiFlow's Caddy, without HTTPS
+            if nc -z -w 5 "$VPS_HOST" "$port"; then
+              echo "::error::port $port on $VPS_HOST is reachable from the internet"; exit 1
+            fi
+          done
 
       - name: remove the SSH key
         if: always()
