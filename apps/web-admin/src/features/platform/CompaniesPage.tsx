@@ -2,14 +2,17 @@ import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
   EmailField,
+  ErrorAlert,
   FormDialog,
   LinkDialog,
+  page,
   PageHeader,
   QueryView,
   StatusTag,
   useDay,
   useDialog,
   useSend,
+  useSubmit,
 } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Form, Input, Space, Table, Typography } from "antd";
@@ -39,6 +42,15 @@ export function CompaniesPage() {
   const t = useT();
   const day = useDay();
   const { dialog, open, close } = useDialog<Dialog>();
+  const visit = useSubmit((company: Company) =>
+    page.openTab(
+      call(
+        api.POST("/api/v1/admin/companies/{company_id}/visit", {
+          params: { path: { company_id: company.id } },
+        }),
+      ).then(({ link }) => link),
+    ),
+  );
   const companies = useQuery({
     queryKey: COMPANIES,
     queryFn: () => call(api.GET("/api/v1/admin/companies")),
@@ -53,6 +65,7 @@ export function CompaniesPage() {
           </Button>
         }
       />
+      <ErrorAlert error={visit.error} />
       <QueryView query={companies}>
         {(rows) => (
           <Table<Company>
@@ -83,6 +96,15 @@ export function CompaniesPage() {
                 title: t("actions"),
                 render: (_, row) => (
                   <Space size={4} wrap>
+                    <Button
+                      size="small"
+                      aria-label={`${t("visit")}: ${row.name}`}
+                      title={t("visit.hint")}
+                      disabled={visit.pending}
+                      onClick={() => void visit.run(row)}
+                    >
+                      {t("visit")}
+                    </Button>
                     {actionsOf(row).map((action) => (
                       <Button
                         key={action.kind}

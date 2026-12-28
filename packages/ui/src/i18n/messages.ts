@@ -45,7 +45,7 @@ const en = {
   problemNumber: "Problem number for support: {id}",
   required: "Fill in this field.",
   sessionEnded: "Sign in to continue",
-  sessionEndedHint: "Your session has ended. After signing in you continue on this page.",
+  sessionEndedHint: "Your session has ended. This page stays as it is, with everything you entered.",
   signIn: "Sign in",
   signOut: "Sign out",
   somebody: "Somebody",

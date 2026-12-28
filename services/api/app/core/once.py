@@ -29,7 +29,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.access import Principal, signed_in
+from app.core.access import Principal, someone
 from app.core.db import Base
 from app.core.errors import AppError
 from app.core.tenant_tables import TenantMixin
@@ -96,7 +96,7 @@ class Submission:
 
 async def submission(
     request: Request,
-    principal: Annotated[Principal, Depends(signed_in)],
+    principal: Annotated[Principal, Depends(someone)],
     idempotency_key: Annotated[uuid.UUID | None, Header()] = None,
 ) -> Submission:
     """For every endpoint that creates business data."""

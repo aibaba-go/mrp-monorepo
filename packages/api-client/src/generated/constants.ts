@@ -32,6 +32,7 @@ export const MESSAGE_KEYS = [
   "error.validation",
   "error.version_conflict",
   "error.version_required",
+  "error.visit_link_invalid",
   "error.wrong_password"
 ] as const;
 export const RESOURCES = {

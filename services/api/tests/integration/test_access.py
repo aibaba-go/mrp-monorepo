@@ -9,7 +9,7 @@ from fastapi.routing import APIRoute
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
-from app.core.access import operator_only, signed_in
+from app.core.access import operator_only, someone
 from app.core.db import create_engine
 from app.core.logging_setup import JsonFormatter
 from app.core.permissions import PERMISSIONS
@@ -26,6 +26,7 @@ PUBLIC = {
     "acceptInvitation",
     "operatorSignIn",
     "operatorSignOut",
+    "startVisit",
 }
 
 
@@ -42,7 +43,7 @@ def endpoints_without_access(app: FastAPI) -> list[str]:
         used = list(calls(route.dependant))
         permissions = {p for call in used for p in getattr(call, "permissions", ())}
         assert permissions <= PERMISSIONS, route.path
-        guarded = permissions or signed_in in used or operator_only in used
+        guarded = permissions or someone in used or operator_only in used
         if not guarded and route.operation_id not in PUBLIC:
             found.append(f"{sorted(route.methods)[0]} {route.path}")
     return found
@@ -83,7 +84,15 @@ async def test_access_log_names_the_company(api, caplog):
 
 
 @pytest.mark.parametrize(
-    "table", ["user_session", "password_reset", "auth_attempt", "operator", "operator_session"]
+    "table",
+    [
+        "user_session",
+        "password_reset",
+        "auth_attempt",
+        "operator",
+        "operator_session",
+        "support_visit",
+    ],
 )
 async def test_business_code_cannot_read_sign_in_data(migrated, table):
     engine = create_engine(migrated.app)

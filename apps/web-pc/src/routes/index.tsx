@@ -4,12 +4,14 @@ import type { RouteObject } from "react-router";
 
 import { HomePage } from "../features/home";
 import { SignInPage } from "../features/identity";
+import { VisitPage } from "../features/visit";
 import { useT } from "../i18n";
 import {
   Allowed,
   CompaniesPage,
   CompanyLayout,
   NotFoundPage,
+  OwnAccount,
   PersonLayout,
   SignedIn,
 } from "../layout/OfficeLayout";
@@ -50,6 +52,7 @@ export const routes: RouteObject[] = [
           return { element: <InvitationPage /> };
         },
       },
+      { path: "/visit", element: <VisitPage /> },
       { path: "/sign-out", element: <SignOutPage signOut={signOut} /> },
       {
         element: <SignedIn />,
@@ -65,7 +68,13 @@ export const routes: RouteObject[] = [
                     path: "/account",
                     lazy: async () => {
                       const { AccountPage } = await import("../features/identity/AccountPage");
-                      return { element: <AccountPage /> };
+                      return {
+                        element: (
+                          <OwnAccount>
+                            <AccountPage />
+                          </OwnAccount>
+                        ),
+                      };
                     },
                   },
                   { path: "*", element: <NotFoundPage /> },

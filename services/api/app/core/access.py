@@ -5,6 +5,7 @@ Every endpoint uses exactly one of these dependencies, or is listed as public:
     requires("members", "update")   a member of the company in X-Tenant-Id, with this permission
     requires_any("a:read", "b:read")   the same, with at least one of these permissions
     signed_in                       a customer account, without a company
+    someone                         the same, or an operator who visits a company
     operator_only                   a platform operator
 
 tests/integration/test_access.py fails for an endpoint without one. The answers come from the
@@ -32,17 +33,19 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 class Principal:
     user_id: uuid.UUID
     session_id: uuid.UUID
+    # Set for a platform operator who visits this company (FR-ADM-08); `user_id` is then theirs.
+    visited_company: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
 class Access:
-    """A member at work in one company."""
+    """Somebody at work in one company: a member, or an operator without membership and role."""
 
     user_id: uuid.UUID
-    name: str
+    name: str | None
     tenant_id: uuid.UUID
-    membership_id: uuid.UUID
-    role_id: uuid.UUID
+    membership_id: uuid.UUID | None
+    role_id: uuid.UUID | None
     is_administrator: bool
     permissions: frozenset[str]
 
@@ -56,8 +59,10 @@ class OperatorPrincipal:
 @dataclass(frozen=True)
 class Authenticator:
     user: Callable[[str], Awaitable[Principal | None]]
-    access: Callable[[uuid.UUID, uuid.UUID], Awaitable[Access | None]]
+    access: Callable[[Principal, uuid.UUID], Awaitable[Access | None]]
     operator: Callable[[str], Awaitable[OperatorPrincipal | None]]
+    # Ends whatever session of the office the secret belongs to.
+    end: Callable[[str], Awaitable[None]]
 
 
 def not_signed_in() -> AppError:
@@ -74,12 +79,19 @@ async def same_site(request: Request) -> None:
         raise AppError(403, "cross_site", "error.cross_site")
 
 
-async def signed_in(request: Request, _: Annotated[None, Depends(same_site)]) -> Principal:
+async def someone(request: Request, _: Annotated[None, Depends(same_site)]) -> Principal:
     token = request.cookies.get(USER_COOKIE)
     authenticator: Authenticator = request.app.state.authenticator
     principal = await authenticator.user(token) if token else None
     if principal is None:
         raise not_signed_in()
+    return principal
+
+
+async def signed_in(principal: Annotated[Principal, Depends(someone)]) -> Principal:
+    """For what concerns an own account: a visiting operator has none here (AC-ADM-23)."""
+    if principal.visited_company is not None:
+        raise AppError(403, "forbidden", "error.forbidden")
     return principal
 
 
@@ -102,7 +114,7 @@ def requires(resource: str, action: str) -> Callable[..., Awaitable[Access]]:
 def requires_any(*permissions: str) -> Callable[..., Awaitable[Access]]:
     async def dependency(
         request: Request,
-        principal: Annotated[Principal, Depends(signed_in)],
+        principal: Annotated[Principal, Depends(someone)],
         x_tenant_id: Annotated[str | None, Header()] = None,
     ) -> Access:
         if x_tenant_id is None:
@@ -112,11 +124,12 @@ def requires_any(*permissions: str) -> Callable[..., Awaitable[Access]]:
         except ValueError:
             raise not_found() from None
         authenticator: Authenticator = request.app.state.authenticator
-        access = await authenticator.access(principal.user_id, tenant_id)
+        access = await authenticator.access(principal, tenant_id)
         if access is None:  # unknown, suspended or not a member: the same answer
             raise not_found()
         enter_company(tenant_id)
-        actor_var.set(Actor("member", access.user_id, access.name))
+        kind = "operator" if principal.visited_company else "member"
+        actor_var.set(Actor(kind, access.user_id, access.name))
         if access.permissions.isdisjoint(permissions):
             raise AppError(403, "forbidden", "error.forbidden")
         return access
@@ -129,6 +142,19 @@ def set_cookie(response: Response, request: Request, name: str, token: str) -> N
     """Without an end date: the server decides when the session is over."""
     secure: bool = request.app.state.settings.secure_cookies
     response.set_cookie(name, token, httponly=True, secure=secure, samesite="lax", path="/api")
+
+
+async def open_office(response: Response, request: Request, token: str) -> None:
+    """Whoever was signed in in this browser before is not any more, also not on the server."""
+    await close_office(request)
+    set_cookie(response, request, USER_COOKIE, token)
+
+
+async def close_office(request: Request) -> None:
+    before = request.cookies.get(USER_COOKIE)
+    if before:
+        authenticator: Authenticator = request.app.state.authenticator
+        await authenticator.end(before)
 
 
 def delete_cookie(response: Response, name: str) -> None:

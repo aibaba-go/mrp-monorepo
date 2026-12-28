@@ -275,3 +275,38 @@ test("AC-COM-05 two people edit the same role", async ({ browser }) => {
     first.getByRole("row", { name: "Sellers Members and invitations: View" }),
   ).toBeVisible();
 });
+
+test("AC-ADM-18, 24 an operator enters a company, changes a role and leaves", async ({ browser }) => {
+  const ann = person("Ann");
+  const company = unique("Company");
+  const ops = await operator(browser);
+  const office = await newPage(browser);
+  await createAccount(office, await openCompany(ops, company, ann.email), ann);
+
+  // the stack in CI does not know its port; the browser takes the part behind "#" along
+  await ops.context().route(
+    ({ origin, pathname }) => pathname === "/visit" && origin !== new URL(APP).origin,
+    (route) => route.fulfill({ status: 302, headers: { location: `${APP}/visit` } }),
+  );
+  const opened = ops.context().waitForEvent("page");
+  await ops.getByRole("button", { name: `Enter: ${company}` }).click();
+  const visit = await opened;
+  const notice = visit.getByRole("note");
+  await expect(notice).toContainText(`You are in ${company} as a platform operator`);
+  await visit.getByRole("menuitem", { name: "Roles" }).getByRole("link").click();
+  await visit.getByRole("link", { name: "Sales" }).click();
+  await visit.getByLabel("Name").fill("Sellers");
+  await visit.getByRole("button", { name: "Save role" }).click();
+  await expect(visit.getByRole("link", { name: "Sellers" })).toBeVisible();
+  await expect(notice).toBeVisible();
+  await notice.getByRole("link", { name: "Leave" }).click();
+  await expect(visit.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await ops.reload();
+  await expect(ops.getByRole("heading", { name: "Companies" })).toBeVisible();
+
+  await office.getByRole("menuitem", { name: "Action log" }).getByRole("link").click();
+  const rows = office.getByRole("row").filter({ hasText: "Platform operator" });
+  await expect(rows.nth(0)).toContainText("Left the company");
+  await expect(rows.nth(1)).toContainText("Name: Sales → Sellers");
+  await expect(rows.nth(2)).toContainText("Entered the company");
+});

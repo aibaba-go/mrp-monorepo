@@ -50,6 +50,22 @@
   border-bottom: 1px solid var(--border);
 }
 
+.shell__guest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  padding: 8px 24px;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.shell__guest a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .shell__place {
   flex: 1;
   min-width: 0;

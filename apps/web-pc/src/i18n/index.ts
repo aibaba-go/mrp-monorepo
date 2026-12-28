@@ -61,6 +61,7 @@ const en = {
   "log.create": "Created",
   "log.delete": "Deleted",
   "log.empty": "Nothing has happened yet",
+  "log.field.last_action": "Last action",
   "log.field.link": "Link",
   "log.field.password": "Password",
   "log.ip": "IP address",
@@ -85,6 +86,8 @@ const en = {
   "log.time": "Time",
   "log.until": "To",
   "log.update": "Changed",
+  "log.visit": "Entered the company",
+  "log.visit_end": "Left the company",
   members: "Members",
   "members.activate": "Reactivate",
   "members.activate.text": "They can use this company again at once, with the same role.",
@@ -157,6 +160,12 @@ const en = {
   switchCompany: "{name}, switch company",
   toSignIn: "To the sign-in page",
   toStart: "To the start page",
+  "visit.ended":
+    "To go on, enter this company again from the platform administration, in the same browser. This page then continues by itself.",
+  "visit.leave": "Leave",
+  "visit.noLink": "Enter a company from the platform administration.",
+  "visit.notice": "You are in {company} as a platform operator. The company can see what you change.",
+  "visit.title": "Entering the company",
   yourName: "Your name",
 };
 

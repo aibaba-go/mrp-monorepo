@@ -3,7 +3,7 @@ doc_id: DEP-001
 title: "本机测试环境"
 type: guide
 status: active
-version: 1.2.0
+version: 1.3.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -57,6 +57,8 @@ docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <
 
 登录平台后台后，在“Companies”页开通公司，把邀请链接交给对方（没有发信服务时不会自动发邮件）。对方打开链接，建立账号后进入办公端。
 
+要查看或修改某家公司的数据，点击该公司的“Enter”，在新标签页中打开它的办公端。进入、离开和每次修改都会写入该公司的操作日志。
+
 ## 与正式测试服务器的差别
 
 - 手动部署，不会在合并后自动更新。
@@ -69,6 +71,7 @@ docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.3.0 | 2026-12-29 | 说明如何进入客户公司 |
 | 1.2.0 | 2026-12-29 | 说明如何开通公司 |
 | 1.1.0 | 2026-12-28 | 增加平台运营账号 |
 | 1.0.1 | 2026-12-28 | 部署脚本自动补充缺少的口令 |

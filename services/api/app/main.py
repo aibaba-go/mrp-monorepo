@@ -1,15 +1,17 @@
 """FastAPI entry point: assembles the app; no business logic here (STD-005)."""
 
 import asyncio
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
+from typing import Any
 
 from fastapi import FastAPI
 
 from app.config import ApiSettings, load_api_settings
 from app.core import health
-from app.core.access import Authenticator
+from app.core.access import Access, Authenticator, Principal
 from app.core.db import create_engine, create_sessionmaker, verify_account
 from app.core.errors import register_error_handlers
 from app.core.logging_setup import configure_logging
@@ -20,7 +22,24 @@ from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
 from app.modules.platform import service as platform
 from app.modules.platform.router import router as platform_router
+from app.modules.platform.visit_router import router as visit_router
 from app.workers.registry import build_registry
+
+
+async def _find_principal(auth: Any, token: str) -> Principal | None:
+    """The office has one cookie: of a customer, or of an operator who visits a company."""
+    return await accounts.find_principal(auth, token) or await platform.find_visitor(auth, token)
+
+
+async def _find_access(auth: Any, principal: Principal, tenant_id: uuid.UUID) -> Access | None:
+    if principal.visited_company is not None:
+        return platform.access_of_visitor(principal, tenant_id)
+    return await accounts.find_access(auth, principal.user_id, tenant_id)
+
+
+async def _end_session(auth: Any, token: str) -> None:
+    await platform.end_visit(auth, token)
+    await accounts.sign_out(auth, token)
 
 
 @asynccontextmanager
@@ -30,9 +49,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     auth_engine = create_engine(app.state.settings.for_auth())
     auth = app.state.auth_sessionmaker = create_sessionmaker(auth_engine)
     app.state.authenticator = Authenticator(
-        user=partial(accounts.find_principal, auth),
-        access=partial(accounts.find_access, auth),
+        user=partial(_find_principal, auth),
+        access=partial(_find_access, auth),
         operator=partial(platform.find_operator, auth),
+        end=partial(_end_session, auth),
     )
     health.install_drain_signal(app)
     try:
@@ -63,6 +83,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(identity_router)
     app.include_router(platform_router)
+    app.include_router(visit_router)
     app.include_router(history_router)
     return app
 

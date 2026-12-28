@@ -133,8 +133,8 @@ async def company_name(db: AsyncSession, tenant_id: uuid.UUID) -> str:
     return (await db.execute(select(Tenant.name).where(Tenant.id == tenant_id))).scalar_one()
 
 
-async def administrator_role_id(db: AsyncSession, tenant_id: uuid.UUID) -> uuid.UUID:
-    statement = select(Role.id).where(Role.tenant_id == tenant_id, Role.is_administrator)
+async def administrator_role(db: AsyncSession, tenant_id: uuid.UUID) -> Role:
+    statement = select(Role).where(Role.tenant_id == tenant_id, Role.is_administrator)
     return (await db.execute(statement)).scalar_one()
 
 

@@ -23,7 +23,9 @@ from app.core.versions import check_version
 from app.integrations.email import EmailNotSent, Mailer
 from app.modules.identity import accounts, messages, repository
 from app.modules.identity.models import PRESET_LABEL, Invitation, Role
+from app.modules.identity.schemas import Locale, MyCompany, RoleSummary
 
+__all__ = ["Locale", "MyCompany", "RoleSummary"]  # for the answer of GET /me
 logger = logging.getLogger("app.identity")
 
 type Database = async_sessionmaker[AsyncSession]
@@ -43,6 +45,9 @@ PRESET_ROLES: dict[str, list[str]] = {
 
 create_reset_token = accounts.create_reset_token
 administrators_of = repository.administrators_of
+administrator_role = repository.administrator_role
+get_me = accounts.get_me
+permissions_of = accounts.permissions_of
 
 
 @dataclass(frozen=True)
@@ -351,7 +356,7 @@ async def invite_first_administrator(db: AsyncSession, tenant_id: uuid.UUID, ema
     one: from then on only the company itself invites people (AC-ADM-07)."""
     if await repository.has_administrator(db, tenant_id):
         raise _conflict("administrator_exists")
-    role_id = await repository.administrator_role_id(db, tenant_id)
+    role_id = (await repository.administrator_role(db, tenant_id)).id
     for replaced, old_email in await repository.delete_invitations_of_role(db, tenant_id, role_id):
         await record(db, "delete", "invitation", replaced, old_email, tenant_id=tenant_id)
     token, token_hash = new_token()

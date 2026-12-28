@@ -87,6 +87,7 @@ export function openApp(routes: RouteObject[], path: string) {
   };
   vi.spyOn(page, "go").mockImplementation(leave);
   vi.spyOn(page, "replace").mockImplementation(leave);
+  vi.spyOn(page, "openTab").mockImplementation(async (address) => void left.push(await address));
   render(
     <AppProviders>
       <RouterProvider router={router} />

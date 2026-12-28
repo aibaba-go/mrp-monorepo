@@ -13,6 +13,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useNavigate, useParams } from "react-router";
 
 import { roleName, UserSignInForm, useSaveLanguage } from "../features/identity";
+import { VisitEnded } from "../features/visit";
 import { useT } from "../i18n";
 import { api } from "../services";
 import {
@@ -29,15 +30,23 @@ import "./OfficeLayout.css";
 const fetchMe = () => call(api.GET("/api/v1/me"));
 
 /** From signing in on, the language of the account counts (FR-COM-21). */
-const adoptLanguage = (me: Me) => useLanguage.getState().setLang(me.locale);
+const adoptLanguage = (me: Me) => {
+  if (!me.visiting) useLanguage.getState().setLang(me.locale);
+};
+/** An operator who enters another company starts afresh, like another person. */
+const identity = (me: Me) => (me.visiting ? `${me.id} in ${me.companies[0]?.id}` : me.id);
+
+function SignInAgain({ done }: { done: () => Promise<void> }) {
+  return useMe<Me>().visiting ? <VisitEnded /> : <UserSignInForm done={done} />;
+}
 
 export function SignedIn() {
   return (
     <Session<Me>
       fetchMe={fetchMe}
-      idOf={(me) => me.id}
+      idOf={identity}
       onArrive={adoptLanguage}
-      signInForm={(done) => <UserSignInForm done={done} />}
+      signInForm={(done) => <SignInAgain done={done} />}
     >
       <Outlet />
     </Session>
@@ -47,13 +56,22 @@ export function SignedIn() {
 function Frame(props: { menu: MenuEntry[]; place?: ReactNode; children: ReactNode }) {
   const t = useT();
   const me = useMe<Me>();
+  const saveLanguage = useSaveLanguage();
   return (
     <Shell
       menu={props.menu}
       place={props.place}
       person={me.name}
-      personMenu={[{ path: "/account", label: t("account") }]}
-      onLanguage={useSaveLanguage()}
+      personMenu={me.visiting ? [] : [{ path: "/account", label: t("account") }]}
+      onLanguage={me.visiting ? undefined : saveLanguage}
+      guest={
+        me.visiting
+          ? {
+              notice: t("visit.notice", { company: me.companies[0]?.name ?? "" }),
+              leave: t("visit.leave"),
+            }
+          : undefined
+      }
     >
       {props.children}
     </Shell>
@@ -164,6 +182,11 @@ function NotHere({ title, hint }: { title: string; hint?: string }) {
 export function NotFoundPage() {
   const t = useT();
   return <NotHere title={t("notFound")} />;
+}
+
+/** A page about the own account, which a visiting operator does not have here (AC-ADM-23). */
+export function OwnAccount({ children }: { children: ReactNode }) {
+  return useMe<Me>().visiting ? <NotFoundPage /> : children;
 }
 
 /** A page that needs a permission; says so when its address is opened without it. */

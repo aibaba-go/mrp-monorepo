@@ -62,6 +62,7 @@ MESSAGE_KEYS = frozenset(
         "validation",
         "version_conflict",
         "version_required",
+        "visit_link_invalid",
         "wrong_password",
     )
 )

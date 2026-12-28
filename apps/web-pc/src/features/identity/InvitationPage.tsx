@@ -121,7 +121,7 @@ function OpenInvitation({ secret }: { secret: string }) {
         </Typography.Text>
       </Typography.Paragraph>
       {me && me.email !== invitation.email ? (
-        <OtherAccount email={invitation.email} current={me.email} done={sessionChanged} />
+        <OtherAccount email={invitation.email} current={me.email || me.name} done={sessionChanged} />
       ) : me ? (
         <Join join={() => join()} />
       ) : invitation.has_account ? (

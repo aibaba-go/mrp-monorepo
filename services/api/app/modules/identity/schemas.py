@@ -36,14 +36,6 @@ class MyCompany(BaseModel):
     permissions: list[str]
 
 
-class Me(BaseModel):
-    id: uuid.UUID
-    email: str
-    name: str
-    locale: Locale
-    companies: list[MyCompany]
-
-
 class UpdateMeRequest(BaseModel):
     name: Name | None = None
     locale: Locale | None = None

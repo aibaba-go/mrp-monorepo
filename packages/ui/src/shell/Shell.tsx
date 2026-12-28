@@ -26,6 +26,8 @@ export interface ShellProps {
   person: string;
   personMenu?: { path: string; label: string }[];
   onLanguage?: (lang: Lang) => void;
+  /** Above every page, for somebody who is only a guest here; `leave` then replaces "Sign out". */
+  guest?: { notice: string; leave: string };
   children: ReactNode;
 }
 
@@ -60,7 +62,7 @@ export function currentEntry(menu: MenuEntry[], pathname: string): string | unde
 
 /** The frame of both applications: menu on the left, top bar, page (PG-COM-02). */
 export function Shell(props: ShellProps) {
-  const { menu, place, person, personMenu = [], onLanguage, children } = props;
+  const { menu, place, person, personMenu = [], onLanguage, guest, children } = props;
   const t = useUiT();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -85,7 +87,7 @@ export function Shell(props: ShellProps) {
       key: "/sign-out",
       label: (
         <Link to="/sign-out" state={SIGN_OUT}>
-          {t("signOut")}
+          {guest?.leave ?? t("signOut")}
         </Link>
       ),
     },
@@ -114,6 +116,14 @@ export function Shell(props: ShellProps) {
         </nav>
       </Layout.Sider>
       <Layout>
+        {guest && (
+          <div className="shell__guest" role="note">
+            <span>{guest.notice}</span>
+            <Link to="/sign-out" state={SIGN_OUT}>
+              {guest.leave}
+            </Link>
+          </div>
+        )}
         <Layout.Header className="shell__bar">
           <Button
             type="text"
