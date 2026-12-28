@@ -2,12 +2,14 @@
 
 import json
 import logging
-import time
+import uuid
+from datetime import timedelta
 
 import pytest
 
-from app.config import ConfigError, Settings, load_settings
-from app.core.logging_setup import JsonFormatter
+from app.config import ConfigError, Settings, load_settings, load_worker_settings
+from app.core.logging_setup import JsonFormatter, configure_logging
+from app.core.tenancy import company_scope
 from tests.conftest import request
 
 DB_VARIABLES = {
@@ -27,9 +29,8 @@ def db_variables(monkeypatch):
 
 async def test_ac_plat_02_database_does_not_answer(settings: Settings, silent_server: int):
     settings = settings.model_copy(update={"db_host": "127.0.0.1", "db_port": silent_server})
-    started = time.monotonic()
     ready, live = await request(settings, "/api/v1/health/ready", "/api/v1/health/live")
-    assert time.monotonic() - started < 5
+    assert ready.elapsed < timedelta(seconds=5)
     assert (ready.status_code, live.status_code) == (503, 200)
     assert ready.json() == {
         "status": "unavailable",
@@ -100,6 +101,14 @@ def test_ac_plat_06_invalid_value_is_not_echoed(db_variables):
     assert str(error.value) == "invalid configuration: DB_PORT"
 
 
+def test_only_the_worker_needs_the_dispatcher_account(db_variables):
+    db_variables.delenv("DB_DISPATCHER_PASSWORD", raising=False)
+    load_settings()
+    with pytest.raises(ConfigError) as error:
+        load_worker_settings()
+    assert str(error.value) == "missing configuration: DB_DISPATCHER_PASSWORD"
+
+
 async def test_ac_plat_07_password_never_appears(db_variables, capfd, caplog):
     with caplog.at_level(logging.DEBUG):
         [response] = await request(load_settings(), "/api/v1/health/ready")
@@ -133,3 +142,15 @@ async def _get(app):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         return [await client.get("/api/v1/health/ready")]
+
+
+def test_ac_plat_52_log_names_the_company_by_id(caplog):
+    configure_logging()
+    company_id = uuid.uuid4()  # the name, 测试公司, is not even known to the logging code
+    with caplog.at_level(logging.INFO), company_scope(company_id):
+        logging.getLogger("app.demo").info("saved")
+    logging.getLogger("app.demo").warning("afterwards")
+    inside, outside = (JsonFormatter().format(r) for r in caplog.records)
+    assert json.loads(inside)["tenant_id"] == str(company_id)
+    assert "测试公司" not in inside
+    assert json.loads(outside)["tenant_id"] == ""

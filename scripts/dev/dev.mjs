@@ -46,7 +46,10 @@ step(
   "docker",
   [
     ...[...compose, "exec", "-T"],
-    ...["-e", `DB_PASSWORD=${password}`, "-e", `DB_MIGRATE_PASSWORD=${password}`],
+    ...["DB_PASSWORD", "DB_MIGRATE_PASSWORD", "DB_DISPATCHER_PASSWORD"].flatMap((name) => [
+      "-e",
+      `${name}=${password}`,
+    ]),
     ...["db", "psql", "-qtX", "-U", "mrp_admin", "-d", "mrp_dev"],
   ],
   { input: readFileSync(join(root, "scripts/deploy/db-roles.sql")) },
@@ -96,7 +99,8 @@ const run = ["run", "--no-sync"];
 const backend = { cwd: api, env: database("mrp_app") };
 const uvicorn = ["uvicorn", "app.main:app", "--port", "8020", "--no-access-log"];
 start("api", "uv", [...run, ...uvicorn, "--reload", "--reload-dir", "app"], backend);
-start("worker", "uv", [...run, "python", "-m", "app.cli", "worker"], backend);
+const worker = { cwd: api, env: { ...backend.env, DB_DISPATCHER_PASSWORD: password } };
+start("worker", "uv", [...run, "python", "-m", "app.cli", "worker"], worker);
 for (const app of Object.keys(URLS)) {
   const cwd = join(root, "apps", app);
   start(app, process.execPath, [join(cwd, "node_modules/vite/bin/vite.js")], { cwd });

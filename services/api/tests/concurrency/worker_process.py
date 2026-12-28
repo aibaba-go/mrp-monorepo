@@ -7,14 +7,16 @@ import sys
 
 from sqlalchemy import text
 
-from app.config import load_settings
+from app.config import load_worker_settings
 from app.core.db import create_engine, create_sessionmaker
 from app.core.jobs.registry import JobContext, JobRegistry
 from app.workers.loop import Worker
 
 
 async def main(name: str) -> None:
-    engine = create_engine(load_settings())
+    settings = load_worker_settings()
+    engine = create_engine(settings)
+    queue_engine = create_engine(settings.for_dispatcher())
     sessionmaker = create_sessionmaker(engine)
 
     async def record(context: JobContext) -> None:
@@ -27,12 +29,13 @@ async def main(name: str) -> None:
 
     registry = JobRegistry()
     registry.register("record", record)
-    worker = Worker(sessionmaker, registry)
+    worker = Worker(create_sessionmaker(queue_engine), sessionmaker, registry)
     print("ready", flush=True)
     sys.stdin.readline()  # both processes start working at the same moment
     while await worker.run_once():
         pass
     await engine.dispose()
+    await queue_engine.dispose()
 
 
 asyncio.run(main(sys.argv[1]))

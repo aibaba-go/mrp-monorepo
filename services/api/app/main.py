@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app.config import Settings, load_settings
 from app.core import health
-from app.core.db import create_engine, create_sessionmaker
+from app.core.db import create_engine, create_sessionmaker, verify_account
 from app.core.errors import register_error_handlers
 from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
@@ -19,6 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
     health.install_drain_signal(app)
     try:
+        await verify_account(app.state.engine)
         yield
     finally:
         await app.state.engine.dispose()

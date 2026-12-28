@@ -5,7 +5,15 @@
 // then runs the same remote-deploy.sh as a server. CI must have passed for the commit.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,17 +65,22 @@ function deploy(ref) {
   for (const file of files) copyFileSync(join(source, "scripts/deploy", file), join(target, file));
   const override = join(source, "scripts/deploy/compose.local-test.yaml");
   copyFileSync(override, join(target, "compose.override.yaml"));
-  if (!existsSync(join(target, ".env"))) {
-    const password = () => randomBytes(24).toString("hex");
-    const lines = [
-      `POSTGRES_PASSWORD=${password()}`,
-      `DB_PASSWORD=${password()}`,
-      `DB_MIGRATE_PASSWORD=${password()}`,
-      `APP_HOST=${SITES["web-pc"]}`,
-      `ADMIN_HOST=${SITES["web-admin"]}`,
-    ];
-    writeFileSync(join(target, ".env"), lines.join("\n") + "\n", { mode: 0o600 });
-  }
+  // Values that are already there stay: the database was created with them. A later version may
+  // need another one.
+  const envFile = join(target, ".env");
+  if (!existsSync(envFile)) writeFileSync(envFile, "", { mode: 0o600 });
+  const current = readFileSync(envFile, "utf8");
+  const password = () => randomBytes(24).toString("hex");
+  const values = {
+    POSTGRES_PASSWORD: password(),
+    DB_PASSWORD: password(),
+    DB_MIGRATE_PASSWORD: password(),
+    DB_DISPATCHER_PASSWORD: password(),
+    APP_HOST: SITES["web-pc"],
+    ADMIN_HOST: SITES["web-admin"],
+  };
+  for (const [name, value] of Object.entries(values))
+    if (!new RegExp(`^${name}=`, "m").test(current)) appendFileSync(envFile, `${name}=${value}\n`);
   // Git Bash must not rewrite the paths that are meant for a container.
   const deployEnv = { ...env, MSYS_NO_PATHCONV: "1" };
   run(bash, ["remote-deploy.sh", commit], { cwd: target, env: deployEnv });

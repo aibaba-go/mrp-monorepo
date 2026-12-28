@@ -1,8 +1,11 @@
 import asyncio
 import os
+import secrets
 import subprocess
 import sys
+import uuid
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -13,9 +16,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app.config import Settings
-from app.core.db import SCHEMA, create_sessionmaker, database_url
+from app.core.db import SCHEMA, Base, create_engine, create_sessionmaker, database_url
+from app.core.tenancy import company_scope
+from app.core.tenant_tables import protect_table
 from app.main import create_app
 from tests.db_target_guard import UnsafeTestDatabaseError, check_test_db_target
+from tests.demo_tables import DemoItem, DemoLine
 
 API_ROOT = Path(__file__).resolve().parent.parent
 
@@ -98,39 +104,139 @@ def alembic(settings: Settings, *args: str) -> None:
     )
 
 
+@dataclass(frozen=True)
+class TestDatabase:
+    """The migrated test database, by account. All but `admin` have the rights of a server."""
+
+    __test__ = False
+    admin: Settings
+    migrator: Settings
+    app: Settings
+    dispatcher: Settings
+
+    def worker_env(self) -> dict[str, str]:
+        return {
+            **process_env(self.app),
+            "DB_DISPATCHER_USER": self.dispatcher.db_user,
+            "DB_DISPATCHER_PASSWORD": self.dispatcher.db_password.get_secret_value(),
+        }
+
+
 @pytest.fixture(scope="session")
-def migrated() -> Iterator[Settings]:
-    """The test database with a fresh schema at the latest migration."""
-    settings = read_test_settings()
+def migrated() -> Iterator[TestDatabase]:
+    """A fresh schema at the latest migration, owned by an ordinary account.
+
+    The tests sign in with accounts of their own that belong to the real roles: `pnpm dev` uses
+    the real ones in the same local cluster, so their passwords must not change."""
+    admin = read_test_settings()
+
+    def account(user: str) -> Settings:
+        password = SecretStr(secrets.token_hex(16))
+        return admin.model_copy(update={"db_user": user, "db_password": password})
+
+    database = TestDatabase(
+        admin=admin,
+        migrator=account("mrp_test_migrator"),
+        app=account("mrp_test_app"),
+        dispatcher=account("mrp_test_dispatcher"),
+    )
 
     async def reset() -> None:
-        engine = create_async_engine(database_url(settings))
+        engine = create_async_engine(database_url(admin))
         async with engine.begin() as conn:
             await conn.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
-            exists = await conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname = 'mrp_app'"))
-            if not exists:
-                await conn.execute(text("CREATE ROLE mrp_app NOLOGIN"))
+
+            async def role(name: str) -> None:
+                query = text("SELECT 1 FROM pg_roles WHERE rolname = :name")
+                if not await conn.scalar(query, {"name": name}):
+                    await conn.execute(text(f"CREATE ROLE {name} NOLOGIN"))
+
+            for name in ("mrp_app", "mrp_dispatcher"):
+                await role(name)
+            for user in (database.migrator, database.app, database.dispatcher):
+                await role(user.db_user)
+                password = user.db_password.get_secret_value()
+                await conn.execute(text(f"ALTER ROLE {user.db_user} LOGIN PASSWORD '{password}'"))
+            await conn.execute(text("GRANT mrp_app TO mrp_test_app"))
+            await conn.execute(text("GRANT mrp_dispatcher TO mrp_test_dispatcher"))
+            await conn.execute(
+                text(f'GRANT CREATE ON DATABASE "{admin.db_name}" TO mrp_test_migrator')
+            )
         await engine.dispose()
 
     asyncio.run(reset())
-    alembic(settings, "upgrade", "head")
-    yield settings
+    alembic(database.migrator, "upgrade", "head")
+    yield database
 
 
 @pytest.fixture
-async def admin_engine(migrated: Settings) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(database_url(migrated))
+async def admin_engine(migrated: TestDatabase) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(database_url(migrated.admin))
     yield engine
     await engine.dispose()
 
 
 @pytest.fixture
-async def db(migrated: Settings, admin_engine: AsyncEngine) -> AsyncIterator[async_sessionmaker]:
-    """Sessions that act as mrp_app, over an empty job table."""
+async def owner_engine(migrated: TestDatabase) -> AsyncIterator[AsyncEngine]:
+    """The account that runs migrations and owns the tables."""
+    engine = create_async_engine(database_url(migrated.migrator))
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def clean(admin_engine: AsyncEngine) -> None:
     async with admin_engine.begin() as conn:
-        await conn.execute(text("TRUNCATE mrp.job"))
-    engine = create_async_engine(
-        database_url(migrated), connect_args={"server_settings": {"role": "mrp_app"}}
-    )
+        await conn.execute(text("TRUNCATE mrp.tenant, mrp.job CASCADE"))
+
+
+@pytest.fixture
+async def db(migrated: TestDatabase, clean: None) -> AsyncIterator[async_sessionmaker]:
+    """Sessions of the backend, over empty tables."""
+    engine = create_engine(migrated.app)
     yield create_sessionmaker(engine)
     await engine.dispose()
+
+
+@pytest.fixture
+async def queue(migrated: TestDatabase, clean: None) -> AsyncIterator[async_sessionmaker]:
+    """Sessions of the worker's dispatcher account, which claims the jobs of all companies."""
+    engine = create_engine(migrated.dispatcher)
+    yield create_sessionmaker(engine)
+    await engine.dispose()
+
+
+@dataclass(frozen=True)
+class Companies:
+    a: uuid.UUID
+    b: uuid.UUID
+
+
+@pytest.fixture
+async def companies(clean: None, admin_engine: AsyncEngine) -> Companies:
+    async with admin_engine.begin() as conn:
+        sql = text("INSERT INTO mrp.tenant (name) VALUES (:name) RETURNING id")
+        ids = [await conn.scalar(sql, {"name": name}) for name in ("测试公司", "Company B")]
+    return Companies(*ids)
+
+
+@pytest.fixture
+async def demo(
+    companies: Companies, owner_engine: AsyncEngine, db: async_sessionmaker
+) -> AsyncIterator[Companies]:
+    """Two sample business tables: company A has 2 items, company B has 3."""
+    tables = [DemoItem.__table__, DemoLine.__table__]
+    async with owner_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all, tables=tables)
+        for table in tables:
+            for statement in protect_table(table.name):
+                await conn.execute(text(statement))
+    try:
+        for company, count in ((companies.a, 2), (companies.b, 3)):
+            with company_scope(company):
+                async with db.begin() as session:
+                    session.add_all(DemoItem(number=f"PO-{n:04}") for n in range(1, count + 1))
+        yield companies
+    finally:
+        async with owner_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all, tables=tables)

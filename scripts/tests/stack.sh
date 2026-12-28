@@ -21,15 +21,12 @@ fi
 
 mkdir -p "$stack/backups"
 cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} "$here/fakes/ossutil" "$stack/"
-if [ ! -f "$stack/.env" ]; then
-  {
-    for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD; do
-      echo "$name=$(openssl rand -hex 24)"
-    done
-    echo "APP_HOST=app.localhost"
-    echo "ADMIN_HOST=admin.localhost"
-  } >"$stack/.env"
-fi
+touch "$stack/.env"
+for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD DB_DISPATCHER_PASSWORD; do
+  grep -q "^$name=" "$stack/.env" || echo "$name=$(openssl rand -hex 24)" >>"$stack/.env"
+done
+grep -q "^APP_HOST=" "$stack/.env" ||
+  printf 'APP_HOST=app.localhost\nADMIN_HOST=admin.localhost\n' >>"$stack/.env"
 # Uploads go to a stand-in: no OSS account exists here.
 cat >"$stack/compose.override.yaml" <<'YAML'
 services:
@@ -56,6 +53,20 @@ check "the database publishes no port" \
   test -z "$(docker port "$(docker compose ps --quiet postgres)")"
 check "the backend does not use the owner's account" \
   test "$(query "SELECT rolsuper OR rolbypassrls OR EXISTS (SELECT FROM pg_tables WHERE tableowner = 'mrp_app') FROM pg_roles WHERE rolname = 'mrp_app'")" = "f"
+
+# Not only configured, but usable with its password; API containers must not have it.
+check "the worker reaches the job table with its own account" \
+  docker compose exec -T mrp-be-worker python -c "
+import asyncio
+from sqlalchemy import text
+from app.config import load_worker_settings
+from app.core.db import create_engine
+async def main():
+    async with create_engine(load_worker_settings().for_dispatcher()).connect() as conn:
+        await conn.execute(text('SELECT count(*) FROM mrp.job'))
+asyncio.run(main())"
+check "the API does not have the dispatcher's password" \
+  test -z "$(docker compose exec -T mrp-be-api-1 printenv DB_DISPATCHER_PASSWORD || true)"
 
 echo "== AC-PLAT-20: replace both instances under load"
 before="$(docker compose ps --quiet mrp-be-api-1 mrp-be-api-2 | sort)"

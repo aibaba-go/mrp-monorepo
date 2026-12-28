@@ -24,11 +24,31 @@ class Settings(BaseSettings):
     app_version: str = "dev"
 
 
+class WorkerSettings(Settings):
+    """The worker also claims jobs of every company, with an account of its own (FR-PLAT-16)."""
+
+    db_dispatcher_user: str = "mrp_dispatcher"
+    db_dispatcher_password: SecretStr
+
+    def for_dispatcher(self) -> Settings:
+        return self.model_copy(
+            update={"db_user": self.db_dispatcher_user, "db_password": self.db_dispatcher_password}
+        )
+
+
 def load_settings() -> Settings:
+    return _load(Settings)
+
+
+def load_worker_settings() -> WorkerSettings:
+    return _load(WorkerSettings)
+
+
+def _load[T: Settings](cls: type[T]) -> T:
     try:
-        return Settings()  # pyright: ignore[reportCallIssue]  # values come from the environment
+        return cls()  # pyright: ignore[reportCallIssue]  # values come from the environment
     except ValidationError as exc:
-        order = list(Settings.model_fields)
+        order = list(cls.model_fields)
         missing = {str(err["loc"][0]) for err in exc.errors() if err["type"] == "missing"}
         invalid = {str(err["loc"][0]) for err in exc.errors()} - missing
         parts: list[str] = []

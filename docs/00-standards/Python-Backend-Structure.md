@@ -3,8 +3,8 @@ doc_id: STD-005
 title: "后端结构"
 type: standard
 status: active
-version: 1.0.0
-updated: 2026-12-27
+version: 1.1.0
+updated: 2026-12-28
 doc_source: manual
 ---
 
@@ -48,7 +48,7 @@ services/api/
 
 1. **异步**：全部使用 `async`，SQLAlchemy 2 async + asyncpg。
 2. **事务**：一个请求一个用例、一个事务，由 `service` 提交。外部调用（邮件、SaiFlow、对象存储）不放在持有锁的事务内。
-3. **租户**：由 `after_begin` 事件设置，业务代码不自行设置。每张业务表都有 `tenant_id`、行级安全策略和 `(tenant_id, id)` 主键。
+3. **租户**：由 `after_begin` 事件设置，业务代码不自行设置。新建业务表按 §5。
 4. **主键**：UUIDv7。
 5. **数值**：`Decimal` + `ROUND_HALF_UP`；数据库用 `numeric`；JSON 用文本。
 6. **时间**：存 UTC；“今天”和排程按公司或工厂时区计算。
@@ -59,13 +59,26 @@ services/api/
 11. **错误**：抛 `AppError(status, code, message_key)`；界面文字由前端翻译。
 12. **启动命令**：API 为 `uvicorn app.main:app`；后台进程为 `python -m app.cli <命令>`。
 
-## 5. 检查
+## 5. 新建业务表
+
+1. 模型继承 `TenantMixin`（`core/tenant_tables.py`），得到 `tenant_id`、`id` 和主键 `(tenant_id, id)`。
+2. 每个唯一约束、每个指向业务表的外键都包含 `tenant_id`，因为它们不受行级安全限制。
+3. 迁移中建表后执行 `protect_table("<表名>")` 返回的语句。
+4. 不属于公司的表写入 `tools/check_tables.py` 的例外清单，并说明原因。
+5. 不用物化视图和 `SECURITY DEFINER` 函数；视图必须设 `security_invoker`。
+
+**迁移中补数据**：迁移账号同样受行级安全限制，直接 `UPDATE` 会影响 0 行而不报错。先执行 `ALTER TABLE … NO FORCE ROW LEVEL SECURITY`，补完后恢复 `FORCE`，并检查更新的行数。
+
+`tools/check_tables.py` 检查第 1～5 条；补数据要靠迁移的测试发现。
+
+## 6. 检查
 
 | 工具 | 范围 |
 |---|---|
 | `ruff check`、`ruff format --check` | 全部；行宽 100；规则 E、F、I、UP、B |
 | `pyright` strict | `domain/` 与各模块 `service.py` |
 | `tools/check_boundaries.py` | 模块依赖与内部文件引用 |
+| `tools/check_tables.py` | 每张表的公司隔离，由 `pytest` 运行 |
 | `pytest`、`hypothesis` | 单元、集成（真实 PostgreSQL 18）、并发 |
 
 集成测试只允许连接本机的 `mrp_test_*` 数据库。
@@ -74,4 +87,5 @@ services/api/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.1.0 | 2026-12-28 | 新增 §5 新建业务表（FR-PLAT-18） |
 | 1.0.0 | 2026-12-27 | 初版 |
