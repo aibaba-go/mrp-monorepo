@@ -24,6 +24,13 @@ export function useMenu(): MenuEntry[] {
       group,
       needs: "roles:read",
     },
+    {
+      path: path("/settings/log"),
+      label: t("log"),
+      icon: "log",
+      group,
+      needs: "members:read",
+    },
   ];
   return pages.filter(({ needs }) => !needs || can(needs));
 }

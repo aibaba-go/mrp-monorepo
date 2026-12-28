@@ -8,6 +8,7 @@ beforeEach(startFresh);
 afterEach(cleanUp);
 
 const NIGHT = {
+  version: 1,
   id: "night",
   name: "Night shift" as string | null,
   preset: null as string | null,
@@ -37,6 +38,22 @@ function setUp(path: string, permissions = ALL, preset = "administrator") {
   backend.me = { ...ANN, companies: [company("a", "Company A", permissions, preset)] };
   const app = open(`/c/a/settings/roles${path}`);
   return { backend, sent, app };
+}
+
+/** Bob has saved the role after Ann had opened it. */
+function changedByBob(backend: Backend, theirs: object) {
+  const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
+  const save = backend.handlers["PATCH /roles/night"]!;
+  const bodies: [unknown, string | null][] = [];
+  backend.handlers["PATCH /roles/night"] = (request) => {
+    bodies.push([request.body, request.headers.get("If-Match")]);
+    return request.headers.get("If-Match") === '"2"'
+      ? save(request)
+      : refusal(409, "version_conflict", { details });
+  };
+  const roles = [ADMIN, { ...NIGHT, ...theirs, version: 2 }];
+  backend.handlers["GET /roles"] = () => roles;
+  return bodies;
 }
 
 const press = async (name: string) =>
@@ -177,6 +194,71 @@ it("shows what others changed since the list was read", async () => {
   await userEvent.click(screen.getByRole("link", { name: "Night shift" }));
   expect(await box("Roles: View")).toBeChecked();
   expect(await box("Members and invitations: View")).not.toBeChecked();
+});
+
+describe("AC-COM-05 somebody else has saved the role meanwhile", () => {
+  const theirs = { permissions: ["members:read", "roles:read"] };
+  async function conflict() {
+    const { app, backend } = setUp("/night");
+    const name = await screen.findByLabelText("Name");
+    const bodies = changedByBob(backend, theirs);
+    await userEvent.clear(name);
+    await userEvent.type(name, "Night team");
+    await press("Save role");
+    const dialog = within(await screen.findByRole("dialog"));
+    return { app, bodies, dialog };
+  }
+
+  it("says who, when and what, and keeps what was typed", async () => {
+    const { app, dialog } = await conflict();
+    expect(dialog.getByText(/Bob saved this at 2026-12-29 10:15/)).toBeInTheDocument();
+    expect(dialog.getByRole("row", { name: /Name Night shift Night team/ })).toBeInTheDocument();
+    expect(dialog.getByRole("row", { name: /Permissions .*Roles: View Not changed/ })).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Night team");
+    expect(app.at()).toBe("/c/a/settings/roles/night");
+  });
+
+  it("AC-COM-38 loads theirs", async () => {
+    const { bodies, dialog } = await conflict();
+    await userEvent.click(dialog.getByRole("button", { name: "Load theirs" }));
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Night shift"));
+    expect(await box("Roles: View")).toBeChecked();
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("AC-COM-38 keeps mine, and theirs where I changed nothing", async () => {
+    const { app, bodies, dialog } = await conflict();
+    await userEvent.click(dialog.getByRole("button", { name: "Keep mine and save" }));
+    await waitFor(() => expect(app.at()).toBe("/c/a/settings/roles"));
+    expect(bodies).toEqual([
+      [{ name: "Night team" }, '"1"'],
+      [{ name: "Night team" }, '"2"'],
+    ]);
+  });
+});
+
+it("AC-PLAT-55 pressing Save again after a lost answer is the same submission", async () => {
+  const { app, backend } = setUp("/new");
+  const keys: (string | null)[] = [];
+  backend.handlers["POST /roles"] = ({ headers }) => {
+    keys.push(headers.get("Idempotency-Key"));
+    if (keys.length < 3) throw new TypeError("Failed to fetch");
+    return NIGHT;
+  };
+  const name = await screen.findByLabelText("Name");
+  await userEvent.type(name, "Day");
+  await press("Save role");
+  await screen.findByText(/Cannot reach the server/);
+  await userEvent.type(name, " shift"); // other content: another submission
+  await press("Save role");
+  await waitFor(() => expect(keys).toHaveLength(2));
+  await screen.findByText(/Cannot reach the server/);
+  await press("Save role");
+  await waitFor(() => expect(app.at()).toBe("/c/a/settings/roles"));
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[1]);
 });
 
 it("a role that does not exist", async () => {

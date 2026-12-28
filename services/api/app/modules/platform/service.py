@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import attempts
 from app.core.access import OperatorPrincipal, not_found
+from app.core.action_log import record
 from app.core.credentials import check_new_password, hash_password, verify_password
 from app.core.errors import AppError
 from app.core.tenant_tables import Tenant
@@ -141,6 +142,7 @@ async def create_company(auth: Database, name: str, email: str) -> tuple[uuid.UU
         tenant = Tenant(name=name)
         db.add(tenant)
         await db.flush()
+        await record(db, "create", "company", tenant.id, name, tenant_id=tenant.id)
         await identity.set_up_company(db, tenant.id)
         return tenant.id, await identity.invite_first_administrator(db, tenant.id, email)
 
@@ -157,7 +159,12 @@ async def invite_administrator_again(
 async def set_company_active(auth: Database, tenant_id: uuid.UUID, active: bool) -> None:
     async with auth.begin() as db:
         tenant = await _company(db, tenant_id)
-        tenant.status = "active" if active else "suspended"
+        before, tenant.status = tenant.status, "active" if active else "suspended"
+        if before != tenant.status:
+            change = {"status": (before, tenant.status)}
+            await record(
+                db, "status", "company", tenant.id, tenant.name, change, tenant_id=tenant.id
+            )
 
 
 async def _company(db: AsyncSession, tenant_id: uuid.UUID) -> Tenant:
@@ -168,7 +175,7 @@ async def _company(db: AsyncSession, tenant_id: uuid.UUID) -> Tenant:
 
 
 async def create_reset_token(auth: Database, email: str) -> str:
-    token = await identity.create_reset_token(auth, email)
+    token = await identity.create_reset_token(auth, email, by_operator=True)
     if token is None:
         raise not_found()
     return token

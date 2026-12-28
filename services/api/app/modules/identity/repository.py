@@ -49,9 +49,10 @@ async def companies_of(db: AsyncSession, user_id: uuid.UUID) -> Sequence[Row[Ten
 
 async def access_of(
     db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid.UUID
-) -> Row[uuid.UUID, Role] | None:
+) -> Row[uuid.UUID, Role, str] | None:
     statement = (
-        select(Membership.id, Role)
+        select(Membership.id, Role, AppUser.name)
+        .join(AppUser, AppUser.id == Membership.user_id)
         .join(Role, (Role.tenant_id == Membership.tenant_id) & (Role.id == Membership.role_id))
         .join(Tenant, Tenant.id == Membership.tenant_id)
         .where(
@@ -139,10 +140,14 @@ async def administrator_role_id(db: AsyncSession, tenant_id: uuid.UUID) -> uuid.
 
 async def delete_invitations_of_role(
     db: AsyncSession, tenant_id: uuid.UUID, role_id: uuid.UUID
-) -> None:
-    await db.execute(
-        delete(Invitation).where(Invitation.tenant_id == tenant_id, Invitation.role_id == role_id)
+) -> Sequence[Row[uuid.UUID, str]]:
+    """(ID, email) of each one that was deleted."""
+    statement = (
+        delete(Invitation)
+        .where(Invitation.tenant_id == tenant_id, Invitation.role_id == role_id)
+        .returning(Invitation.id, Invitation.email)
     )
+    return (await db.execute(statement)).all()
 
 
 # ---- as mrp_app: inside the current company
@@ -188,8 +193,11 @@ async def list_roles(db: AsyncSession) -> Sequence[Role]:
     return (await db.execute(select(Role).order_by(*order))).scalars().all()
 
 
-async def role_by_id(db: AsyncSession, role_id: uuid.UUID) -> Role | None:
-    return (await db.execute(select(Role).where(Role.id == role_id))).scalar_one_or_none()
+async def role_by_id(db: AsyncSession, role_id: uuid.UUID, *, lock: bool = False) -> Role | None:
+    statement = select(Role).where(Role.id == role_id)
+    if lock:
+        statement = statement.with_for_update()
+    return (await db.execute(statement)).scalar_one_or_none()
 
 
 async def list_invitations(

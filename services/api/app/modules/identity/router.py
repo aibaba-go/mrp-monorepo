@@ -20,12 +20,15 @@ from app.core.access import (
     signed_in,
 )
 from app.core.fields import InvitationLink
+from app.core.once import Submission, submission
+from app.core.versions import based_on
 from app.modules.identity import accounts, schemas, service
 
 router = APIRouter(prefix="/api/v1")
 AuthDb = Annotated[Any, Depends(auth_database)]
 Db = Annotated[Any, Depends(database)]
 SignedIn = Annotated[Principal, Depends(signed_in)]
+BasedOn = Annotated[int, Depends(based_on)]
 
 # ---- public: whoever sends these is not signed in
 
@@ -170,6 +173,7 @@ async def list_roles(db: Db) -> list[schemas.RoleDetails]:
             preset=role.preset,
             is_administrator=role.is_administrator,
             permissions=sorted(accounts.permissions_of(role)),
+            version=role.version,
         )
         for role in found
     ]
@@ -191,9 +195,10 @@ async def list_assignable_roles(
 async def create_role(
     body: schemas.RoleRequest,
     actor: Annotated[Access, Depends(requires("roles", "create"))],
+    sent: Annotated[Submission, Depends(submission)],
     db: Db,
 ) -> schemas.RoleDetails:
-    role = await service.create_role(db, actor, body.name, body.permissions)
+    role = await service.create_role(db, actor, sent, body.name, body.permissions)
     return schemas.RoleDetails.model_validate(role)
 
 
@@ -202,9 +207,10 @@ async def update_role(
     role_id: uuid.UUID,
     body: schemas.UpdateRoleRequest,
     actor: Annotated[Access, Depends(requires("roles", "update"))],
+    version: BasedOn,
     db: Db,
 ) -> schemas.RoleDetails:
-    role = await service.update_role(db, actor, role_id, body.name, body.permissions)
+    role = await service.update_role(db, actor, role_id, version, body.name, body.permissions)
     return schemas.RoleDetails.model_validate(role)
 
 
@@ -212,9 +218,10 @@ async def update_role(
 async def delete_role(
     role_id: uuid.UUID,
     actor: Annotated[Access, Depends(requires("roles", "delete"))],
+    version: BasedOn,
     db: Db,
 ) -> None:
-    await service.delete_role(db, actor, role_id)
+    await service.delete_role(db, actor, role_id, version)
 
 
 invitations = APIRouter(prefix="/invitations", tags=["invitations"])

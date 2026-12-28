@@ -7,6 +7,7 @@ import {
   PageHeader,
   QueryView,
   StatusTag,
+  useDay,
   useDialog,
   useSend,
 } from "@mrp/ui";
@@ -25,10 +26,6 @@ type Dialog =
   | { kind: "link"; email: string; made: Schemas["InvitationLink"] };
 
 const COMPANIES = ["companies"];
-const IN_THAILAND = new Intl.DateTimeFormat("sv-SE", {
-  dateStyle: "short", // 2026-12-31
-  timeZone: "Asia/Bangkok",
-});
 
 function actionsOf(company: Company): RowDialog[] {
   return [
@@ -40,6 +37,7 @@ function actionsOf(company: Company): RowDialog[] {
 /** PG-ADM-02: the customers' companies, without any of their data (FR-ADM-06, 05). */
 export function CompaniesPage() {
   const t = useT();
+  const day = useDay();
   const { dialog, open, close } = useDialog<Dialog>();
   const companies = useQuery({
     queryKey: COMPANIES,
@@ -74,7 +72,7 @@ export function CompaniesPage() {
               },
               {
                 title: t("opened"),
-                render: (_, { created_at }) => IN_THAILAND.format(new Date(created_at)),
+                render: (_, { created_at }) => day(created_at),
               },
               {
                 title: t("administrator"),

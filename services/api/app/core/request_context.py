@@ -8,6 +8,7 @@ from contextvars import ContextVar
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.actor import SYSTEM, actor_var, ip_var
 from app.core.tenancy import leave_company, start_without_company
 
 _VALID = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -40,6 +41,9 @@ class RequestIdMiddleware:
         request_id = _incoming_id(scope) or uuid.uuid4().hex
         token = request_id_var.set(request_id)
         company = start_without_company()
+        actor = actor_var.set(SYSTEM)
+        client = scope.get("client")
+        ip = ip_var.set(client[0] if client else None)
         started = time.perf_counter()
         status = 500
 
@@ -65,3 +69,5 @@ class RequestIdMiddleware:
                 )
         request_id_var.reset(token)
         leave_company(company)
+        actor_var.reset(actor)
+        ip_var.reset(ip)

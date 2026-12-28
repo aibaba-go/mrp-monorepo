@@ -55,6 +55,19 @@
         "title": "AcceptedInvitation",
         "type": "object"
       },
+      "Action": {
+        "enum": [
+          "create",
+          "update",
+          "delete",
+          "status",
+          "sign_in",
+          "sign_out",
+          "password",
+          "password_link"
+        ],
+        "type": "string"
+      },
       "AdministratorRequest": {
         "properties": {
           "email": {
@@ -292,6 +305,95 @@
         "title": "LiveResponse",
         "type": "object"
       },
+      "LogEntry": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "actor_kind": {
+            "enum": [
+              "member",
+              "operator",
+              "system"
+            ],
+            "title": "Actor Kind",
+            "type": "string"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for operators of the platform",
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Field: [old, new]; null where the values are not shown",
+            "title": "Changes"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_kind": {
+            "$ref": "#/components/schemas/RecordKind"
+          },
+          "record_name": {
+            "description": "preset:<code> for a preset role that has no own name",
+            "title": "Record Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor_kind",
+          "actor_name",
+          "action",
+          "record_kind",
+          "record_id",
+          "record_name",
+          "changes",
+          "ip"
+        ],
+        "title": "LogEntry",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "companies": {
@@ -473,6 +575,61 @@
         "title": "OperatorSignInRequest",
         "type": "object"
       },
+      "Page_LogEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "more"
+        ],
+        "title": "Page[LogEntry]",
+        "type": "object"
+      },
+      "PersonInLog": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonInLog",
+        "type": "object"
+      },
       "ReadyResponse": {
         "properties": {
           "database": {
@@ -508,6 +665,16 @@
         ],
         "title": "ReadyResponse",
         "type": "object"
+      },
+      "RecordKind": {
+        "enum": [
+          "account",
+          "company",
+          "invitation",
+          "member",
+          "role"
+        ],
+        "type": "string"
       },
       "ResetLink": {
         "properties": {
@@ -578,6 +745,11 @@
               }
             ],
             "title": "Preset"
+          },
+          "version": {
+            "description": "Send it back as If-Match with a change",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -585,7 +757,8 @@
           "name",
           "preset",
           "is_administrator",
-          "permissions"
+          "permissions",
+          "version"
         ],
         "title": "RoleDetails",
         "type": "object"
@@ -832,6 +1005,257 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/action-log": {
+      "get": {
+        "operationId": "listActionLog",
+        "parameters": [
+          {
+            "description": "ID of a person, \"operator\" or \"system\"",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ID of a person, \"operator\" or \"system\"",
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Action"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RecordKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "description": "This day included",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "This day included",
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "-name: descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "-name: descending",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "BR-GEN-012",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "BR-GEN-012",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LogEntry_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Action Log",
+        "tags": [
+          "action-log"
+        ]
+      }
+    },
+    "/api/v1/action-log/people": {
+      "get": {
+        "operationId": "listPeopleInLog",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonInLog"
+                  },
+                  "title": "Response Listpeopleinlog",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List People",
+        "tags": [
+          "action-log"
+        ]
+      }
+    },
     "/api/v1/admin/auth/sign-in": {
       "post": {
         "operationId": "operatorSignIn",
@@ -1931,6 +2355,23 @@
               ],
               "title": "X-Tenant-Id"
             }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -2054,6 +2495,22 @@
               ],
               "title": "X-Tenant-Id"
             }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
           }
         ],
         "responses": {
@@ -2103,6 +2560,22 @@
                 }
               ],
               "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
             }
           }
         ],
@@ -2172,8 +2645,12 @@
     "error.password.same_as_name",
     "error.role_in_use",
     "error.sign_in_first",
+    "error.submission_required",
+    "error.submission_reused",
     "error.too_many_attempts",
     "error.validation",
+    "error.version_conflict",
+    "error.version_required",
     "error.wrong_password"
   ],
   "x-permissions": {

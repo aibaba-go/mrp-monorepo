@@ -1,0 +1,23 @@
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.log-filters > .ant-input,
+.log-filters > .ant-select {
+  width: 144px;
+}
+
+.log-filters__day {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.log-filters__day .ant-input {
+  width: 144px;
+}

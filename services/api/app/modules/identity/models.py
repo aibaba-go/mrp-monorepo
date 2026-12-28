@@ -22,6 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base
 from app.core.sessions import SessionMixin, Sessions
 from app.core.tenant_tables import TenantMixin
+from app.core.versions import VersionMixin
 
 
 class AppUser(Base):
@@ -62,7 +63,11 @@ class PasswordReset(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class Role(TenantMixin, Base):
+# Begins the label of a preset role without an own name; no other name may begin with it.
+PRESET_LABEL = "preset:"
+
+
+class Role(VersionMixin, TenantMixin, Base):
     __tablename__ = "role"
     __table_args__ = (
         UniqueConstraint("tenant_id", "name"),
@@ -82,6 +87,11 @@ class Role(TenantMixin, Base):
     preset: Mapped[str | None] = mapped_column(Text)
     is_administrator: Mapped[bool] = mapped_column(server_default=text("false"))
     permissions: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+
+    @property
+    def label(self) -> str:
+        """Its name in the action log, where a page translates the preset ones."""
+        return self.name or PRESET_LABEL + str(self.preset)
 
 
 class Membership(TenantMixin, Base):

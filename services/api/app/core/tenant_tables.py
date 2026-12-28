@@ -28,6 +28,9 @@ class Tenant(Base):
 
 
 class TenantMixin:
+    # Its changes belong into the action log; `core/action_log.py` refuses to commit without.
+    needs_record = True
+
     # The company is part of the key because keys are not subject to row-level security: with
     # `id` alone a duplicate would reveal another company's record.
     tenant_id: Mapped[uuid.UUID] = mapped_column(

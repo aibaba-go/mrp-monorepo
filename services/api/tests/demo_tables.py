@@ -12,6 +12,7 @@ from app.core.tenant_tables import TenantMixin
 
 class DemoItem(TenantMixin, Base):
     __tablename__ = "demo_item"
+    needs_record = False
     __table_args__ = (UniqueConstraint("tenant_id", "number"),)
 
     number: Mapped[str] = mapped_column(Text)
@@ -19,6 +20,7 @@ class DemoItem(TenantMixin, Base):
 
 class DemoLine(TenantMixin, Base):
     __tablename__ = "demo_line"
+    needs_record = False
     __table_args__ = (
         ForeignKeyConstraint(
             ["tenant_id", "item_id"], ["mrp.demo_item.tenant_id", "mrp.demo_item.id"]

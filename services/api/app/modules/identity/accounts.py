@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import attempts
 from app.core.access import Access, Principal
+from app.core.action_log import Action, Changes, record
+from app.core.actor import Actor
 from app.core.credentials import check_new_password, hash_password, new_token, verify_password
 from app.core.errors import AppError
 from app.core.permissions import PERMISSIONS
@@ -51,15 +53,32 @@ async def find_access(auth: Database, user_id: uuid.UUID, tenant_id: uuid.UUID) 
         row = await repository.access_of(db, user_id, tenant_id)
     if row is None:
         return None
-    membership_id, role = row
+    membership_id, role, name = row
     return Access(
         user_id=user_id,
+        name=name,
         tenant_id=tenant_id,
         membership_id=membership_id,
         role_id=role.id,
         is_administrator=role.is_administrator,
         permissions=permissions_of(role),
     )
+
+
+async def record_everywhere(
+    db: AsyncSession,
+    user: AppUser,
+    action: Action,
+    changes: Changes | None = None,
+    *,
+    by_themselves: bool = True,
+) -> None:
+    """What concerns the account of a person goes into the log of each company they may open."""
+    actor = Actor("member", user.id, user.name) if by_themselves else None
+    for tenant, _ in await repository.companies_of(db, user.id):
+        await record(
+            db, action, "account", user.id, user.name, changes, actor=actor, tenant_id=tenant.id
+        )
 
 
 # ---- sign in
@@ -80,12 +99,17 @@ async def sign_in(auth: Database, email: str, password: str, ip: str) -> str:
     async with auth.begin() as db:
         await attempts.clear(db, account)
         await attempts.take_back(db, address, reserved)
+        await record_everywhere(db, user, "sign_in")
         return await USER_SESSIONS.start(db, user.id)
 
 
 async def sign_out(auth: Database, token: str | None) -> None:
     if token:
         async with auth.begin() as db:
+            found = await USER_SESSIONS.find(db, token)
+            if found is not None:
+                user = await repository.user_by_id(db, found[1])
+                await record_everywhere(db, user, "sign_out")
             await USER_SESSIONS.end(db, token)
 
 
@@ -103,8 +127,9 @@ async def update_me(
 ) -> None:
     async with auth.begin() as db:
         user = await repository.user_by_id(db, user_id)
-        if name is not None:
-            user.name = name
+        if name is not None and name != user.name:
+            before, user.name = user.name, name
+            await record_everywhere(db, user, "update", {"name": (before, name)})
         if locale is not None:
             user.locale = locale
 
@@ -142,6 +167,7 @@ async def _set_password(
     user.password_hash = password_hash
     await repository.delete_password_resets(db, user_id)
     await USER_SESSIONS.end_all(db, user_id, keep=keep)
+    await record_everywhere(db, user, "password", {"password": None})
 
 
 async def send_reset_link(
@@ -162,7 +188,9 @@ async def send_reset_link(
         logger.error("password reset mail not sent: %s", exc)
 
 
-async def create_reset_token(auth: Database, email: str) -> str | None:
+async def create_reset_token(
+    auth: Database, email: str, *, by_operator: bool = False
+) -> str | None:
     """None when nobody has this email."""
     token, token_hash = new_token()
     async with auth.begin() as db:
@@ -170,6 +198,8 @@ async def create_reset_token(auth: Database, email: str) -> str | None:
         if user is None:
             return None
         await repository.add_password_reset(db, user.id, token_hash)
+        if by_operator:
+            await record_everywhere(db, user, "password_link", by_themselves=False)
     return token
 
 
@@ -239,7 +269,18 @@ async def accept_invitation(
                 await db.flush()
                 session = await USER_SESSIONS.start(db, user.id)
             tenant_id = invitation.tenant_id
-            db.add(Membership(tenant_id=tenant_id, user_id=user.id, role_id=invitation.role_id))
+            member = Membership(tenant_id=tenant_id, user_id=user.id, role_id=invitation.role_id)
+            db.add(member)
+            await db.flush()
+            await record(
+                db,
+                "create",
+                "member",
+                member.id,
+                user.name,
+                actor=Actor("member", user.id, user.name),
+                tenant_id=tenant_id,
+            )
             await db.delete(invitation)
             return tenant_id, session
     except IntegrityError:
