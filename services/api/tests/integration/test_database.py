@@ -8,7 +8,7 @@ from tests.conftest import alembic, request
 
 
 async def test_ac_plat_01_database_available(migrated):
-    [response] = await request(migrated, "/api/v1/health/ready")
+    [response] = await request(migrated.app, "/api/v1/health/ready")
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
@@ -19,7 +19,7 @@ async def test_ac_plat_01_database_available(migrated):
 
 
 def test_models_match_migrations(migrated):
-    alembic(migrated, "check")
+    alembic(migrated.migrator, "check")
 
 
 @pytest.mark.parametrize(
@@ -36,3 +36,8 @@ async def test_app_role_cannot_change_the_structure(db, statement):
     async with db() as session:
         with pytest.raises(ProgrammingError, match="permission denied|must be owner"):
             await session.execute(text(statement))
+
+
+def test_the_latest_migration_can_be_taken_back(migrated):
+    alembic(migrated.migrator, "downgrade", "-1")
+    alembic(migrated.migrator, "upgrade", "head")

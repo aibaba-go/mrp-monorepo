@@ -3,8 +3,8 @@ doc_id: DEP-001
 title: "本机测试环境"
 type: guide
 status: active
-version: 1.0.0
-updated: 2026-12-27
+version: 1.0.1
+updated: 2026-12-28
 doc_source: manual
 ---
 
@@ -32,7 +32,7 @@ pnpm deploy:local
 
 ## 文件与数据
 
-- 部署目录是用户目录下的 `mrp-test`，其中 `.env` 是自动生成的随机口令，**不要删除**：数据库沿用这些口令。
+- 部署目录是用户目录下的 `mrp-test`，其中 `.env` 是自动生成的随机口令，**不要删除**：数据库沿用这些口令。新版本需要新的口令时，部署脚本会自动补上。
 - 每次部署前的备份在 `mrp-test/backups`，保留 7 天。
 
 在 `mrp-test` 目录中：
@@ -57,4 +57,5 @@ pnpm deploy:local
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.0.1 | 2026-12-28 | 部署脚本自动补充缺少的口令 |
 | 1.0.0 | 2026-12-27 | 初版 |

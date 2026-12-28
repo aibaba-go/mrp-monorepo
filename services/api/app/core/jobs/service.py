@@ -23,7 +23,8 @@ async def enqueue(
     dedupe_key: str | None = None,
 ) -> uuid.UUID | None:
     """Does not commit: the job appears together with the caller's own changes, or not at all.
-    Returns None when a job with this `dedupe_key` already exists."""
+    It belongs to the current company and runs there. Returns None when this company already
+    has a job with this `dedupe_key`."""
     return await repository.insert_job(
         db, kind, payload or {}, run_at=run_at, max_retries=max_retries, dedupe_key=dedupe_key
     )
@@ -32,8 +33,9 @@ async def enqueue(
 async def enqueue_scheduled(
     db: AsyncSession, schedules: Iterable[DailySchedule], now: datetime
 ) -> int:
-    """Every worker calls this; the unique `dedupe_key` lets only the first one win. After a
-    long stop only the latest missed time is made up for."""
+    """Platform jobs, so this needs the dispatcher's account. Every worker calls this; the
+    unique `dedupe_key` lets only the first one win. After a long stop only the latest missed
+    time is made up for."""
     created = 0
     for schedule in schedules:
         planned = schedule.latest_due(now)

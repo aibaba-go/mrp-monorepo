@@ -32,7 +32,7 @@ def _run(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_engine(load_settings())
+    engine = create_engine(load_settings(), check_account=False)
     try:
         async with engine.begin() as conn:
             await conn.run_sync(_run)

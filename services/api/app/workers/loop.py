@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.jobs import repository, service
 from app.core.jobs.registry import JobContext, JobRegistry
 from app.core.jobs.repository import ClaimedJob
+from app.core.tenancy import company_scope
 
 logger = logging.getLogger("app.worker")
 
@@ -34,10 +35,14 @@ class WorkerOptions:
 class Worker:
     def __init__(
         self,
+        queue: async_sessionmaker[AsyncSession],
         sessionmaker: async_sessionmaker[AsyncSession],
         registry: JobRegistry,
         options: WorkerOptions | None = None,
     ) -> None:
+        """`queue` uses the dispatcher's account and only touches the job table; the jobs
+        themselves run with `sessionmaker`, limited to their company (FR-PLAT-16)."""
+        self.queue = queue
         self.sessionmaker = sessionmaker
         self.registry = registry
         self.options = options or WorkerOptions()
@@ -45,18 +50,20 @@ class Worker:
 
     async def run_once(self) -> bool:
         """Process at most one job; False when nothing was due."""
-        async with self.sessionmaker.begin() as db:
+        async with self.queue.begin() as db:
             abandoned = await repository.fail_abandoned(db, self.registry.kinds)
             job = await repository.claim_next(db, self.registry.kinds, self.lease)
-        for job_id, kind in abandoned:
-            logger.error("job failed for good: %s %s LeaseExpired", kind, job_id)
+        for job_id, kind, tenant_id in abandoned:
+            with company_scope(tenant_id):
+                logger.error("job failed for good: %s %s LeaseExpired", kind, job_id)
         if job is None:
             return False
-        await self._execute(job)
+        with company_scope(job.tenant_id):
+            await self._execute(job)
         return True
 
     async def schedule(self) -> None:
-        async with self.sessionmaker.begin() as db:
+        async with self.queue.begin() as db:
             now = await repository.database_now(db)
             await service.enqueue_scheduled(db, self.registry.schedules, now)
 
@@ -110,7 +117,7 @@ class Worker:
             logger.error("job error: %s %s", job.kind, job.id, exc_info=error)
             await self._after_error(job, type(error).__name__)
         else:
-            async with self.sessionmaker.begin() as db:
+            async with self.queue.begin() as db:
                 held = await repository.mark_done(db, job)
             if not held:
                 logger.warning("job finished after losing its lease: %s %s", job.kind, job.id)
@@ -124,7 +131,7 @@ class Worker:
             try:
                 async with (
                     asyncio.timeout(self.options.renew_seconds),
-                    self.sessionmaker.begin() as db,
+                    self.queue.begin() as db,
                 ):
                     if not await repository.renew(db, job, self.lease):
                         return
@@ -140,7 +147,7 @@ class Worker:
             self.options.retry_base_seconds * 2 ** (job.attempts - 1),
             self.options.retry_max_seconds,
         )
-        async with self.sessionmaker.begin() as db:
+        async with self.queue.begin() as db:
             if final:
                 held = await repository.mark_failed(db, job, error)
             else:

@@ -1,4 +1,8 @@
-"""All SQL for the `job` table. Every time comparison uses the database clock."""
+"""All SQL for the `job` table. Every time comparison uses the database clock.
+
+`insert_job` runs in the caller's company. Everything else needs the dispatcher's account,
+which sees the jobs of all companies (FR-PLAT-16).
+"""
 
 import uuid
 from collections.abc import Sequence
@@ -16,6 +20,7 @@ from app.core.jobs.models import Job
 @dataclass(frozen=True)
 class ClaimedJob:
     id: uuid.UUID
+    tenant_id: uuid.UUID | None
     kind: str
     payload: dict[str, Any]
     attempts: int
@@ -48,7 +53,9 @@ async def insert_job(
     statement = (
         insert(Job)
         .values(**values)
-        .on_conflict_do_nothing(index_elements=[Job.dedupe_key])
+        .on_conflict_do_nothing(
+            index_elements=[Job.tenant_id, Job.dedupe_key], index_where=Job.dedupe_key.is_not(None)
+        )
         .returning(Job.id)
     )
     return (await db.execute(statement)).scalar_one_or_none()
@@ -78,7 +85,13 @@ async def claim_next(db: AsyncSession, kinds: Sequence[str], lease: timedelta) -
         return None
     # The row stays locked until the caller commits.
     claimed = ClaimedJob(
-        job.id, job.kind, job.payload, job.attempts + 1, job.max_retries, uuid.uuid4()
+        id=job.id,
+        tenant_id=job.tenant_id,
+        kind=job.kind,
+        payload=job.payload,
+        attempts=job.attempts + 1,
+        max_retries=job.max_retries,
+        lease_token=uuid.uuid4(),
     )
     await db.execute(
         update(Job)
@@ -94,9 +107,11 @@ async def claim_next(db: AsyncSession, kinds: Sequence[str], lease: timedelta) -
     return claimed
 
 
-async def fail_abandoned(db: AsyncSession, kinds: Sequence[str]) -> list[tuple[uuid.UUID, str]]:
-    """Jobs whose worker vanished on the last allowed attempt: a job that kills its process
-    must not run for ever."""
+async def fail_abandoned(
+    db: AsyncSession, kinds: Sequence[str]
+) -> list[tuple[uuid.UUID, str, uuid.UUID | None]]:
+    """(id, kind, company) of jobs whose worker vanished on the last allowed attempt: a job
+    that kills its process must not run for ever."""
     statement = (
         update(Job)
         .where(
@@ -112,10 +127,10 @@ async def fail_abandoned(db: AsyncSession, kinds: Sequence[str]) -> list[tuple[u
             last_error="LeaseExpired",
             finished_at=func.now(),
         )
-        .returning(Job.id, Job.kind)
+        .returning(Job.id, Job.kind, Job.tenant_id)
         .execution_options(synchronize_session=False)
     )
-    return [(row[0], row[1]) for row in await db.execute(statement)]
+    return [(row[0], row[1], row[2]) for row in await db.execute(statement)]
 
 
 async def _update_held(db: AsyncSession, job: ClaimedJob, **values: Any) -> bool:

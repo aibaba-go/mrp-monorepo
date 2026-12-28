@@ -1,4 +1,4 @@
-"""Single-line JSON logs on stdout, each record carrying the current request ID."""
+"""Single-line JSON logs on stdout, each record carrying the request ID and company ID."""
 
 import json
 import logging
@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.request_context import request_id_var
+from app.core.tenancy import current_tenant
 
 _base_factory = logging.getLogRecordFactory()
 
@@ -14,6 +15,8 @@ _base_factory = logging.getLogRecordFactory()
 def _record_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
     record = _base_factory(*args, **kwargs)
     record.request_id = request_id_var.get()
+    tenant_id = current_tenant()
+    record.tenant_id = str(tenant_id) if tenant_id else ""
     return record
 
 
@@ -24,6 +27,7 @@ class JsonFormatter(logging.Formatter):
             "severity": record.levelname,
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", ""),
+            "tenant_id": getattr(record, "tenant_id", ""),  # never the name (FR-PLAT-19)
             "logger": record.name,
         }
         if record.exc_info:

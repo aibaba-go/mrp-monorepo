@@ -19,7 +19,8 @@ class JobContext:
 
 
 # A handler opens its own transactions and must be safe to run again: a worker that froze
-# past its lease can wake up after another one has taken the job.
+# past its lease can wake up after another one has taken the job. It runs in the company of the
+# job; without one (a job of the platform) it cannot read any business data.
 Handler = Callable[[JobContext], Awaitable[None]]
 
 
