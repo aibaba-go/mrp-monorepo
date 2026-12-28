@@ -2,29 +2,12 @@
 // Ctrl+C stops everything except the database container, which keeps its data.
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const api = join(root, "services/api");
+import { api, apiEnv, database, password, root, URLS } from "./local-api.mjs";
+
 const windows = process.platform === "win32";
 const compose = ["compose", "-p", "mrp-dev", "-f", join(root, "scripts/dev/compose.yaml")];
-const password = "local-only"; // the throwaway local database of compose.yaml
-const URLS = {
-  "web-pc": "http://127.0.0.1:5184",
-  "web-admin": "http://127.0.0.1:5185",
-};
-
-const database = (user) => ({
-  ...process.env,
-  DB_HOST: "127.0.0.1",
-  DB_PORT: "25434",
-  DB_NAME: "mrp_dev",
-  DB_USER: user,
-  DB_PASSWORD: password,
-  APP_VERSION: "local",
-  PYTHONUNBUFFERED: "1",
-});
 
 function step(title, command, args, options = {}) {
   console.log(`[dev] ${title}`);
@@ -96,12 +79,10 @@ function start(name, command, args, options) {
 }
 
 const run = ["run", "--no-sync"];
-const backend = { cwd: api, env: database("mrp_app") };
 const uvicorn = ["uvicorn", "app.main:app", "--port", "8020", "--no-access-log"];
-const apiEnv = { ...backend.env, DB_AUTH_PASSWORD: password, APP_HOST: URLS["web-pc"] };
 const reload = ["--reload", "--reload-dir", "app"];
 start("api", "uv", [...run, ...uvicorn, ...reload], { cwd: api, env: apiEnv });
-const worker = { cwd: api, env: { ...backend.env, DB_DISPATCHER_PASSWORD: password } };
+const worker = { cwd: api, env: { ...database("mrp_app"), DB_DISPATCHER_PASSWORD: password } };
 start("worker", "uv", [...run, "python", "-m", "app.cli", "worker"], worker);
 for (const app of Object.keys(URLS)) {
   const cwd = join(root, "apps", app);

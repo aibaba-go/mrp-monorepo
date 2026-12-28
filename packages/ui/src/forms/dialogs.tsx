@@ -84,6 +84,12 @@ export function FormDialog<V extends object>(props: {
       cancelText={t("cancel")}
       maskClosable={false}
       onCancel={props.onClose}
+      // not autoFocus: a dialog that is still appearing cannot take the focus
+      afterOpenChange={(open) => {
+        const element = document.getElementById(id);
+        if (open && !element?.contains(document.activeElement))
+          element?.querySelector("input")?.focus();
+      }}
     >
       {unsaved.dialog}
       <Form
@@ -111,6 +117,7 @@ export function LinkDialog(props: {
 }) {
   const t = useUiT();
   const input = useRef<InputRef>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState<"done" | "by-hand">();
   const copy = async () => {
     try {
@@ -130,12 +137,13 @@ export function LinkDialog(props: {
       maskClosable={false}
       keyboard={false}
       footer={<Button onClick={props.onClose}>{t("close")}</Button>}
+      afterOpenChange={(open) => open && copyButton.current?.focus()}
     >
       <Space direction="vertical" size={12} style={{ width: "100%" }}>
         {props.children}
         <Space.Compact block>
           <Input ref={input} readOnly value={props.link} aria-label={t("link")} />
-          <Button type="primary" autoFocus onClick={() => void copy()}>
+          <Button ref={copyButton} type="primary" onClick={() => void copy()}>
             {t("copy")}
           </Button>
         </Space.Compact>

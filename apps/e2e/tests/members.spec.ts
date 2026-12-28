@@ -13,6 +13,11 @@ import {
   unique,
 } from "./system";
 
+async function choose(page: Page, role: string) {
+  await page.getByRole("combobox", { name: "Role" }).press("ArrowDown"); // opens the list
+  await page.locator(".ant-select-item-option").filter({ hasText: role }).click();
+}
+
 test("from opening a company to a member who may no longer enter", async ({ browser }) => {
   test.setTimeout(120_000);
   const [ann, bob, company] = [person("Ann"), person("Bob"), unique("Company")];
@@ -34,8 +39,7 @@ test("from opening a company to a member who may no longer enter", async ({ brow
   await office.getByRole("link", { name: "Members" }).first().click();
   await office.getByRole("button", { name: "Invite" }).click();
   await office.getByLabel("Email").fill(bob.email);
-  await office.getByRole("combobox", { name: "Role" }).click();
-  await office.getByTitle("Sales").click();
+  await choose(office, "Sales");
   await office.getByRole("dialog").getByRole("button", { name: "Invite" }).click();
   const forBob = await takeLink(office);
   const row = office.getByRole("row").filter({ hasText: bob.email });
@@ -50,13 +54,12 @@ test("from opening a company to a member who may no longer enter", async ({ brow
     await expect(row).toContainText("Active");
     expect(await fits(office)).toBe(true);
     await office.getByRole("button", { name: "Change role: Bob" }).click();
-    await office.getByRole("combobox", { name: "Role" }).click();
-    await office.getByTitle("Viewer").click();
+    await choose(office, "Viewer");
     await office.getByRole("button", { name: "Save role" }).click();
     await expect(row).toContainText("Viewer");
     await bobs.reload();
     await bobs.getByRole("menuitem", { name: "Members" }).getByRole("link").click();
-    await expect(bobs.getByRole("cell", { name: ann.email })).toBeVisible();
+    await expect(bobs.getByRole("cell", { name: ann.email, exact: true })).toBeVisible();
     await expect(bobs.getByRole("button", { name: "Invite" })).toHaveCount(0);
   });
 
@@ -166,7 +169,7 @@ test("AC-COM-34 inviting somebody with the keyboard only", async ({ browser }) =
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Invite" })).toBeFocused();
-  await expect(page.getByRole("cell", { name: bob.email })).toBeVisible();
+  await expect(page.getByRole("cell", { name: bob.email, exact: true })).toBeVisible();
 });
 
 test("AC-COM-24 signing out in one tab ends the other", async ({ browser }) => {

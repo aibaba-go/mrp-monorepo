@@ -68,6 +68,14 @@ asyncio.run(main())"
 check "the API does not have the dispatcher's password" \
   test -z "$(docker compose exec -T mrp-be-api-1 printenv DB_DISPATCHER_PASSWORD || true)"
 
+for host in app.localhost admin.localhost; do
+  page="$(curl --silent --insecure --head "https://$host:$HTTPS_PORT/sign-in" | tr -d '\r')"
+  check "$host: other sites cannot embed the pages" \
+    grep -qix "content-security-policy: frame-ancestors 'none'" <<<"$page"
+  check "$host: browsers do not guess file types" \
+    grep -qix "x-content-type-options: nosniff" <<<"$page"
+done
+
 echo "== idle connections"
 check "Caddy closes an idle connection after 30 seconds"   test "$(docker compose exec -T caddy caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null |
     grep -o '"idle_timeout":30000000000' | sort -u | wc -l)" -eq 1

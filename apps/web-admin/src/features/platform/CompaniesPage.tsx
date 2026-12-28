@@ -142,7 +142,7 @@ function CompanyDialog(props: {
             validateTrigger="onSubmit"
             rules={[{ required: true, whitespace: true, message: t("required") }]}
           >
-            <Input autoFocus autoComplete="off" maxLength={100} />
+            <Input autoComplete="off" maxLength={100} />
           </Form.Item>
           <EmailField name="administrator_email" label={t("administrator.email")} />
         </FormDialog>
@@ -164,7 +164,7 @@ function CompanyDialog(props: {
           onClose={close}
         >
           <Typography.Paragraph type="secondary">{t("invite.text")}</Typography.Paragraph>
-          <EmailField name="email" label={t("administrator.email")} autoFocus />
+          <EmailField name="email" label={t("administrator.email")} />
         </FormDialog>
       );
     }

@@ -193,7 +193,7 @@ function MemberDialog(props: {
           }}
           onClose={close}
         >
-          <EmailField name="email" label={t("email")} autoFocus />
+          <EmailField name="email" label={t("email")} />
           <RoleField />
         </FormDialog>
       );
