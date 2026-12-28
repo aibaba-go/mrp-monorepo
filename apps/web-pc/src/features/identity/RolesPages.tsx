@@ -2,6 +2,7 @@ import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
   ErrorAlert,
+  Loading,
   PageHeader,
   QueryView,
   useDialog,
@@ -87,8 +88,11 @@ export function NewRolePage() {
 
 export function RolePage() {
   const { roleId } = useParams();
+  const query = useRoles();
+  // Never edit what an earlier page has read: saving would undo what others changed since.
+  if (!query.isFetchedAfterMount) return <Loading />;
   return (
-    <QueryView query={useRoles()}>
+    <QueryView query={query}>
       {(roles) => {
         const role = roles.find(({ id }) => id === roleId);
         return role ? <RoleEditor key={role.id} role={role} /> : <NotFoundPage />;

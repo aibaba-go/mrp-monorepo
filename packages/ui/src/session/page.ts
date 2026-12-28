@@ -6,6 +6,11 @@ export const page = {
     page.leaving = true;
     window.location.assign(path);
   },
+  /** The page we leave cannot be reached with "Back". */
+  replace(path: string) {
+    page.leaving = true;
+    window.location.replace(path);
+  },
 };
 
 /** Where to go after signing in: only pages of this system, anything else is the start page

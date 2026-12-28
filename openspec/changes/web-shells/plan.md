@@ -19,7 +19,7 @@
 
 | 部分 | 做法 |
 |---|---|
-| 可授予的角色（FR-IAM-20） | 新接口 `GET /api/v1/roles/assignable`，返回编号、名称、预设代码、是否管理员，不含权限明细。有 `members:create` 或 `members:update` 之一即可读取，为此 `core/access.py` 增加“满足任一权限”的写法。能否授予沿用现有的判断函数 |
+| 可授予的角色（FR-IAM-20） | 新接口 `GET /api/v1/roles/assignable`，返回编号、名称、预设代码、是否管理员，不含权限明细。有 `members:create`、`members:update`、`members:delete` 之一即可读取（页面用它判断能操作哪些成员），为此 `core/access.py` 增加“满足任一权限”的写法。能否授予沿用现有的判断函数 |
 | 拒绝原因（W4） | `core/errors.py` 登记全部原因，使用未登记的原因时测试失败。导出接口文档时一并写入原因和权限清单，`pnpm generate:api-client` 生成前端常量，由现有的 AC-PLAT-10 检查是否过期 |
 | 禁止嵌入（W5） | 前端镜像的 `nginx-static.conf` 增加 `Content-Security-Policy: frame-ancestors 'none'` 与 `X-Content-Type-Options: nosniff` |
 

@@ -1,6 +1,6 @@
 import { ApiError, type MessageKey } from "@mrp/api-client";
 import type { FormInstance } from "antd";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useErrorText } from "../errors/messages";
 
@@ -24,8 +24,7 @@ export function useSubmit<A extends unknown[]>(action: (...args: A) => Promise<u
       setPending(false);
     }
   };
-  const reset = useCallback(() => setError(undefined), []);
-  return { run, pending, error, reset };
+  return { run, pending, error };
 }
 
 /** The field that a reason of the backend is about. */

@@ -46,10 +46,10 @@ export async function operator(browser: Browser): Promise<Page> {
 
 /** Reads the link that is shown once, and closes its dialog. */
 export async function takeLink(page: Page): Promise<string> {
-  const link = await page.getByLabel("Link", { exact: true }).inputValue();
+  const link = new URL(await page.getByLabel("Link", { exact: true }).inputValue());
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  return link;
+  return APP + link.pathname + link.hash; // the stack in CI does not know its port
 }
 
 export async function openCompany(ops: Page, company: string, email: string): Promise<string> {

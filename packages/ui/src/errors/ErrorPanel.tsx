@@ -1,7 +1,7 @@
 import { ApiError } from "@mrp/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Alert, Button, Result, Skeleton } from "antd";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useRouteError } from "react-router";
 
 import { useUiT } from "../i18n/messages";
@@ -45,7 +45,25 @@ export function ErrorPanel(props: { error: unknown; retry?: () => void; busy?: b
 /** For the router: a page that crashed, or whose code could not be loaded after a new version was
  * deployed. */
 export function PageCrashed() {
-  return <ErrorPanel error={useRouteError()} retry={() => window.location.reload()} />;
+  const t = useUiT();
+  const error = useRouteError();
+  useEffect(() => console.error(error), [error]);
+  // offline, reloading would replace the application with an error page of the browser
+  const reload = () => navigator.onLine && window.location.reload();
+  return (
+    <div role="alert">
+      <Result
+        status="warning"
+        title={t("crashed")}
+        subTitle={t("crashedHint")}
+        extra={
+          <Button type="primary" onClick={reload}>
+            {t("retry")}
+          </Button>
+        }
+      />
+    </div>
+  );
 }
 
 export function NoPermission() {

@@ -1,6 +1,7 @@
 import { call } from "@mrp/api-client";
 import {
   NoPermission,
+  openWithKeyboard,
   Session,
   Shell,
   useLanguage,
@@ -9,7 +10,7 @@ import {
 } from "@mrp/ui";
 import { Button, Card, Dropdown, Result, Typography } from "antd";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { Link, Navigate, Outlet, useParams } from "react-router";
+import { Link, Navigate, Outlet, useNavigate, useParams } from "react-router";
 
 import { roleName, UserSignInForm, useSaveLanguage } from "../features/identity";
 import { useT } from "../i18n";
@@ -129,13 +130,18 @@ function CompanySwitch() {
   const t = useT();
   const { companies } = useMe<Me>();
   const { company } = useCompany();
+  const navigate = useNavigate();
   if (companies.length < 2) return <Typography.Text strong>{company.name}</Typography.Text>;
   const items = lastFirst(companies).map(({ id, name }) => ({
-    key: id,
+    key: `/c/${id}`,
     label: <Link to={`/c/${id}`}>{name}</Link>,
   }));
   return (
-    <Dropdown trigger={["click"]} menu={{ items, selectedKeys: [company.id] }}>
+    <Dropdown
+      autoFocus // on the entries, for the keyboard
+      trigger={["click"]}
+      menu={{ items, selectedKeys: [`/c/${company.id}`], onClick: openWithKeyboard(navigate) }}
+    >
       <Button type="text" aria-label={t("switchCompany", { name: company.name })}>
         <strong>{company.name}</strong> ▾
       </Button>

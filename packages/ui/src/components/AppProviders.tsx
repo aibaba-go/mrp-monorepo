@@ -23,7 +23,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           // No request without a person behind it: it would keep the session alive (plan W3).
-          queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
+          queries: {
+            retry: false,
+            refetchOnWindowFocus: false,
+            refetchOnReconnect: false,
+            networkMode: "always", // without a connection fail and say so, do not wait
+          },
         },
       }),
   );

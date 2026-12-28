@@ -1973,7 +1973,7 @@
     },
     "/api/v1/roles/assignable": {
       "get": {
-        "description": "The roles this member may give to others (FR-IAM-20).",
+        "description": "The roles this member may give to others, and whose members they may act on (FR-IAM-20).",
         "operationId": "listAssignableRoles",
         "parameters": [
           {

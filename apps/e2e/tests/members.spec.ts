@@ -130,6 +130,23 @@ async function tabTo(page: Page, role: Parameters<Page["getByRole"]>[0], name: s
   throw new Error(`${role} "${name}" cannot be reached with Tab`);
 }
 
+/** Opens the menu of a button and chooses an entry, with the keyboard. */
+async function pick(page: Page, button: string, entry: string) {
+  await page.getByRole("button", { name: button, exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const wanted = page.getByRole("menuitem", { name: entry });
+  await expect(wanted).toBeVisible();
+  // the focus is on the entry or on the link inside it, and gets there a little later
+  const chosen = () => wanted.evaluate((element) => element.contains(document.activeElement));
+  for (let i = 0; i < 5; i++) {
+    await page.waitForTimeout(150);
+    if (await chosen()) break;
+    await page.keyboard.press("ArrowDown");
+  }
+  expect(await chosen()).toBe(true);
+  await page.keyboard.press("Enter");
+}
+
 test("AC-COM-34 inviting somebody with the keyboard only", async ({ browser }) => {
   const [ann, bob] = [person("Ann"), person("Bob")];
   const ops = await operator(browser);
@@ -170,6 +187,42 @@ test("AC-COM-34 inviting somebody with the keyboard only", async ({ browser }) =
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Invite" })).toBeFocused();
   await expect(page.getByRole("cell", { name: bob.email, exact: true })).toBeVisible();
+
+  // the menu of the person, from the first entry to the last
+  await pick(page, "Ann", "My account");
+  await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
+  await pick(page, "Ann", "Sign out");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("AC-COM-17, 34 switching the company with the keyboard; AC-COM-25 offline", async ({ browser }) => {
+  const ann = person("Ann");
+  const ops = await operator(browser);
+  const [a, b] = [unique("First"), unique("Second")];
+  const page = await newPage(browser);
+  await createAccount(page, await openCompany(ops, a, ann.email), ann);
+  await page.goto(await openCompany(ops, b, ann.email));
+  await page.getByRole("button", { name: "Join" }).click();
+  await pick(page, `${b}, switch company`, a);
+  await expect(page.getByRole("button", { name: `${a}, switch company` })).toBeVisible();
+
+  const members = page.getByRole("menuitem", { name: "Members" }).getByRole("link");
+  await page.context().setOffline(true);
+  await members.click(); // its code was never loaded
+  await expect(page.getByText("This page could not be loaded")).toBeVisible();
+  await expect(members).toBeVisible();
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("cell", { name: ann.email, exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Roles" }).getByRole("link").click();
+  await expect(page.getByRole("cell", { name: "Sales" })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "New role" }).click();
+  await page.getByLabel("Name").fill("Night");
+  await page.getByRole("button", { name: "Save role" }).click();
+  await expect(page.getByText(/Cannot reach the server/)).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Night");
 });
 
 test("AC-COM-24 signing out in one tab ends the other", async ({ browser }) => {

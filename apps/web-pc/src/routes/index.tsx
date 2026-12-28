@@ -57,75 +57,85 @@ export const routes: RouteObject[] = [
           {
             element: <PersonLayout />,
             children: [
-              { path: "/", element: <CompaniesPage /> },
               {
-                path: "/account",
-                lazy: async () => {
-                  const { AccountPage } = await import("../features/identity/AccountPage");
-                  return { element: <AccountPage /> };
-                },
+                errorElement: <PageCrashed />,
+                children: [
+                  { path: "/", element: <CompaniesPage /> },
+                  {
+                    path: "/account",
+                    lazy: async () => {
+                      const { AccountPage } = await import("../features/identity/AccountPage");
+                      return { element: <AccountPage /> };
+                    },
+                  },
+                  { path: "*", element: <NotFoundPage /> },
+                ],
               },
-              { path: "*", element: <NotFoundPage /> },
             ],
           },
           {
             path: "/c/:companyId",
             element: <CompanyLayout />,
             children: [
-              { index: true, element: <HomePage /> },
               {
-                path: "settings/roles",
-                lazy: async () => {
-                  const { RolesPage } = await import("../features/identity/RolesPages");
-                  return {
-                    element: (
-                      <Allowed permission="roles:read">
-                        <RolesPage />
-                      </Allowed>
-                    ),
-                  };
-                },
+                errorElement: <PageCrashed />,
+                children: [
+                  { index: true, element: <HomePage /> },
+                  {
+                    path: "settings/roles",
+                    lazy: async () => {
+                      const { RolesPage } = await import("../features/identity/RolesPages");
+                      return {
+                        element: (
+                          <Allowed permission="roles:read">
+                            <RolesPage />
+                          </Allowed>
+                        ),
+                      };
+                    },
+                  },
+                  {
+                    path: "settings/roles/new",
+                    lazy: async () => {
+                      const { NewRolePage } = await import("../features/identity/RolesPages");
+                      return {
+                        element: (
+                          <Allowed permission="roles:create">
+                            <NewRolePage />
+                          </Allowed>
+                        ),
+                      };
+                    },
+                  },
+                  {
+                    path: "settings/roles/:roleId",
+                    lazy: async () => {
+                      const { RolePage } = await import("../features/identity/RolesPages");
+                      return {
+                        element: (
+                          <Allowed permission="roles:read">
+                            <RolePage />
+                          </Allowed>
+                        ),
+                      };
+                    },
+                  },
+                  {
+                    path: "settings/members",
+                    lazy: async () => {
+                      const { MembersPage } = await import("../features/identity/MembersPage");
+                      return {
+                        element: (
+                          <Allowed permission="members:read">
+                            <MembersPage />
+                          </Allowed>
+                        ),
+                      };
+                    },
+                  },
+                  { path: "*", element: <NotFoundPage /> },
+                ],
               },
-              {
-                path: "settings/roles/new",
-                lazy: async () => {
-                  const { NewRolePage } = await import("../features/identity/RolesPages");
-                  return {
-                    element: (
-                      <Allowed permission="roles:create">
-                        <NewRolePage />
-                      </Allowed>
-                    ),
-                  };
-                },
-              },
-              {
-                path: "settings/roles/:roleId",
-                lazy: async () => {
-                  const { RolePage } = await import("../features/identity/RolesPages");
-                  return {
-                    element: (
-                      <Allowed permission="roles:read">
-                        <RolePage />
-                      </Allowed>
-                    ),
-                  };
-                },
-              },
-              {
-                path: "settings/members",
-                lazy: async () => {
-                  const { MembersPage } = await import("../features/identity/MembersPage");
-                  return {
-                    element: (
-                      <Allowed permission="members:read">
-                        <MembersPage />
-                      </Allowed>
-                    ),
-                  };
-                },
-              },
-              { path: "*", element: <NotFoundPage /> },
             ],
           },
         ],

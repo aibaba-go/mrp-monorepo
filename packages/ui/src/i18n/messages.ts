@@ -15,6 +15,8 @@ const en = {
   close: "Close",
   copied: "Copied",
   copy: "Copy",
+  crashed: "This page could not be loaded",
+  crashedHint: "Check your internet connection, then try again.",
   copyByHand: "The link is selected. Copy it with Ctrl+C.",
   emailWrong: "This is not an email address.",
   link: "Link",
@@ -35,7 +37,7 @@ const en = {
   skip: "Skip to the page",
   "unsaved.discard": "Discard changes",
   "unsaved.keep": "Keep editing",
-  "unsaved.text": "What you changed on this page is not saved.",
+  "unsaved.text": "What you entered here is not saved.",
   "unsaved.title": "Leave without saving?",
 };
 

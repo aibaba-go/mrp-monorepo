@@ -8,8 +8,9 @@ import {
   QueryView,
   StatusTag,
   useDialog,
+  useSend,
 } from "@mrp/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button, Form, Input, Space, Table, Typography } from "antd";
 
 import { useT } from "../../i18n";
@@ -113,15 +114,7 @@ function CompanyDialog(props: {
 }) {
   const { dialog, open, close } = props;
   const t = useT();
-  const queryClient = useQueryClient();
-  /** The list is read again also after a refusal: somebody else may have changed it. */
-  const send = async <T,>(request: Parameters<typeof call<T>>[0]): Promise<T> => {
-    try {
-      return await call(request);
-    } finally {
-      await queryClient.invalidateQueries({ queryKey: COMPANIES });
-    }
-  };
+  const send = useSend(COMPANIES);
 
   switch (dialog.kind) {
     case "create":

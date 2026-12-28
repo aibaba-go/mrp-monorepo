@@ -1,4 +1,5 @@
 import { announceSessionChange, useLanguage } from "@mrp/ui";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -175,6 +176,14 @@ describe("when the session ends", () => {
     expect(backend.count("POST /auth/sign-out")).toBe(1);
   });
 
+  it("a link from elsewhere signs nobody out", async () => {
+    const backend = new Backend(members);
+    backend.me = ANN;
+    open("/sign-out");
+    expect(await screen.findByText("Hello, Ann")).toBeInTheDocument();
+    expect(backend.count("POST /auth/sign-out")).toBe(0);
+  });
+
   it("AC-COM-24 a sign-out in another tab asks here to sign in", async () => {
     const backend = new Backend(members);
     backend.me = ANN;
@@ -216,10 +225,12 @@ describe("when reading fails", () => {
     const app = open("/c/a");
     await screen.findByText("Hello, Ann");
     backend.offline = true;
+    onlineManager.setOnline(false); // as the browser reports it
     await act(() => app.goTo(A));
     expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     backend.offline = false;
+    onlineManager.setOnline(true);
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Of a")).toBeInTheDocument();
   });

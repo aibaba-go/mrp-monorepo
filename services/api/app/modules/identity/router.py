@@ -177,9 +177,12 @@ async def list_roles(db: Db) -> list[schemas.RoleDetails]:
 
 @roles.get("/assignable", operation_id="listAssignableRoles")
 async def list_assignable_roles(
-    actor: Annotated[Access, Depends(requires_any("members:create", "members:update"))], db: Db
+    actor: Annotated[
+        Access, Depends(requires_any("members:create", "members:update", "members:delete"))
+    ],
+    db: Db,
 ) -> list[schemas.RoleSummary]:
-    """The roles this member may give to others (FR-IAM-20)."""
+    """The roles this member may give to others, and whose members they may act on (FR-IAM-20)."""
     found = await service.list_assignable_roles(db, actor)
     return [schemas.RoleSummary.model_validate(role) for role in found]
 

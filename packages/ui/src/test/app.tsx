@@ -74,10 +74,12 @@ export class FakeBackend<P extends object> {
 export function openApp(routes: RouteObject[], path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const left: string[] = [];
-  vi.spyOn(page, "go").mockImplementation((to) => {
+  const leave = (to: string) => {
     page.leaving = true;
     left.push(to);
-  });
+  };
+  vi.spyOn(page, "go").mockImplementation(leave);
+  vi.spyOn(page, "replace").mockImplementation(leave);
   render(
     <AppProviders>
       <RouterProvider router={router} />

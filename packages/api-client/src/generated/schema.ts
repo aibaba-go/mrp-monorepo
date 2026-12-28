@@ -426,7 +426,7 @@ export interface paths {
         };
         /**
          * List Assignable Roles
-         * @description The roles this member may give to others (FR-IAM-20).
+         * @description The roles this member may give to others, and whose members they may act on (FR-IAM-20).
          */
         get: operations["listAssignableRoles"];
         put?: never;

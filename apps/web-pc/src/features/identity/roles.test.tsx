@@ -170,6 +170,15 @@ it("AC-COM-20 the address of the roles without the right", async () => {
   expect(backend.count("GET /roles")).toBe(0);
 });
 
+it("shows what others changed since the list was read", async () => {
+  const { backend } = setUp("");
+  await screen.findByText("Members and invitations: View");
+  backend.handlers["GET /roles"] = () => [{ ...NIGHT, permissions: ["roles:read"] }];
+  await userEvent.click(screen.getByRole("link", { name: "Night shift" }));
+  expect(await box("Roles: View")).toBeChecked();
+  expect(await box("Members and invitations: View")).not.toBeChecked();
+});
+
 it("a role that does not exist", async () => {
   setUp("/gone");
   expect(await screen.findByText("This page does not exist")).toBeInTheDocument();

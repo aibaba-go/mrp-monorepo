@@ -9,8 +9,9 @@ import {
   StatusTag,
   useDialog,
   useMe,
+  useSend,
 } from "@mrp/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button, Form, Select, Space, Table, Typography } from "antd";
 
 import { useT } from "../../i18n";
@@ -79,12 +80,13 @@ export function MembersPage() {
       return { members, invitations };
     },
   });
-  const assignable = useAssignableRoles(can("members:create") || can("members:update"));
+  const assignable = useAssignableRoles(
+    ["create", "update", "delete"].some((action) => can(`members:${action}`)),
+  );
 
   // Nobody acts on somebody with more rights: what the backend would refuse is not offered.
   const mayActOn = (role: Role) =>
-    company.role.is_administrator ||
-    (!role.is_administrator && (assignable.data?.some(({ id }) => id === role.id) ?? true));
+    company.role.is_administrator || assignable.data?.some(({ id }) => id === role.id);
 
   const actionsOf = (row: Row): RowDialog[] => {
     if (!mayActOn(row.role)) return [];
@@ -165,16 +167,7 @@ function MemberDialog(props: {
   const { dialog, open, close } = props;
   const t = useT();
   const { api, key } = useCompany();
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key("members") });
-  /** The list is read again also after a refusal: somebody else may have changed it. */
-  const send = async <T,>(request: Parameters<typeof call<T>>[0]): Promise<T> => {
-    try {
-      return await call(request);
-    } finally {
-      await refresh();
-    }
-  };
+  const send = useSend(key("members"));
 
   switch (dialog.kind) {
     case "invite":

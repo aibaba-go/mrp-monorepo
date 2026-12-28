@@ -147,9 +147,20 @@ function Watch(props: {
   );
 }
 
+/** `location.state` of the link in the menu: only there somebody has chosen to sign out. */
+export const SIGN_OUT = "sign-out";
+
 /** Ends the session, then forgets everything. A route, so that unsaved changes are asked about
- * before (FR-COM-07). */
+ * before (FR-COM-07). A link from elsewhere signs nobody out. */
 export function SignOutPage({ signOut }: { signOut: () => Promise<unknown> }) {
+  return useLocation().state === SIGN_OUT ? (
+    <SigningOut signOut={signOut} />
+  ) : (
+    <Navigate replace to="/" />
+  );
+}
+
+function SigningOut({ signOut }: { signOut: () => Promise<unknown> }) {
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -158,7 +169,7 @@ export function SignOutPage({ signOut }: { signOut: () => Promise<unknown> }) {
       () => {
         if (!current) return;
         announceSessionChange();
-        page.go("/sign-in");
+        page.replace("/sign-in");
       },
       (thrown: unknown) => current && setError(thrown),
     );

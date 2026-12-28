@@ -1,11 +1,13 @@
 import { Button, Dropdown, Layout, Menu, type MenuProps } from "antd";
 import { useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import type { Lang } from "../i18n/language";
 import { useUiT } from "../i18n/messages";
+import { SIGN_OUT } from "../session/Session";
 import { Icon, type IconName } from "./Icon";
+import { openWithKeyboard } from "./openWithKeyboard";
 import "./Shell.css";
 
 export interface MenuEntry {
@@ -61,6 +63,7 @@ export function Shell(props: ShellProps) {
   const { menu, place, person, personMenu = [], onLanguage, children } = props;
   const t = useUiT();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [collapsed, toggle] = useCollapsed();
   const active = currentEntry(menu, pathname);
 
@@ -78,7 +81,14 @@ export function Shell(props: ShellProps) {
   }
   const personItems: MenuProps["items"] = [
     ...personMenu.map(({ path, label }) => ({ key: path, label: <Link to={path}>{label}</Link> })),
-    { key: "/sign-out", label: <Link to="/sign-out">{t("signOut")}</Link> },
+    {
+      key: "/sign-out",
+      label: (
+        <Link to="/sign-out" state={SIGN_OUT}>
+          {t("signOut")}
+        </Link>
+      ),
+    },
   ];
   return (
     <Layout className="shell" hasSider>
@@ -98,6 +108,7 @@ export function Shell(props: ShellProps) {
             mode="inline"
             inlineCollapsed={collapsed}
             items={items}
+            onClick={openWithKeyboard(navigate)}
             selectedKeys={active ? [active] : []}
           />
         </nav>
@@ -113,7 +124,16 @@ export function Shell(props: ShellProps) {
           />
           <div className="shell__place">{place}</div>
           <LanguageSwitch onChosen={onLanguage} />
-          <Dropdown menu={{ items: personItems }} trigger={["click"]}>
+          <Dropdown
+            autoFocus // on the entries, for the keyboard
+            trigger={["click"]}
+            menu={{
+              items: personItems,
+              onClick: openWithKeyboard(navigate, (path) =>
+                path === "/sign-out" ? SIGN_OUT : undefined,
+              ),
+            }}
+          >
             <Button type="text">
               <Icon name="person" />
               <span className="shell__name">{person}</span>

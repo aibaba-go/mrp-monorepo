@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
@@ -158,6 +158,45 @@ it("AC-COM-20 who may only look sees no actions", async () => {
   await row("Bob");
   expect(screen.queryByRole("button", { name: /Invite|Bob|cid/ })).toBeNull();
   expect(backend.count("GET /roles/assignable")).toBe(0);
+});
+
+it("offers nothing against members with more rights", async () => {
+  const { backend } = setUp(["members:read", "members:delete"], "manager");
+  expect(await screen.findByRole("button", { name: "Remove: Bob" })).toBeInTheDocument();
+  expect(backend.count("GET /roles/assignable")).toBe(1);
+  backend.handlers["GET /roles/assignable"] = () => [role("viewer")];
+  cleanup();
+  open("/c/a/settings/members");
+  await row("Bob");
+  await waitFor(() => expect(backend.count("GET /roles/assignable")).toBe(2));
+  expect(screen.queryByRole("button", { name: "Remove: Bob" })).toBeNull();
+});
+
+it("a dialog cannot be cancelled while its request runs", async () => {
+  const { backend } = setUp();
+  let finish = () => {};
+  backend.handlers["PATCH /members/bob"] = () =>
+    new Promise<object>((done) => (finish = () => done({})));
+  await press("Deactivate: Bob");
+  const dialog = await inDialog();
+  await userEvent.click(dialog.getByRole("button", { name: "Deactivate" }));
+  expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  finish();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("AC-COM-30 asks before a filled-in dialog is closed", async () => {
+  setUp();
+  await press("Invite");
+  await userEvent.type((await inDialog()).getByLabelText("Email"), "dan");
+  await press("Cancel");
+  await press("Keep editing");
+  expect(screen.getByLabelText("Email")).toHaveValue("dan");
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await press("Discard changes");
+  await waitFor(() => expect(screen.queryByLabelText("Email")).toBeNull());
 });
 
 it("AC-IAM-56 without the right to see roles one can still choose one", async () => {

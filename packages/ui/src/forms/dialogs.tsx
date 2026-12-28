@@ -28,6 +28,14 @@ export function useDialog<D>() {
   return { dialog, open, close };
 }
 
+/** Closing would not stop a request that is running, and its end would close a later dialog. */
+const lockedWhile = (pending: boolean) => ({
+  closable: !pending,
+  maskClosable: !pending,
+  keyboard: !pending,
+  cancelButtonProps: { disabled: pending },
+});
+
 /** Says what will happen, then does it. A refusal is shown here and changes nothing.
  * `onConfirm` closes the dialog, or opens the next one. */
 export function ConfirmDialog(props: {
@@ -49,6 +57,7 @@ export function ConfirmDialog(props: {
       okButtonProps={{ danger: props.danger }}
       confirmLoading={pending}
       cancelText={t("cancel")}
+      {...lockedWhile(pending)}
       onOk={() => void run()}
       onCancel={props.onClose}
     >
@@ -72,6 +81,7 @@ export function FormDialog<V extends object>(props: {
   const id = useId().replaceAll(":", ""); // as in SignInForm: no id twice on a page
   const [form] = Form.useForm() as [FormInstance<V>];
   const [changed, setChanged] = useState(false);
+  const [asking, setAsking] = useState(false);
   const unsaved = useUnsaved(changed);
   const { run, pending, error } = useFormSubmit(form, props.submit, props.fieldOf);
   return (
@@ -82,8 +92,9 @@ export function FormDialog<V extends object>(props: {
       okButtonProps={{ htmlType: "submit", form: id }}
       confirmLoading={pending}
       cancelText={t("cancel")}
+      {...lockedWhile(pending)}
       maskClosable={false}
-      onCancel={props.onClose}
+      onCancel={() => (changed ? setAsking(true) : props.onClose())}
       // not autoFocus: a dialog that is still appearing cannot take the focus
       afterOpenChange={(open) => {
         const element = document.getElementById(id);
@@ -92,6 +103,7 @@ export function FormDialog<V extends object>(props: {
       }}
     >
       {unsaved.dialog}
+      <LeaveQuestion open={asking} leave={props.onClose} stay={() => setAsking(false)} />
       <Form
         name={id}
         form={form}
@@ -155,10 +167,26 @@ export function LinkDialog(props: {
   );
 }
 
+function LeaveQuestion(props: { open: boolean; leave: () => void; stay: () => void }) {
+  const t = useUiT();
+  return (
+    <Modal
+      open={props.open}
+      title={t("unsaved.title")}
+      okText={t("unsaved.discard")}
+      okButtonProps={{ danger: true }}
+      cancelText={t("unsaved.keep")}
+      onOk={props.leave}
+      onCancel={props.stay}
+    >
+      {t("unsaved.text")}
+    </Modal>
+  );
+}
+
 /** Asks before a form with changes is left (FR-COM-07). Render `dialog`; call `saved()` before
  * leaving the page after a successful save. */
 export function useUnsaved(changed: boolean) {
-  const t = useUiT();
   const done = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -174,17 +202,11 @@ export function useUnsaved(changed: boolean) {
     return () => window.removeEventListener("beforeunload", ask);
   }, [changed]);
   const dialog = (
-    <Modal
+    <LeaveQuestion
       open={blocker.state === "blocked"}
-      title={t("unsaved.title")}
-      okText={t("unsaved.discard")}
-      okButtonProps={{ danger: true }}
-      cancelText={t("unsaved.keep")}
-      onOk={() => blocker.proceed?.()}
-      onCancel={() => blocker.reset?.()}
-    >
-      {t("unsaved.text")}
-    </Modal>
+      leave={() => blocker.proceed?.()}
+      stay={() => blocker.reset?.()}
+    />
   );
   return { dialog, saved: () => void (done.current = true) };
 }
