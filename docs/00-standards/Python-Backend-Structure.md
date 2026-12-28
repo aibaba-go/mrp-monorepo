@@ -3,7 +3,7 @@ doc_id: STD-005
 title: "后端结构"
 type: standard
 status: active
-version: 1.3.0
+version: 1.4.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -78,7 +78,18 @@ services/api/
 3. `requires` 已进入请求中的公司，业务代码不再自己核对。
 4. 新的拒绝原因在 `core/errors.py` 的 `MESSAGE_KEYS` 登记，未登记的不能使用。之后运行 `pnpm generate:api-client`，并在 `packages/ui/src/errors/messages.ts` 写英文说明；新资源的名称写在 web-pc 的 i18n 中。缺少任何一条时，前端检查不通过。
 
-## 7. 检查
+## 7. 保存数据与列表
+
+| 需要 | 使用 |
+|---|---|
+| 操作日志 | 用例保存数据时调用一次 `record(db, 动作, 类型, 编号, 名称, 修改内容)`。忘记时提交会报错。新类型在 `core/permissions.py` 的 `RECORD_KINDS` 登记；金额与成本的值写 `None`，日志只显示“已修改” |
+| 新建接口 | 加上 `submission` 依赖；事务开头调用 `earlier_result`，保存后调用 `remember` |
+| 有编辑页的记录 | 模型继承 `VersionMixin`，接口加上 `based_on`，锁定该行后调用 `check_version` |
+| 列表 | 接口参数用 `Listing`，加上自己的筛选参数，由 `read_page` 排序、搜索、分页 |
+| 单据编号 | 前缀写入 `core/numbers.py` 的 `PREFIXES`；**在保存数据的事务之前**调用 `take_number` |
+| 通知其他模块 | 事务中调用 `EVENTS.publish`；接收方在 `workers/registry.py` 登记，用传入的 `db` 处理，重复送达不会再次执行 |
+
+## 8. 检查
 
 | 工具 | 范围 |
 |---|---|
@@ -94,6 +105,7 @@ services/api/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.4.0 | 2026-12-29 | 新增 §7 保存数据的约定（FR-IAM-14、FR-COM-01、11、FR-PLAT-21、22、FR-SET-04） |
 | 1.3.0 | 2026-12-29 | §6 增加拒绝原因的登记与 `requires_any`（FR-COM-06、FR-IAM-20） |
 | 1.2.0 | 2026-12-28 | 新增 §6 新建接口（FR-IAM-09） |
 | 1.1.0 | 2026-12-28 | 新增 §5 新建业务表（FR-PLAT-18） |
