@@ -1,0 +1,36 @@
+# For a server that is shared with another system whose web server owns ports 80 and 443 (the test
+# server: SaiFlow's Caddy). Loaded through COMPOSE_FILE in .env, see env.example.
+#
+#   browser --HTTPS--> the other Caddy --HTTP--> BIND_ADDRESS, an intranet address --> our Caddy
+#
+# The memory limits keep a fault here from taking the memory of the other system.
+services:
+  caddy:
+    ports: !override
+      - "${BIND_ADDRESS:?}:80"
+    environment:
+      # plain HTTP for the same host names; the other Caddy holds the certificates
+      APP_HOST: http://${APP_HOST:?}
+      ADMIN_HOST: http://${ADMIN_HOST:?}
+      # the visitor's address and protocol come from the other Caddy
+      TRUSTED_PROXIES: private_ranges
+    mem_limit: 128m
+  postgres:
+    mem_limit: 768m
+  mrp-be-api-1:
+    mem_limit: 640m
+  mrp-be-api-2:
+    mem_limit: 640m
+  mrp-be-worker:
+    mem_limit: 384m
+  mrp-be-migrate:
+    mem_limit: 384m
+  mrp-fe-web-pc:
+    mem_limit: 64m
+  mrp-fe-web-admin:
+    mem_limit: 64m
+  mrp-backup:
+    mem_limit: 384m
+    environment:
+      # 1 while the server has no OSS bucket; then backups exist on this server only
+      BACKUP_LOCAL_ONLY: ${BACKUP_LOCAL_ONLY:-0}

@@ -1,0 +1,126 @@
+# Deploy to a server (FR-PLAT-09). CI calls it for the newest commit of develop after every job
+# passed; a person starts it by hand (test from develop, production from release).
+# Each GitHub Environment (test, production) holds: variables VPS_HOST, APP_HOST, ADMIN_HOST and
+# secrets VPS_SSH_KEY, VPS_KNOWN_HOSTS. See docs/deployment/Server-Deployment.md.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment target
+        required: true
+        type: choice
+        default: test
+        options: [test, production]
+  workflow_call:
+    inputs:
+      environment:
+        description: Deployment target (CI passes test)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    timeout-minutes: 20
+    env:
+      SHA: ${{ github.sha }}
+      REGISTRY: ghcr.io/aibaba-go
+      SSH_PORT: "11022"
+      VPS_HOST: ${{ vars.VPS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: only develop (test) or release (production) (AC-PLAT-23)
+        run: bash scripts/require-deploy-branch.sh "${{ inputs.environment }}" "$GITHUB_REF"
+
+      # The event is push only when CI calls this after all its jobs; a manual run checks.
+      - name: CI must have passed for this commit (AC-PLAT-22)
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/require-ci-success.sh "$SHA"
+
+      - name: this environment has a server
+        run: |
+          [ -n "$VPS_HOST" ] || { echo "::error::the variable VPS_HOST of this environment is empty"; exit 1; }
+
+      - name: build and push images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          docker build -t "$REGISTRY/mrp-be-api:$SHA" --build-arg APP_VERSION="$SHA" services/api
+          docker build -t "$REGISTRY/mrp-backup:$SHA" -f scripts/docker/backup.Dockerfile scripts/docker
+          for app in web-pc web-admin; do
+            docker build -t "$REGISTRY/mrp-fe-$app:$SHA" --build-arg APP="$app" \
+              -f scripts/docker/frontend.Dockerfile .
+          done
+          for image in mrp-be-api mrp-backup mrp-fe-web-pc mrp-fe-web-admin; do
+            docker push --quiet "$REGISTRY/$image:$SHA"
+          done
+          docker logout ghcr.io
+
+      - name: SSH key and pinned host key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' >~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' >~/.ssh/known_hosts
+          {
+            echo "Host vps"
+            echo "  HostName $VPS_HOST"
+            echo "  Port $SSH_PORT"
+            echo "  User mrp-deploy"
+            echo "  IdentityFile ~/.ssh/deploy_key"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } >~/.ssh/config
+
+      - name: copy the stack files
+        run: |
+          cd scripts/deploy
+          scp compose.yaml compose.behind-proxy.yaml Caddyfile db-roles.sql replace-api.sh \
+            remote-deploy.sh restore-check.sh vps:/opt/mrp/
+
+      - name: back up, migrate and replace on the server
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # shellcheck disable=SC2029  # both values expand on the runner
+          printf '%s' "$GHCR_TOKEN" | ssh vps "GHCR_USER='$GHCR_USER' bash /opt/mrp/remote-deploy.sh $SHA"
+
+      - name: both sites answer with this version
+        env:
+          HOSTS: ${{ vars.APP_HOST }} ${{ vars.ADMIN_HOST }}
+        run: |
+          read -r -a hosts <<<"$HOSTS"
+          [ "${#hosts[@]}" -eq 2 ] || { echo "::error::APP_HOST and ADMIN_HOST must be set"; exit 1; }
+          for host in "${hosts[@]}"; do
+            bash scripts/smoke-check.sh "https://$host" "$SHA" --timeout-seconds 120
+          done
+
+      - name: the database is closed from outside (AC-PLAT-26)
+        run: |
+          if nc -z -w 5 "$VPS_HOST" 5432; then
+            echo "::error::port 5432 on $VPS_HOST is reachable from the internet"; exit 1
+          fi
+
+      - name: remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

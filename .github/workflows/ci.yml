@@ -141,3 +141,29 @@ jobs:
         if: failure()
         working-directory: temp/stack
         run: docker compose --project-name mrp-stack logs --no-color --tail 200
+
+  # Only the newest commit of develop goes to the test server (AC-PLAT-21).
+  head:
+    needs: [backend, frontend, contract, scripts, stack]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/is-branch-head.sh "$GITHUB_SHA" develop | tee -a "$GITHUB_OUTPUT"
+
+  deploy-test:
+    needs: head
+    if: needs.head.outputs.current == 'true'
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: test
+    secrets: inherit

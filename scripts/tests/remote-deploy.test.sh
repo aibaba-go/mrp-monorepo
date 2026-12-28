@@ -11,7 +11,8 @@ export PATH="$here/fakes:$PATH" DRAIN_SECONDS=0 SETTLE_SECONDS=0 WORKER_CHECK_SE
 setup() {
   work="$(mktemp -d)"
   export DEPLOY_DIR="$work" FAKE_LOG="$work/calls.log"
-  unset FAKE_FAIL FAKE_WORKER GHCR_USER
+  unset FAKE_FAIL FAKE_WORKER GHCR_USER FAKE_IMAGES FAKE_DOCKER_ROOT
+  export MIN_FREE_MB=0
   printf 'DB_PASSWORD=secret-1\nIMAGE_TAG=old\nAPP_HOST=a\n' >"$work/.env"
   : >"$FAKE_LOG"
 }
@@ -76,6 +77,25 @@ setup
 export FAKE_FAIL='config --quiet'
 deploy; code=$?
 check "an incomplete .env fails before anything changes" test "$code" -ne 0 -a "$(wc -l <"$FAKE_LOG")" -eq 1
+rm -rf "$work"
+
+setup
+FAKE_DOCKER_ROOT="$work" MIN_FREE_MB=999999999 deploy; code=$?
+check "a nearly full disk stops the deploy" test "$code" -ne 0
+check "and nothing is pulled or started" bash -c "! grep -qE ' pull | up ' '$FAKE_LOG'"
+check "and the reason is given" grep -q 'MB free at' "$work/out.log"
+rm -rf "$work"
+
+setup
+sha() { printf "%040d" "$1"; }
+printf 'DB_PASSWORD=x\nIMAGE_TAG=%s\n' "$(sha 2)" >"$work/.env"
+export FAKE_IMAGES="$work/images"
+for n in 1 2 3; do echo "ghcr.io/aibaba-go/mrp-be-api:$(sha "$n")"; done >"$FAKE_IMAGES"
+printf '%s\n' "ghcr.io/aibaba-go/saiflow-be-api:$(sha 1)" "ghcr.io/aibaba-go/mrp-be-api:local" \
+  "postgres:18" >>"$FAKE_IMAGES"
+bash "$script" "$(sha 3)" >"$work/out.log" 2>&1
+check "only our images older than the previous version are removed" \
+  test "$(grep 'docker rmi' "$FAKE_LOG")" = "docker rmi ghcr.io/aibaba-go/mrp-be-api:$(sha 1)"
 rm -rf "$work"
 
 setup

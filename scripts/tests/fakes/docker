@@ -7,5 +7,7 @@ case "$*" in
   *"exec -T postgres psql"* | "login "*) cat >/dev/null ;;
   "inspect "*) echo "${FAKE_WORKER:-running 0}" ;;
   *" ps "*) echo "container-id" ;;
+  "info "*) echo "${FAKE_DOCKER_ROOT:-/does-not-exist}" ;;
+  "images "*) cat "${FAKE_IMAGES:-/dev/null}" ;;
 esac
 exit 0
