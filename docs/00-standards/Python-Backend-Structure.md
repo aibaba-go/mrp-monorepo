@@ -3,8 +3,8 @@ doc_id: STD-005
 title: "后端结构"
 type: standard
 status: active
-version: 1.2.0
-updated: 2026-12-28
+version: 1.3.0
+updated: 2026-12-29
 doc_source: manual
 ---
 
@@ -73,9 +73,10 @@ services/api/
 
 ## 6. 新建接口
 
-1. 每个接口用 `core/access.py` 中的一种方式写明谁能使用：`requires("<资源>", "<动作>")`、`signed_in` 或 `operator_only`。公开接口须加入 `tests/integration/test_access.py` 的清单。
+1. 每个接口用 `core/access.py` 中的一种方式写明谁能使用：`requires("<资源>", "<动作>")`、`requires_any(…)`（有其一即可）、`signed_in` 或 `operator_only`。公开接口须加入 `tests/integration/test_access.py` 的清单。
 2. 新资源在 `core/permissions.py` 登记，并在 `identity/service.py` 的预设角色中写明默认权限。**已有公司的预设角色要用迁移补上。**
 3. `requires` 已进入请求中的公司，业务代码不再自己核对。
+4. 新的拒绝原因在 `core/errors.py` 的 `MESSAGE_KEYS` 登记，未登记的不能使用。之后运行 `pnpm generate:api-client`，并在 `packages/ui/src/errors/messages.ts` 写英文说明；新资源的名称写在 web-pc 的 i18n 中。缺少任何一条时，前端检查不通过。
 
 ## 7. 检查
 
@@ -93,6 +94,7 @@ services/api/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.3.0 | 2026-12-29 | §6 增加拒绝原因的登记与 `requires_any`（FR-COM-06、FR-IAM-20） |
 | 1.2.0 | 2026-12-28 | 新增 §6 新建接口（FR-IAM-09） |
 | 1.1.0 | 2026-12-28 | 新增 §5 新建业务表（FR-PLAT-18） |
 | 1.0.0 | 2026-12-27 | 初版 |

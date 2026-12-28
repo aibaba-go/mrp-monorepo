@@ -3,8 +3,8 @@ doc_id: WF-001
 title: "AI 协作流程"
 type: standard
 status: active
-version: 1.0.0
-updated: 2026-12-27
+version: 1.1.0
+updated: 2026-12-29
 doc_source: manual
 ---
 
@@ -30,6 +30,8 @@ doc_source: manual
 | ⑥ 验证 | `superpowers:verification-before-completion`、`superpowers:requesting-code-review` | `verification.md`：AC → 测试 → 结果 | 审阅结果 |
 | ⑦ 收尾 | `/openspec-archive-change`，再 `superpowers:finishing-a-development-branch` | delta 并入 `openspec/specs/`，合并分支 | 确认合并；归档必做 |
 
+**负责人 2026-12-28 授权**：不改变整体架构、也不与原型的功能设计冲突的变更，②③⑥⑦ 不必等待确认，由执行者按最优建议决定，完成后报告。以下仍须先确认：架构调整、与原型设计冲突、改动 SaiFlow 或共用服务器、难以撤销的操作、正式环境。
+
 ## 3. 改动分级
 
 | 级别 | 标准 | 流程 |
@@ -40,7 +42,7 @@ doc_source: manual
 
 以下改动**至少按 M 处理**，因为出错后难以恢复：库存数量、批次成本、加锁顺序、租户隔离、已上线表的迁移。不涉及 SHALL 时可以没有 delta spec，但必须有 `plan.md` 和 `verification.md`。
 
-不确定级别时询问负责人，不自行降级。
+不确定级别时按较高的一级处理。
 
 ## 4. 各类内容的正本
 
@@ -88,4 +90,5 @@ openspec/changes/<change>/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.1.0 | 2026-12-29 | 记录负责人的授权：一般变更不必逐步确认 |
 | 1.0.0 | 2026-12-27 | 初版 |
