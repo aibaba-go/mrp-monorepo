@@ -3,7 +3,7 @@ doc_id: DES-001
 title: "MRP 系统 — 整体设计方案"
 type: design
 status: draft
-version: 0.4.2
+version: 0.4.4
 updated: 2026-12-28
 doc_source: manual
 related: [DES-002, DES-003, DES-004, ADR-001, ADR-002, ADR-003]
@@ -169,7 +169,7 @@ def set_tenant(session, transaction, connection):
 |---|---|---|
 | `mrp_migrator` | Alembic | 表的所有者，运行期不用 |
 | `mrp_app` | API、worker 的业务处理 | 受 RLS 限制；流水、审计只能新增 |
-| `mrp_auth` | 登录与会话 | 只读少数身份表 |
+| `mrp_auth` | API 的登录、会话，以及开通公司 | 只有账号、会话、公司、角色、成员、邀请这些表；`mrp_app` 反过来读不到口令与会话 |
 | `mrp_dispatcher`（新增） | worker 领取任务与事件 | 只能跨租户访问 `job` 与以后的 `outbox_event`（A-05） |
 | `mrp_maintenance`（新增） | 清理与删除公司数据 | 只在专用任务中使用（A-06） |
 
@@ -387,8 +387,8 @@ CI 沿用 SaiFlow 的五组检查（后端、前端、契约、脚本、整套�
 1. `platform-skeleton`：仓库、CI、部署、健康检查（内容见 [Project-Baseline](./Project-Baseline.md) §5）
 2. `tenant-isolation`：RLS、数据库账号、跨租户测试
 3. `identity-and-members`：登录、成员、权限
-4. `platform-services`：审计、事件、编号、幂等、列表约定
-5. `web-shells`：web-pc 与 web-admin 的外壳与共用组件
+4. `web-shells`：web-pc 与 web-admin 的外壳与共用组件，登录、成员与角色页面
+5. `platform-services`：审计、事件、编号、幂等、列表约定
 6. `wal-archiving`：WAL 持续归档与按时间点恢复，**录入任何真实客户数据之前完成**
 
 ## 9. 部署与运行
@@ -428,6 +428,8 @@ CI 沿用 SaiFlow 的五组检查（后端、前端、契约、脚本、整套�
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.4.4 | 2026-12-28 | 明确 `mrp_auth` 的范围 |
+| 0.4.3 | 2026-12-28 | 页面先于平台服务（步骤 4、5 对调） |
 | 0.4.2 | 2026-12-28 | 平台运营人员可直接查看和修改客户数据，须留记录 |
 | 0.4.1 | 2026-12-27 | 业务文件确定使用阿里云 OSS（D15） |
 | 0.4.0 | 2026-12-27 | 排程与原型对齐，甘特图与人员需求表进入 V1；确定单机起步与扩展路线；试点工厂后置；加入开发基座 |

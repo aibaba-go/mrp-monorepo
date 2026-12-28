@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.config import ConfigError, Settings, load_settings, load_worker_settings
+from app.config import ConfigError, Settings, load_api_settings, load_settings, load_worker_settings
 from app.core.logging_setup import JsonFormatter, configure_logging
 from app.core.tenancy import company_scope
 from tests.conftest import request
@@ -17,6 +17,8 @@ DB_VARIABLES = {
     "DB_NAME": "mrp",
     "DB_USER": "mrp_app",
     "DB_PASSWORD": "known-test-value",
+    "DB_AUTH_PASSWORD": "known-test-value",
+    "APP_HOST": "mrp.example",
 }
 
 
@@ -111,7 +113,7 @@ def test_only_the_worker_needs_the_dispatcher_account(db_variables):
 
 async def test_ac_plat_07_password_never_appears(db_variables, capfd, caplog):
     with caplog.at_level(logging.DEBUG):
-        [response] = await request(load_settings(), "/api/v1/health/ready")
+        [response] = await request(load_api_settings(), "/api/v1/health/ready")
     out, err = capfd.readouterr()
     logged = "".join(JsonFormatter().format(r) for r in caplog.records)
     assert logged

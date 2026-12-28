@@ -22,7 +22,7 @@ fi
 mkdir -p "$stack/backups"
 cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} "$here/fakes/ossutil" "$stack/"
 touch "$stack/.env"
-for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD DB_DISPATCHER_PASSWORD; do
+for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD DB_DISPATCHER_PASSWORD DB_AUTH_PASSWORD; do
   grep -q "^$name=" "$stack/.env" || echo "$name=$(openssl rand -hex 24)" >>"$stack/.env"
 done
 grep -q "^APP_HOST=" "$stack/.env" ||
@@ -67,6 +67,26 @@ async def main():
 asyncio.run(main())"
 check "the API does not have the dispatcher's password" \
   test -z "$(docker compose exec -T mrp-be-api-1 printenv DB_DISPATCHER_PASSWORD || true)"
+
+echo "== sign in through the HTTPS entry"
+echo "stack-test-password" | docker compose exec -T mrp-be-api-1 python -m app.cli operator create ops
+sign_in() { # <password> <claimed address>
+  curl --silent --insecure --output /dev/null --dump-header - --request POST \
+    --header "X-Requested-With: test" --header "X-Forwarded-For: $2" \
+    --header "Content-Type: application/json" --data "{\"username\":\"ops\",\"password\":\"$1\"}" \
+    "https://admin.localhost:$HTTPS_PORT/api/v1/admin/auth/sign-in"
+}
+cookie="$(sign_in stack-test-password 203.0.113.1 | grep -i '^set-cookie' || true)"
+check "AC-ADM-01 the operator signs in" grep -qi 'mrp_operator=' <<<"$cookie"
+check "the cookie is for HTTPS only and hidden from scripts" \
+  test "$(grep -oiE '; (secure|httponly)' <<<"$cookie" | wc -l)" -eq 2
+for i in 1 2 3 4 5; do sign_in wrong "203.0.113.$i" >/dev/null; done
+check "AC-IAM-03 both instances count failures together" \
+  grep -q ' 429' <<<"$(sign_in stack-test-password 203.0.113.9)"
+check "an address that the visitor claims is ignored" \
+  test "$(query "SELECT count(*) FROM mrp.auth_attempt, generate_series(1, 9) n WHERE key_hash = sha256(convert_to('address:203.0.113.' || n, 'UTF8'))")" = "0"
+check "failures are counted for the account and one address" \
+  test "$(query 'SELECT count(*) FROM mrp.auth_attempt')" = "2"
 
 echo "== AC-PLAT-20: replace both instances under load"
 before="$(docker compose ps --quiet mrp-be-api-1 mrp-be-api-2 | sort)"

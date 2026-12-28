@@ -76,6 +76,7 @@ function deploy(ref) {
     DB_PASSWORD: password(),
     DB_MIGRATE_PASSWORD: password(),
     DB_DISPATCHER_PASSWORD: password(),
+    DB_AUTH_PASSWORD: password(),
     APP_HOST: SITES["web-pc"],
     ADMIN_HOST: SITES["web-admin"],
   };

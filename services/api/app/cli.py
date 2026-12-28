@@ -1,13 +1,23 @@
-"""Server commands: `python -m app.cli <command>`."""
+"""Server commands: `python -m app.cli <command>`.
+
+    worker                                               process background jobs
+    operator create|set-password|enable|disable <name>   accounts of the platform's staff
+
+The password of an operator is typed in, or read from standard input when that is no terminal;
+it is never an argument, which other users of the server could see.
+"""
 
 import argparse
 import asyncio
 import contextlib
+import getpass
 import sys
 
-from app.config import load_worker_settings
+from app.config import load_api_settings, load_worker_settings
 from app.core.db import create_engine, create_sessionmaker, verify_account
+from app.core.errors import AppError
 from app.core.logging_setup import configure_logging
+from app.modules.platform import service as platform
 from app.workers.loop import Worker, install_stop_signals
 from app.workers.registry import build_registry
 
@@ -34,11 +44,45 @@ async def _worker() -> int:
         await queue_engine.dispose()
 
 
+def _read_password() -> str:
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\r\n")
+    password = getpass.getpass("Password: ")
+    if getpass.getpass("Again: ") != password:
+        raise SystemExit("The two passwords differ; nothing was changed.")
+    return password
+
+
+async def _operator(action: str, username: str) -> int:
+    password = _read_password() if action in ("create", "set-password") else ""
+    engine = create_engine(load_api_settings().for_auth())
+    auth = create_sessionmaker(engine)
+    try:
+        if action == "create":
+            await platform.create_operator(auth, username, password)
+        elif action == "set-password":
+            await platform.set_operator_password(auth, username, password)
+        else:
+            await platform.set_operator_active(auth, username, action == "enable")
+    except AppError as error:
+        print(f"operator {action}: {error.message_key} {error.details or ''}", file=sys.stderr)
+        return 1
+    finally:
+        await engine.dispose()
+    print(f"operator {platform.normal(username)}: {action} done")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worker", help="process background jobs until stopped")
-    parser.parse_args(argv)
+    operator = commands.add_parser("operator", help="accounts of the platform's staff")
+    operator.add_argument("action", choices=["create", "set-password", "enable", "disable"])
+    operator.add_argument("username")
+    args = parser.parse_args(argv)
+    if args.command == "operator":
+        return asyncio.run(_operator(args.action, args.username))
     with contextlib.suppress(KeyboardInterrupt):
         return asyncio.run(_worker())
     return 0

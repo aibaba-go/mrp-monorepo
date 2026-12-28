@@ -8,6 +8,8 @@ from contextvars import ContextVar
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.tenancy import leave_company, start_without_company
+
 _VALID = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="")
@@ -37,6 +39,7 @@ class RequestIdMiddleware:
             return
         request_id = _incoming_id(scope) or uuid.uuid4().hex
         token = request_id_var.set(request_id)
+        company = start_without_company()
         started = time.perf_counter()
         status = 500
 
@@ -49,8 +52,8 @@ class RequestIdMiddleware:
                 message["headers"] = headers
             await send(message)
 
-        # On an escaping exception the ID stays set: Starlette's outermost error middleware
-        # (which runs our 500 handler) executes after this one, in the same task.
+        # On an escaping exception the ID and the company stay set: Starlette's outermost error
+        # middleware (which runs our 500 handler) executes after this one, in the same task.
         try:
             await self.app(scope, receive, send_with_id)
         finally:
@@ -61,3 +64,4 @@ class RequestIdMiddleware:
                     "%s %s %d %.0fms", scope["method"], scope["path"], status, elapsed_ms
                 )
         request_id_var.reset(token)
+        leave_company(company)

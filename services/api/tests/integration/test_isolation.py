@@ -19,7 +19,7 @@ from app.core.logging_setup import JsonFormatter, configure_logging
 from app.core.tenancy import company_scope
 from app.core.tenant_tables import Tenant
 from app.workers.loop import Worker, WorkerOptions
-from tests.conftest import API_ROOT, process_env, request
+from tests.conftest import API_ROOT, api_settings, process_env, request
 from tests.demo_tables import DemoItem, DemoLine
 
 REFUSED = "violates row-level security policy"
@@ -228,7 +228,7 @@ async def test_ac_plat_47_powerful_account_does_not_start(migrated, account):
     settings = getattr(migrated, account)
     password = settings.db_password.get_secret_value()
     with pytest.raises(DatabaseAccountError, match="too many rights") as error:
-        await request(settings, "/api/v1/health/ready")
+        await request(api_settings(settings, migrated.auth), "/api/v1/health/ready")
     assert settings.db_user in str(error.value)
     assert password not in str(error.value)
 
@@ -255,7 +255,7 @@ async def test_account_that_can_become_the_owner_is_refused(migrated, admin_engi
         await conn.execute(text("GRANT mrp_test_migrator TO mrp_test_app"))
     try:
         with pytest.raises(DatabaseAccountError):
-            await request(migrated.app, "/api/v1/health/ready")
+            await request(migrated.api, "/api/v1/health/ready")
     finally:
         async with admin_engine.begin() as conn:
             await conn.execute(text("REVOKE mrp_test_migrator FROM mrp_test_app"))

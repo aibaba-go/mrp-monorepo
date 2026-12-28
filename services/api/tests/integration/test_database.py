@@ -8,7 +8,7 @@ from tests.conftest import alembic, request
 
 
 async def test_ac_plat_01_database_available(migrated):
-    [response] = await request(migrated.app, "/api/v1/health/ready")
+    [response] = await request(migrated.api, "/api/v1/health/ready")
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",

@@ -4,6 +4,8 @@ Credentials have no defaults. A missing value stops startup with an error that n
 variables and never echoes any provided value.
 """
 
+from typing import Literal
+
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -36,8 +38,45 @@ class WorkerSettings(Settings):
         )
 
 
+class ApiSettings(Settings):
+    """The API also uses the account for sign-in data (identity-and-members plan, U1)."""
+
+    db_auth_user: str = "mrp_auth"
+    db_auth_password: SecretStr
+    # Where customers open the system; links in messages start with it. Like Caddy's own
+    # setting: a host name means HTTPS, only a local environment writes http:// in front.
+    app_host: str
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+
+    def for_auth(self) -> Settings:
+        return self.model_copy(
+            update={"db_user": self.db_auth_user, "db_password": self.db_auth_password}
+        )
+
+    @property
+    def app_url(self) -> str:
+        return self.app_host if "://" in self.app_host else f"https://{self.app_host}"
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.app_url.startswith("https://")
+
+    def link(self, page: str, token: str) -> str:
+        """The token stands behind `#`, which a browser never sends to a server."""
+        return f"{self.app_url}/{page}#token={token}"
+
+
 def load_settings() -> Settings:
     return _load(Settings)
+
+
+def load_api_settings() -> ApiSettings:
+    return _load(ApiSettings)
 
 
 def load_worker_settings() -> WorkerSettings:
