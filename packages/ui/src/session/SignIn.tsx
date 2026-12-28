@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router";
 
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { ErrorAlert } from "../errors/ErrorPanel";
+import { looksLikeEmail } from "../forms/EmailField";
 import { useFormSubmit } from "../forms/useSubmit";
 import { useUiT } from "../i18n/messages";
 import { announceSessionChange, safePath } from "./page";
@@ -68,7 +69,7 @@ export function SignInForm({ nameLabel, email, initialName, submit, done }: Sign
         validateTrigger="onSubmit"
         rules={[
           { required: true, whitespace: true, message: t("required") },
-          ...(email ? [{ pattern: /^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$/, message: t("emailWrong") }] : []),
+          ...(email ? [{ pattern: looksLikeEmail, message: t("emailWrong") }] : []),
         ]}
       >
         <Input autoFocus={!initialName} autoComplete="username" inputMode={email ? "email" : undefined} />

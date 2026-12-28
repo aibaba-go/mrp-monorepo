@@ -1,6 +1,6 @@
 import { call, getBackendStatus } from "@mrp/api-client";
-import { ErrorPanel, SignOutPage, StatusPage } from "@mrp/ui";
-import { useRouteError, type RouteObject } from "react-router";
+import { Loading, PageCrashed, SignOutPage, StatusPage } from "@mrp/ui";
+import type { RouteObject } from "react-router";
 
 import { HomePage } from "../features/home";
 import { SignInPage } from "../features/identity";
@@ -22,14 +22,10 @@ function Status() {
   return <StatusPage title={t("statusPage.title")} fetchStatus={() => getBackendStatus(api)} />;
 }
 
-/** A page that crashed, or whose code could not be loaded after a new version was deployed. */
-function PageCrashed() {
-  return <ErrorPanel error={useRouteError()} retry={() => window.location.reload()} />;
-}
-
 export const routes: RouteObject[] = [
   {
     errorElement: <PageCrashed />,
+    hydrateFallbackElement: <Loading />,
     children: [
       { path: "/status", element: <Status /> },
       { path: "/sign-in", element: <SignInPage /> },

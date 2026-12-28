@@ -1,6 +1,13 @@
 import { ApiError, call } from "@mrp/api-client";
-import { announceSessionChange, EntryPage, ErrorAlert, useErrorText, useFormSubmit } from "@mrp/ui";
-import { Alert, Button, Form, Input, Typography } from "antd";
+import {
+  announceSessionChange,
+  EmailField,
+  EntryPage,
+  ErrorAlert,
+  useErrorText,
+  useFormSubmit,
+} from "@mrp/ui";
+import { Alert, Button, Form, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -44,14 +51,7 @@ export function ForgotPasswordPage() {
         <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => void run(v)}>
           <Typography.Paragraph type="secondary">{t("forgot.hint")}</Typography.Paragraph>
           <ErrorAlert error={error} />
-          <Form.Item
-            name="email"
-            label={t("email")}
-            validateTrigger="onSubmit"
-            rules={[{ required: true, whitespace: true, message: t("required") }]}
-          >
-            <Input autoFocus autoComplete="username" inputMode="email" />
-          </Form.Item>
+          <EmailField name="email" label={t("email")} autoComplete="username" autoFocus />
           <Button type="primary" htmlType="submit" block loading={pending}>
             {t("forgot.send")}
           </Button>

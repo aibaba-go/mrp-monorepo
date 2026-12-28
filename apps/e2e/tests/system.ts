@@ -1,0 +1,81 @@
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { expect, type Browser, type Page } from "@playwright/test";
+
+/** Addresses of the running system; `pnpm dev` by default, the container stack in CI. */
+export const APP = process.env.E2E_APP_URL ?? "http://127.0.0.1:5184";
+export const ADMIN = process.env.E2E_ADMIN_URL ?? "http://127.0.0.1:5185";
+const CLI = process.env.E2E_CLI ?? "node scripts/dev/local-api.mjs";
+
+const PASSWORD = "e2e-long-enough";
+/** The tests leave their companies behind, so every run uses names of its own. */
+export const unique = (name: string) =>
+  `${name}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+export interface Person {
+  name: string;
+  email: string;
+  password: string;
+}
+export function person(name: string): Person {
+  return { name, email: `${unique(name.toLowerCase())}@example.com`, password: PASSWORD };
+}
+
+export async function newPage(browser: Browser, options: object = {}): Promise<Page> {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-US", ...options });
+  return context.newPage();
+}
+
+/** A signed-in operator of the platform. */
+export async function operator(browser: Browser): Promise<Page> {
+  const username = unique("e2e");
+  execSync(`${CLI} operator create ${username}`, {
+    cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+    input: `${PASSWORD}\n`,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+  const page = await newPage(browser);
+  await page.goto(ADMIN);
+  await page.getByLabel("User name").fill(username);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+  return page;
+}
+
+/** Reads the link that is shown once, and closes its dialog. */
+export async function takeLink(page: Page): Promise<string> {
+  const link = await page.getByLabel("Link", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  return link;
+}
+
+export async function openCompany(ops: Page, company: string, email: string): Promise<string> {
+  await ops.getByRole("button", { name: "Open company" }).click();
+  await ops.getByLabel("Company name").fill(company);
+  await ops.getByLabel("Email of the administrator").fill(email);
+  await ops.getByRole("dialog").getByRole("button", { name: "Open company" }).click();
+  return takeLink(ops);
+}
+
+export async function createAccount(page: Page, link: string, who: Person) {
+  await page.goto(link);
+  await page.getByLabel("Your name").fill(who.name);
+  await page.getByLabel("New password").fill(who.password);
+  await page.getByLabel("Repeat the password").fill(who.password);
+  await page.getByRole("button", { name: "Create account and join" }).click();
+  await expect(page.getByText(`Hello, ${who.name}`)).toBeVisible();
+}
+
+export async function signIn(page: Page, who: Person, password = who.password) {
+  await page.goto(`${APP}/sign-in`);
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+/** True when the page can be used without scrolling sideways. */
+export const fits = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const APP = process.env.E2E_APP_URL ?? "http://127.0.0.1:5184";
 const APPS = {
   "web-pc": `${APP}/status`,
-  "web-admin": process.env.E2E_ADMIN_URL ?? "http://127.0.0.1:5185",
+  "web-admin": `${process.env.E2E_ADMIN_URL ?? "http://127.0.0.1:5185"}/status`,
 };
 
 for (const [app, url] of Object.entries(APPS)) {

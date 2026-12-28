@@ -2,9 +2,17 @@ export { AppProviders } from "./components/AppProviders";
 export { LanguageSwitch } from "./components/LanguageSwitch";
 export { StatusPage } from "./components/StatusPage";
 export { StatusTag } from "./components/StatusTag";
-export { ErrorAlert, ErrorPanel, Loading, NoPermission, QueryView } from "./errors/ErrorPanel";
+export {
+  ErrorAlert,
+  ErrorPanel,
+  Loading,
+  NoPermission,
+  PageCrashed,
+  QueryView,
+} from "./errors/ErrorPanel";
 export { useErrorText } from "./errors/messages";
 export { ConfirmDialog, FormDialog, LinkDialog, useDialog, useUnsaved } from "./forms/dialogs";
+export { EmailField } from "./forms/EmailField";
 export { useFormSubmit, useSubmit } from "./forms/useSubmit";
 export { createUseT, type Catalog } from "./i18n/catalog";
 export { useLanguage, type Lang } from "./i18n/language";

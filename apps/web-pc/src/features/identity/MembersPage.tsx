@@ -1,6 +1,7 @@
 import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
+  EmailField,
   FormDialog,
   LinkDialog,
   PageHeader,
@@ -10,7 +11,7 @@ import {
   useMe,
 } from "@mrp/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Form, Input, Select, Space, Table, Typography } from "antd";
+import { Button, Form, Select, Space, Table, Typography } from "antd";
 
 import { useT } from "../../i18n";
 import { useCompany, type Me } from "../../layout/company";
@@ -192,14 +193,7 @@ function MemberDialog(props: {
           }}
           onClose={close}
         >
-          <Form.Item
-            name="email"
-            label={t("email")}
-            validateTrigger="onSubmit"
-            rules={[{ required: true, whitespace: true, message: t("required") }]}
-          >
-            <Input autoFocus autoComplete="off" inputMode="email" />
-          </Form.Item>
+          <EmailField name="email" label={t("email")} autoFocus />
           <RoleField />
         </FormDialog>
       );

@@ -2,6 +2,7 @@ import { ApiError } from "@mrp/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Alert, Button, Result, Skeleton } from "antd";
 import type { ReactNode } from "react";
+import { useRouteError } from "react-router";
 
 import { useUiT } from "../i18n/messages";
 import { useErrorText } from "./messages";
@@ -39,6 +40,12 @@ export function ErrorPanel(props: { error: unknown; retry?: () => void; busy?: b
       />
     </div>
   );
+}
+
+/** For the router: a page that crashed, or whose code could not be loaded after a new version was
+ * deployed. */
+export function PageCrashed() {
+  return <ErrorPanel error={useRouteError()} retry={() => window.location.reload()} />;
 }
 
 export function NoPermission() {
