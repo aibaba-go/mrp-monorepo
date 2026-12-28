@@ -47,9 +47,19 @@ class Company:
 class Person(httpx.AsyncClient):
     """A browser: keeps its cookies, and marks its requests like our pages do."""
 
-    async def inside(self, company: Company | str, method: str, path: str, json=None):
+    async def inside(self, company: Company | str, method: str, path: str, json=None, **headers):
+        """Like our pages: a new key with each submission, and the present version of a role."""
         company_id = company if isinstance(company, str) else company.id
-        return await self.request(method, path, json=json, headers={"X-Tenant-Id": company_id})
+        sent = {"X-Tenant-Id": company_id}
+        if method == "POST":
+            sent["Idempotency-Key"] = str(uuid.uuid4())
+        if method in ("PATCH", "DELETE") and path.startswith("/roles/"):
+            roles = (await self.inside(company, "GET", "/roles")).json()
+            versions = {r["id"]: r["version"] for r in roles if "version" in r}
+            sent["If-Match"] = f'"{versions.get(path.split("/")[2], 1)}"'
+        sent |= {name.replace("_", "-"): value for name, value in headers.items()}
+        wanted = {name: value for name, value in sent.items() if value is not None}
+        return await self.request(method, path, json=json, headers=wanted)
 
     async def sign_in(self, email: str, password: str = PASSWORD) -> httpx.Response:
         return await self.post("/auth/sign-in", json={"email": email, "password": password})

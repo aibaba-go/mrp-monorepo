@@ -56,8 +56,12 @@ MESSAGE_KEYS = frozenset(
         "password.same_as_name",
         "role_in_use",
         "sign_in_first",
+        "submission_required",
+        "submission_reused",
         "too_many_attempts",
         "validation",
+        "version_conflict",
+        "version_required",
         "wrong_password",
     )
 )

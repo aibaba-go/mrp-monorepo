@@ -1,0 +1,68 @@
+"""Endpoints of the action log (FR-IAM-22)."""
+
+import uuid
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.access import Access, database, requires
+from app.core.lists import Listing, Page
+from app.modules.history import service
+
+router = APIRouter(prefix="/api/v1/action-log", tags=["action-log"])
+Db = Annotated[Any, Depends(database)]
+Reader = Annotated[Access, Depends(requires("members", "read"))]
+
+
+class LogEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    at: datetime
+    actor_kind: Literal["member", "operator", "system"]
+    actor_name: str | None = Field(description="Empty for operators of the platform")
+    action: str
+    record_kind: str
+    record_id: uuid.UUID
+    record_name: str = Field(description="preset:<code> for a preset role that has no own name")
+    changes: dict[str, Any] | None = Field(
+        description="Field: [old, new]; null where the values are not shown"
+    )
+    ip: str | None
+
+
+class PersonInLog(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+@router.get("", operation_id="listActionLog")
+async def list_action_log(
+    reader: Reader,
+    db: Db,
+    listing: Listing,
+    actor: Annotated[str | None, Query(max_length=40)] = None,
+    action: Annotated[str | None, Query(max_length=40)] = None,
+    kind: Annotated[str | None, Query(max_length=40)] = None,
+    since: date | None = None,
+    until: Annotated[date | None, Query(description="This day included")] = None,
+) -> Page[LogEntry]:
+    wanted = service.LogFilter(actor, action, kind, since, until)
+    rows, total, more = await service.read_log(db, reader, listing, wanted)
+    return Page(
+        items=[LogEntry.model_validate(row) for row in rows],
+        page=listing.page,
+        page_size=listing.page_size,
+        total=total,
+        more=more,
+    )
+
+
+@router.get("/people", operation_id="listPeopleInLog")
+async def list_people(reader: Reader, db: Db) -> list[PersonInLog]:
+    return [
+        PersonInLog(id=row.actor_id, name=row.actor_name or "")
+        for row in await service.people(db, reader)
+    ]

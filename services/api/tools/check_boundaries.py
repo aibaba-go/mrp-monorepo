@@ -17,7 +17,7 @@ from pathlib import Path
 # Each stage may use the modules of earlier stages, not of its own (DES-001 §3.2).
 MODULE_ORDER: list[set[str]] = [
     {"identity"},
-    {"platform"},
+    {"platform", "history"},
     {"settings"},
     {"items"},
     {"recipes"},

@@ -26,8 +26,12 @@ export const MESSAGE_KEYS = [
   "error.password.same_as_name",
   "error.role_in_use",
   "error.sign_in_first",
+  "error.submission_required",
+  "error.submission_reused",
   "error.too_many_attempts",
   "error.validation",
+  "error.version_conflict",
+  "error.version_required",
   "error.wrong_password"
 ] as const;
 export const RESOURCES = {

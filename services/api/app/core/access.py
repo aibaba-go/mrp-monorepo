@@ -19,6 +19,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Header, Request, Response
 
+from app.core.actor import Actor, actor_var
 from app.core.errors import AppError
 from app.core.tenancy import enter_company
 
@@ -38,6 +39,7 @@ class Access:
     """A member at work in one company."""
 
     user_id: uuid.UUID
+    name: str
     tenant_id: uuid.UUID
     membership_id: uuid.UUID
     role_id: uuid.UUID
@@ -89,6 +91,7 @@ async def operator_only(
     principal = await authenticator.operator(token) if token else None
     if principal is None:
         raise not_signed_in()
+    actor_var.set(Actor("operator", principal.operator_id))
     return principal
 
 
@@ -113,6 +116,7 @@ def requires_any(*permissions: str) -> Callable[..., Awaitable[Access]]:
         if access is None:  # unknown, suspended or not a member: the same answer
             raise not_found()
         enter_company(tenant_id)
+        actor_var.set(Actor("member", access.user_id, access.name))
         if access.permissions.isdisjoint(permissions):
             raise AppError(403, "forbidden", "error.forbidden")
         return access

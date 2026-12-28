@@ -14,6 +14,15 @@ PERMISSIONS = frozenset(
     f"{name}:{action}" for name, actions in RESOURCES.items() for action in actions
 )
 
+# What the action log tells about: kind of record, and the resource whose readers may see it.
+RECORD_KINDS = {
+    "account": "members",
+    "company": "members",
+    "invitation": "members",
+    "member": "members",
+    "role": "roles",
+}
+
 
 def with_read(permissions: Iterable[str]) -> list[str]:
     """Changing something always includes seeing it."""

@@ -15,10 +15,12 @@ from app.core.errors import register_error_handlers
 from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
+from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
 from app.modules.platform import service as platform
 from app.modules.platform.router import router as platform_router
+from app.workers.registry import build_registry
 
 
 @asynccontextmanager
@@ -44,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: ApiSettings | None = None) -> FastAPI:
     settings = settings or load_api_settings()
     configure_logging()
+    build_registry()  # tells `EVENTS` who subscribes
     app = FastAPI(
         title="MRP API",
         version=settings.app_version,
@@ -60,6 +63,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(identity_router)
     app.include_router(platform_router)
+    app.include_router(history_router)
     return app
 
 

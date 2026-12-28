@@ -8,14 +8,18 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import Access, not_found
+from app.core.action_log import changed, record
 from app.core.credentials import new_token
 from app.core.errors import AppError
+from app.core.once import Submission, earlier_result, remember
 from app.core.permissions import PERMISSIONS, with_read
+from app.core.versions import check_version
 from app.integrations.email import EmailNotSent, Mailer
 from app.modules.identity import accounts, messages, repository
 from app.modules.identity.models import Invitation, Role
@@ -128,8 +132,13 @@ async def update_member(
             raise _forbidden("own_role")
         _check_not_above(actor, role)
         _check_not_above(actor, new_role)
+        before = {"role": role.label, "status": member.status}
+        differences = changed(before, {"role": new_role.label, "status": new_status})
         member.role_id = new_role.id
         member.status = new_status
+        if differences:
+            action = "status" if "status" in differences else "update"
+            await record(db, action, "member", member.id, name, differences)
         return MemberView(member.id, email, name, new_status, new_role)
 
 
@@ -139,11 +148,12 @@ async def remove_member(database: Database, actor: Access, member_id: uuid.UUID)
         row = await repository.member_by_id(db, member_id)
         if row is None:
             raise not_found()
-        member, role = row[0], row[1]
+        member, role, _, name = row
         if role.is_administrator and member.status == "active" and administrators == 1:
             raise _conflict("last_administrator")
         _check_not_above(actor, role)
         await db.delete(member)
+        await record(db, "delete", "member", member.id, name)
 
 
 # ---- roles
@@ -155,13 +165,22 @@ async def list_roles(database: Database) -> Sequence[Role]:
 
 
 async def create_role(
-    database: Database, actor: Access, name: str, permissions: Iterable[str]
+    database: Database, actor: Access, sent: Submission, name: str, permissions: Iterable[str]
 ) -> Role:
     role = Role(name=name, permissions=_checked_permissions(actor, permissions))
     try:
         async with database.begin() as db:
+            if (earlier := await earlier_result(db, sent)) is not None:
+                found = await repository.role_by_id(db, earlier)
+                if found is None:  # deleted since
+                    raise not_found()
+                return found
             db.add(role)
-        return role
+            await db.flush()
+            await remember(db, sent, role.id)
+            content = {key: (None, value) for key, value in _state(role).items()}
+            await record(db, "create", "role", role.id, role.label, content)
+            return role
     except IntegrityError:
         raise _conflict("name_taken") from None
 
@@ -170,8 +189,12 @@ async def list_assignable_roles(database: Database, actor: Access) -> list[Role]
     return [role for role in await list_roles(database) if not _is_above(actor, role)]
 
 
-async def _editable_role(db: AsyncSession, actor: Access, role_id: uuid.UUID) -> Role:
-    role = await repository.role_by_id(db, role_id)
+def _state(role: Role) -> dict[str, Any]:
+    return {"name": role.label, "permissions": list(role.permissions)}
+
+
+async def _editable_role(db: AsyncSession, actor: Access, role_id: uuid.UUID, version: int) -> Role:
+    role = await repository.role_by_id(db, role_id, lock=True)
     if role is None:
         raise not_found()
     if role.is_administrator:
@@ -179,6 +202,7 @@ async def _editable_role(db: AsyncSession, actor: Access, role_id: uuid.UUID) ->
     if role.id == actor.role_id:
         raise _forbidden("own_role")
     _check_not_above(actor, role)
+    await check_version(db, "role", role, version)
     return role
 
 
@@ -186,26 +210,32 @@ async def update_role(
     database: Database,
     actor: Access,
     role_id: uuid.UUID,
+    version: int,
     name: str | None,
     permissions: Iterable[str] | None,
 ) -> Role:
     try:
         async with database.begin() as db:
-            role = await _editable_role(db, actor, role_id)
+            role = await _editable_role(db, actor, role_id, version)
+            before = _state(role)
             if name is not None:
                 role.name = name
             if permissions is not None:
                 role.permissions = _checked_permissions(actor, permissions)
+            if differences := changed(before, _state(role)):
+                await record(db, "update", "role", role.id, role.label, differences)
             await db.flush()
             return role
     except IntegrityError:
         raise _conflict("name_taken") from None
 
 
-async def delete_role(database: Database, actor: Access, role_id: uuid.UUID) -> None:
+async def delete_role(database: Database, actor: Access, role_id: uuid.UUID, version: int) -> None:
     try:
         async with database.begin() as db:
-            await db.delete(await _editable_role(db, actor, role_id))
+            role = await _editable_role(db, actor, role_id, version)
+            await db.delete(role)
+            await record(db, "delete", "role", role.id, role.label)
     except IntegrityError:  # a member or an open invitation refers to it
         raise _conflict("role_in_use") from None
 
@@ -233,11 +263,13 @@ async def invite(database: Database, actor: Access, email: str, role_id: uuid.UU
             if await repository.is_member(db, email):
                 raise _conflict("already_member")
             expires_at = await repository.invitation_end(db)
-            db.add(
-                Invitation(
-                    email=email, role_id=role_id, token_hash=token_hash, expires_at=expires_at
-                )
+            invitation = Invitation(
+                email=email, role_id=role_id, token_hash=token_hash, expires_at=expires_at
             )
+            db.add(invitation)
+            await db.flush()
+            chosen = {"role": (None, role.label)}
+            await record(db, "create", "invitation", invitation.id, email, chosen)
         return token
     except IntegrityError:
         raise _conflict("already_invited") from None
@@ -252,12 +284,16 @@ async def renew_invitation(
         invitation = await _own_invitation(db, actor, invitation_id)
         invitation.token_hash = token_hash
         invitation.expires_at = await repository.invitation_end(db)
+        renewed = {"link": None}
+        await record(db, "update", "invitation", invitation.id, invitation.email, renewed)
         return invitation.email, token
 
 
 async def withdraw_invitation(database: Database, actor: Access, invitation_id: uuid.UUID) -> None:
     async with database.begin() as db:
-        await db.delete(await _own_invitation(db, actor, invitation_id))
+        invitation = await _own_invitation(db, actor, invitation_id)
+        await db.delete(invitation)
+        await record(db, "delete", "invitation", invitation.id, invitation.email)
 
 
 async def _own_invitation(db: AsyncSession, actor: Access, invitation_id: uuid.UUID) -> Invitation:
@@ -312,14 +348,14 @@ async def invite_first_administrator(db: AsyncSession, tenant_id: uuid.UUID, ema
     role_id = await repository.administrator_role_id(db, tenant_id)
     await repository.delete_invitations_of_role(db, tenant_id, role_id)
     token, token_hash = new_token()
-    db.add(
-        Invitation(
-            tenant_id=tenant_id,
-            email=email,
-            role_id=role_id,
-            token_hash=token_hash,
-            expires_at=await repository.invitation_end(db),
-        )
+    invitation = Invitation(
+        tenant_id=tenant_id,
+        email=email,
+        role_id=role_id,
+        token_hash=token_hash,
+        expires_at=await repository.invitation_end(db),
     )
+    db.add(invitation)
     await db.flush()
+    await record(db, "create", "invitation", invitation.id, email, tenant_id=tenant_id)
     return token

@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/action-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Action Log */
+        get: operations["listActionLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/action-log/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List People */
+        get: operations["listPeopleInLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/auth/sign-in": {
         parameters: {
             query?: never;
@@ -587,6 +621,52 @@ export interface components {
              */
             status: "ok";
         };
+        /** LogEntry */
+        LogEntry: {
+            /** Action */
+            action: string;
+            /**
+             * Actor Kind
+             * @enum {string}
+             */
+            actor_kind: "member" | "operator" | "system";
+            /**
+             * Actor Name
+             * @description Empty for operators of the platform
+             */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Changes
+             * @description Field: [old, new]; null where the values are not shown
+             */
+            changes: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip */
+            ip: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Record Kind */
+            record_kind: string;
+            /**
+             * Record Name
+             * @description preset:<code> for a preset role that has no own name
+             */
+            record_name: string;
+        };
         /** Me */
         Me: {
             /** Companies */
@@ -666,6 +746,29 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Page[LogEntry] */
+        Page_LogEntry_: {
+            /** Items */
+            items: components["schemas"]["LogEntry"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** PersonInLog */
+        PersonInLog: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /**
@@ -714,6 +817,11 @@ export interface components {
             permissions: string[];
             /** Preset */
             preset: string | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
         };
         /** RoleRequest */
         RoleRequest: {
@@ -789,6 +897,81 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listActionLog: {
+        parameters: {
+            query?: {
+                actor?: string | null;
+                action?: string | null;
+                kind?: string | null;
+                since?: string | null;
+                /** @description This day included */
+                until?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LogEntry_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPeopleInLog: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonInLog"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     operatorSignIn: {
         parameters: {
             query?: never;
@@ -1610,6 +1793,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -1676,6 +1860,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
             };
             path: {
                 role_id: string;
@@ -1707,6 +1892,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
             };
             path: {
                 role_id: string;

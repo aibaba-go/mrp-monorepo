@@ -98,6 +98,7 @@ class UpdateMemberRequest(BaseModel):
 
 class RoleDetails(RoleSummary):
     permissions: list[str]
+    version: int = Field(description="Send it back as If-Match with a change")
 
 
 class RoleRequest(BaseModel):
