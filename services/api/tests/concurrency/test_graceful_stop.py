@@ -18,7 +18,7 @@ URL = f"http://127.0.0.1:{PORT}"
 SERVER = f"""
 import asyncio, uvicorn
 from pydantic import SecretStr
-from app.config import Settings
+from app.config import ApiSettings
 from app.core import health
 from app.main import create_app
 
@@ -30,7 +30,9 @@ async def slow():
     return "finished"
 
 health.check_database = database_ok
-app = create_app(Settings(db_host="x", db_name="x", db_user="x", db_password=SecretStr("x")))
+secret = SecretStr("x")
+app = create_app(ApiSettings(db_host="x", db_name="x", db_user="x", db_password=secret,
+                             db_auth_password=secret, app_host="x"))
 app.add_api_route("/slow", slow)
 uvicorn.run(app, port={PORT}, timeout_graceful_shutdown=30)
 """

@@ -8,7 +8,7 @@ every foreign key to another business table, and its migration runs `protect_tab
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Text, Uuid, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Text, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import SCHEMA, Base
@@ -18,9 +18,12 @@ CURRENT_TENANT = text(f"{SCHEMA}.current_tenant_id()")
 
 class Tenant(Base):
     __tablename__ = "tenant"
+    __table_args__ = (CheckConstraint("status IN ('active', 'suspended')", name="status"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=func.uuidv7())
     name: Mapped[str] = mapped_column(Text)
+    # Members cannot open a suspended company; its data stays (FR-ADM-03).
+    status: Mapped[str] = mapped_column(Text, server_default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

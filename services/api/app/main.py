@@ -1,32 +1,48 @@
 """FastAPI entry point: assembles the app; no business logic here (STD-005)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
 
-from app.config import Settings, load_settings
+from app.config import ApiSettings, load_api_settings
 from app.core import health
+from app.core.access import Authenticator
 from app.core.db import create_engine, create_sessionmaker, verify_account
 from app.core.errors import register_error_handlers
 from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
+from app.integrations.email import mailer_from
+from app.modules.identity import accounts
+from app.modules.identity.router import router as identity_router
+from app.modules.platform import service as platform
+from app.modules.platform.router import router as platform_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = create_engine(app.state.settings)
     app.state.sessionmaker = create_sessionmaker(app.state.engine)
+    auth_engine = create_engine(app.state.settings.for_auth())
+    auth = app.state.auth_sessionmaker = create_sessionmaker(auth_engine)
+    app.state.authenticator = Authenticator(
+        user=partial(accounts.find_principal, auth),
+        access=partial(accounts.find_access, auth),
+        operator=partial(platform.find_operator, auth),
+    )
     health.install_drain_signal(app)
     try:
-        await verify_account(app.state.engine)
+        await asyncio.gather(verify_account(app.state.engine), verify_account(auth_engine))
         yield
     finally:
         await app.state.engine.dispose()
+        await auth_engine.dispose()
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or load_settings()
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    settings = settings or load_api_settings()
     configure_logging()
     app = FastAPI(
         title="MRP API",
@@ -38,9 +54,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.draining = False
+    app.state.mailer = mailer_from(settings)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
+    app.include_router(identity_router)
+    app.include_router(platform_router)
     return app
 
 

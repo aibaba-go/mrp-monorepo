@@ -30,6 +30,19 @@ x-backend: &backend
 # and the rules for several instances (ADR-003) are exercised every day.
 x-api: &api
   <<: *backend
+  environment:
+    <<: *backend-env
+    DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?}
+    APP_HOST: ${APP_HOST:?}
+    # Only Caddy reaches the API, and it replaces any address that a visitor claims to have.
+    FORWARDED_ALLOW_IPS: "*"
+    # Mail is optional: without it, links are shown for copying.
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
   healthcheck:
     test:
       - CMD
@@ -50,10 +63,11 @@ services:
       POSTGRES_USER: mrp_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: mrp
-      # read by db-roles.sql, which sets the passwords of the three accounts
+      # read by db-roles.sql, which sets the passwords of the four accounts
       DB_PASSWORD: ${DB_PASSWORD:?}
       DB_MIGRATE_PASSWORD: ${DB_MIGRATE_PASSWORD:?}
       DB_DISPATCHER_PASSWORD: ${DB_DISPATCHER_PASSWORD:?}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?}
     volumes:
       - pgdata:/var/lib/postgresql
     # No ports: only this Docker network reaches the database (AC-PLAT-26).

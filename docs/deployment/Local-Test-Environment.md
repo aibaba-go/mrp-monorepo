@@ -3,7 +3,7 @@ doc_id: DEP-001
 title: "本机测试环境"
 type: guide
 status: active
-version: 1.0.1
+version: 1.1.0
 updated: 2026-12-28
 doc_source: manual
 ---
@@ -45,6 +45,16 @@ pnpm deploy:local
 | 再次启动 | `docker compose -p mrp-test start` |
 | 全部删除，**包括数据** | `docker compose -p mrp-test down -v` |
 
+## 平台运营账号
+
+账号只能用命令建立。在 `mrp-test` 目录中执行，按提示输入至少 12 个字符的口令：
+
+```bash
+docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <用户名>
+```
+
+把 `create` 换成 `set-password`、`disable`、`enable`，可重设口令、停用、恢复。
+
 ## 与正式测试服务器的差别
 
 - 手动部署，不会在合并后自动更新。
@@ -57,5 +67,6 @@ pnpm deploy:local
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.1.0 | 2026-12-28 | 增加平台运营账号 |
 | 1.0.1 | 2026-12-28 | 部署脚本自动补充缺少的口令 |
 | 1.0.0 | 2026-12-27 | 初版 |

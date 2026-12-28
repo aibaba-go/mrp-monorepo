@@ -15,7 +15,7 @@ from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
-from app.config import Settings
+from app.config import ApiSettings, Settings
 from app.core.db import SCHEMA, Base, create_engine, create_sessionmaker, database_url
 from app.core.tenancy import company_scope
 from app.core.tenant_tables import protect_table
@@ -27,12 +27,14 @@ API_ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def settings() -> Settings:
-    return Settings(
+def settings() -> ApiSettings:
+    return ApiSettings(
         db_host="db.invalid",
         db_name="mrp_test_none",
         db_user="tester",
         db_password=SecretStr("test-password-value"),
+        db_auth_password=SecretStr("test-password-value"),
+        app_host="http://test",
         app_version="test-sha",
     )
 
@@ -52,7 +54,7 @@ async def silent_server() -> AsyncIterator[int]:
     server.close()
 
 
-async def request(settings: Settings, *paths: str, routes=None) -> list[httpx.Response]:
+async def request(settings: ApiSettings, *paths: str, routes=None) -> list[httpx.Response]:
     """Run the whole app with its lifespan and GET each path."""
     app = create_app(settings)
     for path, endpoint in (routes or {}).items():
@@ -104,6 +106,15 @@ def alembic(settings: Settings, *args: str) -> None:
     )
 
 
+def api_settings(account: Settings, auth: Settings) -> ApiSettings:
+    return ApiSettings(
+        **account.model_dump(),
+        db_auth_user=auth.db_user,
+        db_auth_password=auth.db_password,
+        app_host="http://test",
+    )
+
+
 @dataclass(frozen=True)
 class TestDatabase:
     """The migrated test database, by account. All but `admin` have the rights of a server."""
@@ -113,6 +124,11 @@ class TestDatabase:
     migrator: Settings
     app: Settings
     dispatcher: Settings
+    auth: Settings
+
+    @property
+    def api(self) -> ApiSettings:
+        return api_settings(self.app, self.auth)
 
     def worker_env(self) -> dict[str, str]:
         return {
@@ -139,6 +155,7 @@ def migrated() -> Iterator[TestDatabase]:
         migrator=account("mrp_test_migrator"),
         app=account("mrp_test_app"),
         dispatcher=account("mrp_test_dispatcher"),
+        auth=account("mrp_test_auth"),
     )
 
     async def reset() -> None:
@@ -151,14 +168,15 @@ def migrated() -> Iterator[TestDatabase]:
                 if not await conn.scalar(query, {"name": name}):
                     await conn.execute(text(f"CREATE ROLE {name} NOLOGIN"))
 
-            for name in ("mrp_app", "mrp_dispatcher"):
+            for name in ("mrp_app", "mrp_dispatcher", "mrp_auth"):
                 await role(name)
-            for user in (database.migrator, database.app, database.dispatcher):
+            for user in (database.migrator, database.app, database.dispatcher, database.auth):
                 await role(user.db_user)
                 password = user.db_password.get_secret_value()
                 await conn.execute(text(f"ALTER ROLE {user.db_user} LOGIN PASSWORD '{password}'"))
             await conn.execute(text("GRANT mrp_app TO mrp_test_app"))
             await conn.execute(text("GRANT mrp_dispatcher TO mrp_test_dispatcher"))
+            await conn.execute(text("GRANT mrp_auth TO mrp_test_auth"))
             await conn.execute(
                 text(f'GRANT CREATE ON DATABASE "{admin.db_name}" TO mrp_test_migrator')
             )
@@ -187,7 +205,11 @@ async def owner_engine(migrated: TestDatabase) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 async def clean(admin_engine: AsyncEngine) -> None:
     async with admin_engine.begin() as conn:
-        await conn.execute(text("TRUNCATE mrp.tenant, mrp.job CASCADE"))
+        await conn.execute(
+            text(
+                "TRUNCATE mrp.tenant, mrp.job, mrp.app_user, mrp.operator, mrp.auth_attempt CASCADE"
+            )
+        )
 
 
 @pytest.fixture

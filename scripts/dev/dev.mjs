@@ -46,7 +46,7 @@ step(
   "docker",
   [
     ...[...compose, "exec", "-T"],
-    ...["DB_PASSWORD", "DB_MIGRATE_PASSWORD", "DB_DISPATCHER_PASSWORD"].flatMap((name) => [
+    ...["DB_PASSWORD", "DB_MIGRATE_PASSWORD", "DB_DISPATCHER_PASSWORD", "DB_AUTH_PASSWORD"].flatMap((name) => [
       "-e",
       `${name}=${password}`,
     ]),
@@ -98,7 +98,9 @@ function start(name, command, args, options) {
 const run = ["run", "--no-sync"];
 const backend = { cwd: api, env: database("mrp_app") };
 const uvicorn = ["uvicorn", "app.main:app", "--port", "8020", "--no-access-log"];
-start("api", "uv", [...run, ...uvicorn, "--reload", "--reload-dir", "app"], backend);
+const apiEnv = { ...backend.env, DB_AUTH_PASSWORD: password, APP_HOST: URLS["web-pc"] };
+const reload = ["--reload", "--reload-dir", "app"];
+start("api", "uv", [...run, ...uvicorn, ...reload], { cwd: api, env: apiEnv });
 const worker = { cwd: api, env: { ...backend.env, DB_DISPATCHER_PASSWORD: password } };
 start("worker", "uv", [...run, "python", "-m", "app.cli", "worker"], worker);
 for (const app of Object.keys(URLS)) {

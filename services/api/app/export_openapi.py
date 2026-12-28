@@ -10,16 +10,18 @@ from pathlib import Path
 
 from pydantic import SecretStr
 
-from app.config import Settings
+from app.config import ApiSettings
 from app.main import create_app
 
 
 def export(path: Path) -> None:
-    placeholder = Settings(
+    placeholder = ApiSettings(
         db_host="placeholder",
         db_name="placeholder",
         db_user="placeholder",
         db_password=SecretStr("placeholder"),
+        db_auth_password=SecretStr("placeholder"),
+        app_host="placeholder",
         app_version="contract",
     )
     spec = create_app(placeholder).openapi()

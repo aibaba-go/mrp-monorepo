@@ -13,7 +13,16 @@ EXCEPTIONS = {
     "tenant": "the companies themselves; mrp_app reads only the row of the current company",
     "job": "also holds jobs of the platform, without a company; policies tested in test_isolation",
 }
-DISPATCHER_TABLES = {"job"}
+# Sign-in data: the account that runs business code must not read it.
+PRIVATE = ("user_session", "password_reset", "auth_attempt", "operator", "operator_session")
+EXCEPTIONS |= dict.fromkeys(PRIVATE, "sign-in data without a company; only mrp_auth has rights")
+EXCEPTIONS["app_user"] = "people in several companies; mrp_app sees names of its own members only"
+COMPANY_TABLES_OF_AUTH = {"role", "membership", "invitation"}
+# Everything else is refused for these two accounts, so a new business table is safe from them.
+ACCOUNT_TABLES = {
+    "mrp_dispatcher": {"job"},
+    "mrp_auth": {*PRIVATE, "app_user", "tenant", *COMPANY_TABLES_OF_AUTH},
+}
 
 _OWN_ROWS = "(tenant_id = ( SELECT mrp.current_tenant_id() AS current_tenant_id))"
 
@@ -24,8 +33,10 @@ SELECT c.oid, c.relname AS name, c.relkind::text AS kind,
     'security_invoker=1'] AS invoker,
   a.attnum AS tenant_column, coalesce(a.attnotnull, false) AS required,
   pg_get_expr(d.adbin, d.adrelid) AS default_value,
-  has_any_column_privilege('mrp_dispatcher', c.oid, 'SELECT, INSERT, UPDATE')
-    OR has_table_privilege('mrp_dispatcher', c.oid, 'DELETE, TRUNCATE') AS dispatcher
+  ARRAY(
+    SELECT role FROM unnest(ARRAY['mrp_app', 'mrp_dispatcher', 'mrp_auth']) AS role
+    WHERE has_any_column_privilege(role, c.oid, 'SELECT, INSERT, UPDATE')
+      OR has_table_privilege(role, c.oid, 'DELETE, TRUNCATE')) AS accounts
 FROM pg_class c
 LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
 LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
@@ -35,7 +46,8 @@ ORDER BY c.relname
 _POLICIES = """
 SELECT tablename AS name, policyname AS policy,
   permissive = 'PERMISSIVE' AND cmd = 'ALL' AND roles = '{mrp_app}'
-    AND qual = :own AND with_check = :own AS standard
+    AND qual = :own AND with_check = :own AS standard,
+  permissive = 'PERMISSIVE' AND roles = '{mrp_auth}' AS for_auth
 FROM pg_policies WHERE schemaname = 'mrp'
 """
 # Unique and exclusion constraints, and unique indexes without a constraint.
@@ -89,8 +101,11 @@ async def find_problems(conn: AsyncConnection) -> list[str]:
         def report(problem: str, name: str = r.name) -> None:
             problems.append(f"{name}: {problem}")
 
-        if r.dispatcher and r.name not in DISPATCHER_TABLES:
-            report("mrp_dispatcher has rights on it")
+        for account, tables in ACCOUNT_TABLES.items():
+            if account in r.accounts and r.name not in tables:
+                report(f"{account} has rights on it")
+        if r.name in PRIVATE and "mrp_app" in r.accounts:
+            report("mrp_app has rights on it")
         if r.kind == "v":
             if not r.invoker:
                 report("a view needs security_invoker")
@@ -113,7 +128,8 @@ async def find_problems(conn: AsyncConnection) -> list[str]:
         if not own:
             report("no policy")
         for policy in own:
-            if not policy.standard:
+            allowed = policy.for_auth and r.name in COMPANY_TABLES_OF_AUTH
+            if not policy.standard and not allowed:
                 report(f"policy {policy.policy} is not the standard one")
         if len([p for p in own if p.standard]) > 1:
             report("more than one standard policy")
