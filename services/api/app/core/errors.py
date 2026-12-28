@@ -25,6 +25,44 @@ class ErrorResponse(BaseModel):
     details: dict[str, Any] | None = None
 
 
+# Every reason that an answer can give. The contract carries this list to the frontend, whose
+# checks fail while one of them has no text (AC-COM-29).
+MESSAGE_KEYS = frozenset(
+    f"error.{name}"
+    for name in (
+        "administrator_exists",
+        "administrator_role",
+        "already_invited",
+        "already_member",
+        "company_required",
+        "conflict",
+        "cross_site",
+        "email_unavailable",
+        "forbidden",
+        "http",
+        "internal",
+        "invalid_credentials",
+        "last_administrator",
+        "link_invalid",
+        "method_not_allowed",
+        "more_rights_than_own",
+        "name_taken",
+        "not_found",
+        "not_signed_in",
+        "other_account",
+        "own_role",
+        "password.common",
+        "password.length",
+        "password.same_as_name",
+        "role_in_use",
+        "sign_in_first",
+        "too_many_attempts",
+        "validation",
+        "wrong_password",
+    )
+)
+
+
 class AppError(Exception):
     """A deliberate, documented error response; the frontend translates `message_key`."""
 
@@ -37,6 +75,8 @@ class AppError(Exception):
         details: dict[str, Any] | None = None,
     ):
         super().__init__(code)
+        if message_key not in MESSAGE_KEYS:
+            raise ValueError(f"{message_key} is not in MESSAGE_KEYS")
         self.status, self.code, self.message_key = status, code, message_key
         self.fields, self.details = fields, details
 

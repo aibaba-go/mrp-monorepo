@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 
 from app.config import ConfigError, Settings, load_api_settings, load_settings, load_worker_settings
+from app.core.errors import AppError
 from app.core.logging_setup import JsonFormatter, configure_logging
 from app.core.tenancy import company_scope
 from tests.conftest import request
@@ -156,3 +157,8 @@ def test_ac_plat_52_log_names_the_company_by_id(caplog):
     assert json.loads(inside)["tenant_id"] == str(company_id)
     assert "测试公司" not in inside
     assert json.loads(outside)["tenant_id"] == ""
+
+
+def test_ac_com_29_an_unlisted_reason_cannot_be_used():
+    with pytest.raises(ValueError, match=r"error\.new_reason is not in MESSAGE_KEYS"):
+        AppError(409, "new_reason", "error.new_reason")

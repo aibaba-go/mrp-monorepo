@@ -40,7 +40,7 @@ def endpoints_without_access(app: FastAPI) -> list[str]:
     found = []
     for route in all_routes(app.routes):
         used = list(calls(route.dependant))
-        permissions = {p for call in used if (p := getattr(call, "permission", None))}
+        permissions = {p for call in used for p in getattr(call, "permissions", ())}
         assert permissions <= PERMISSIONS, route.path
         guarded = permissions or signed_in in used or operator_only in used
         if not guarded and route.operation_id not in PUBLIC:
