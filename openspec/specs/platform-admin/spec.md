@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change identity-and-members. Update Purpose after archive.
+平台运营人员的账号，以及公司的开通、停用与恢复。不含对客户业务数据的访问，它要等访问记录功能完成。
 
 ## Requirements
 
