@@ -64,7 +64,9 @@
           "sign_in",
           "sign_out",
           "password",
-          "password_link"
+          "password_link",
+          "visit",
+          "visit_end"
         ],
         "type": "string"
       },
@@ -424,6 +426,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "visiting": {
+            "description": "A platform operator inside this one company",
+            "title": "Visiting",
+            "type": "boolean"
           }
         },
         "required": [
@@ -431,7 +438,8 @@
           "email",
           "name",
           "locale",
-          "companies"
+          "companies",
+          "visiting"
         ],
         "title": "Me",
         "type": "object"
@@ -853,6 +861,34 @@
         "title": "SignInRequest",
         "type": "object"
       },
+      "StartVisitRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "StartVisitRequest",
+        "type": "object"
+      },
+      "StartedVisit": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id"
+        ],
+        "title": "StartedVisit",
+        "type": "object"
+      },
       "UpdateMeRequest": {
         "properties": {
           "locale": {
@@ -995,6 +1031,20 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VisitLink": {
+        "properties": {
+          "link": {
+            "description": "Opens the office of the company once, within 60 seconds",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "VisitLink",
         "type": "object"
       }
     }
@@ -1493,6 +1543,49 @@
         ]
       }
     },
+    "/api/v1/admin/companies/{company_id}/visit": {
+      "post": {
+        "operationId": "visitCompany",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Visit Company",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/admin/me": {
       "get": {
         "operationId": "getOperator",
@@ -1748,6 +1841,47 @@
           }
         },
         "summary": "Sign Out",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/visit": {
+      "post": {
+        "operationId": "startVisit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartVisitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedVisit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Visit",
         "tags": [
           "auth"
         ]
@@ -2651,6 +2785,7 @@
     "error.validation",
     "error.version_conflict",
     "error.version_required",
+    "error.visit_link_invalid",
     "error.wrong_password"
   ],
   "x-permissions": {

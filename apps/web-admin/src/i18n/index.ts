@@ -43,6 +43,8 @@ const en = {
   "suspend.title": "Suspend {name}?",
   title: "MRP platform administration",
   username: "User name",
+  visit: "Enter",
+  "visit.hint": "Opens this company in a new tab. The company can see in its action log what you do.",
 };
 
 /** Thai and Chinese follow later; until then English is shown (FR-PLAT-06). */

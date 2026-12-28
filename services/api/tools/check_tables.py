@@ -14,7 +14,14 @@ EXCEPTIONS = {
     "job": "also holds jobs of the platform, without a company; policies tested in test_isolation",
 }
 # Sign-in data: the account that runs business code must not read it.
-PRIVATE = ("user_session", "password_reset", "auth_attempt", "operator", "operator_session")
+PRIVATE = (
+    "user_session",
+    "password_reset",
+    "auth_attempt",
+    "operator",
+    "operator_session",
+    "support_visit",
+)
 EXCEPTIONS |= dict.fromkeys(PRIVATE, "sign-in data without a company; only mrp_auth has rights")
 EXCEPTIONS["app_user"] = "people in several companies; mrp_app sees names of its own members only"
 COMPANY_TABLES_OF_AUTH = {"role", "membership", "invitation", "action_log"}

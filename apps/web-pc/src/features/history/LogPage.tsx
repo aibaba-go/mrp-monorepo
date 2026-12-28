@@ -21,6 +21,8 @@ const ACTIONS: Record<Entry["action"], TextKey> = {
   sign_out: "log.sign_out",
   password: "log.password",
   password_link: "log.password_link",
+  visit: "log.visit",
+  visit_end: "log.visit_end",
 };
 /** With the right that somebody needs to see entries of this kind. */
 const KINDS: Record<Kind, { label: TextKey; needs: string }> = {

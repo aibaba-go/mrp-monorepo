@@ -59,6 +59,10 @@ class ResetLink(BaseModel):
     link: str = Field(description="Shown only now; for this person alone")
 
 
+class VisitLink(BaseModel):
+    link: str = Field(description="Opens the office of the company once, within 60 seconds")
+
+
 public = APIRouter(prefix="/auth", dependencies=[Depends(same_site)])
 
 
@@ -113,6 +117,17 @@ async def invite_administrator_again(
 ) -> InvitationLink:
     name, token = await service.invite_administrator_again(auth, company_id, body.email)
     return await _deliver(request, body.email, name, token)
+
+
+@companies.post("/{company_id}/visit", operation_id="visitCompany")
+async def visit_company(
+    company_id: uuid.UUID,
+    operator: Annotated[OperatorPrincipal, Depends(operator_only)],
+    request: Request,
+    auth: AuthDb,
+) -> VisitLink:
+    ticket = await service.create_visit_ticket(auth, operator.operator_id, company_id)
+    return VisitLink(link=request.app.state.settings.link("visit", ticket))
 
 
 @companies.post("/{company_id}/suspend", operation_id="suspendCompany", status_code=204)

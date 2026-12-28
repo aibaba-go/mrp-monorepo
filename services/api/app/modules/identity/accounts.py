@@ -107,10 +107,9 @@ async def sign_out(auth: Database, token: str | None) -> None:
     if token:
         async with auth.begin() as db:
             found = await USER_SESSIONS.find(db, token)
-            if found is not None:
+            if await USER_SESSIONS.end(db, token) and found is not None:
                 user = await repository.user_by_id(db, found[1])
                 await record_everywhere(db, user, "sign_out")
-            await USER_SESSIONS.end(db, token)
 
 
 # ---- profile

@@ -8,20 +8,23 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import attempts
-from app.core.access import OperatorPrincipal, not_found
-from app.core.action_log import record
+from app.core.access import Access, OperatorPrincipal, Principal, not_found
+from app.core.action_log import Action, record
+from app.core.actor import Actor
 from app.core.credentials import check_new_password, hash_password, verify_password
 from app.core.errors import AppError
+from app.core.permissions import PERMISSIONS
 from app.core.tenant_tables import Tenant
 from app.modules.identity import service as identity
 from app.modules.platform import repository
-from app.modules.platform.models import OPERATOR_SESSIONS, Operator
+from app.modules.platform.models import OPERATOR_SESSIONS, SUPPORT_VISITS, Operator
 
 type Database = async_sessionmaker[AsyncSession]
 send_invitation = identity.send_invitation
@@ -68,6 +71,9 @@ async def sign_in(auth: Database, username: str, password: str, ip: str) -> str:
 async def sign_out(auth: Database, token: str | None) -> None:
     if token:
         async with auth.begin() as db:
+            found = await OPERATOR_SESSIONS.find(db, token)
+            if found is not None:
+                await SUPPORT_VISITS.end_all(db, found[1])
             await OPERATOR_SESSIONS.end(db, token)
 
 
@@ -107,7 +113,7 @@ async def set_operator_password(auth: Database, username: str, password: str) ->
     async with auth.begin() as db:
         operator = await _operator(db, username)
         operator.password_hash = password_hash
-        await OPERATOR_SESSIONS.end_all(db, operator.id)
+        await _end_everything(db, operator.id)
         await attempts.clear(db, attempts.operator_key(username))
 
 
@@ -115,7 +121,12 @@ async def set_operator_active(auth: Database, username: str, active: bool) -> No
     async with auth.begin() as db:
         operator = await _operator(db, normal(username))
         operator.disabled_at = None if active else func.now()
-        await OPERATOR_SESSIONS.end_all(db, operator.id)
+        await _end_everything(db, operator.id)
+
+
+async def _end_everything(db: AsyncSession, operator_id: uuid.UUID) -> None:
+    await OPERATOR_SESSIONS.end_all(db, operator_id)
+    await SUPPORT_VISITS.end_all(db, operator_id)
 
 
 async def _operator(db: AsyncSession, username: str) -> Operator:
@@ -179,3 +190,77 @@ async def create_reset_token(auth: Database, email: str) -> str:
     if token is None:
         raise not_found()
     return token
+
+
+# ---- inside a customer's company (FR-ADM-08)
+
+
+async def create_visit_ticket(auth: Database, operator_id: uuid.UUID, tenant_id: uuid.UUID) -> str:
+    """The secret of a link that opens the office of this company once, also of a suspended one."""
+    async with auth.begin() as db:
+        await _company(db, tenant_id)
+        return await SUPPORT_VISITS.start(db, operator_id, tenant_id=tenant_id)
+
+
+async def start_visit(auth: Database, ticket: str) -> tuple[uuid.UUID, str]:
+    """(company, secret of the cookie)"""
+    async with auth.begin() as db:
+        started = await repository.start_visit(db, ticket)
+        if started is None:
+            raise AppError(410, "visit_link_invalid", "error.visit_link_invalid")
+        visit, token = started
+        await _record_visit(db, "visit", visit.owner_id, visit.tenant_id)
+        return visit.tenant_id, token
+
+
+async def find_visitor(auth: Database, token: str) -> Principal | None:
+    async with auth.begin() as db:
+        found = await SUPPORT_VISITS.find(db, token)
+        if found is None:
+            return None
+        visit_id, operator_id = found
+        tenant_id = await repository.visited_company(db, visit_id)
+    if tenant_id is None:
+        return None
+    return Principal(session_id=visit_id, user_id=operator_id, visited_company=tenant_id)
+
+
+def access_of_visitor(visitor: Principal, tenant_id: uuid.UUID) -> Access | None:
+    """The rights of an administrator, in this one company."""
+    if visitor.visited_company != tenant_id:
+        return None
+    return Access(
+        user_id=visitor.user_id,
+        name=None,
+        tenant_id=tenant_id,
+        membership_id=None,
+        role_id=None,
+        is_administrator=True,
+        permissions=PERMISSIONS,
+    )
+
+
+async def end_visit(auth: Database, token: str) -> None:
+    visitor = await find_visitor(auth, token)
+    if visitor is not None and visitor.visited_company is not None:
+        async with auth.begin() as db:
+            if await SUPPORT_VISITS.end(db, token):
+                await _record_visit(db, "visit_end", visitor.user_id, visitor.visited_company)
+
+
+async def describe_visit(auth: Database, visitor: Principal) -> tuple[str, Tenant, Any]:
+    """(user name of the operator, company, its administrator role)"""
+    assert visitor.visited_company is not None
+    async with auth.begin() as db:
+        operator = await repository.operator_by_id(db, visitor.user_id)
+        tenant = await _company(db, visitor.visited_company)
+        role = await identity.administrator_role(db, tenant.id)
+        return operator.username, tenant, role
+
+
+async def _record_visit(
+    db: AsyncSession, action: Action, operator_id: uuid.UUID, tenant_id: uuid.UUID
+) -> None:
+    tenant = await _company(db, tenant_id)
+    actor = Actor("operator", operator_id)
+    await record(db, action, "company", tenant_id, tenant.name, actor=actor, tenant_id=tenant_id)

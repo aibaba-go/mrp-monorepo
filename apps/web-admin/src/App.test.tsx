@@ -119,8 +119,23 @@ it("AC-ADM-15 offers no way to a customer's data", async () => {
   ]);
   expect(within(screen.getByRole("table")).queryAllByRole("link")).toEqual([]);
   expect((await row("Company B")).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Enter",
     "Suspend",
   ]);
+});
+
+it("AC-ADM-24 enters a company in a new tab, also a suspended one", async () => {
+  const fake = withCompanies();
+  fake.handlers["POST /admin/companies/a/visit"] = () => ({ link: "http://x/visit#token=4" });
+  const app = open();
+  await press("Enter: Company A");
+  await waitFor(() => expect(app.left).toEqual(["http://x/visit#token=4"]));
+  await press("Suspend: Company A");
+  await userEvent.click((await inDialog()).getByRole("button", { name: "Suspend" }));
+  expect(await screen.findByRole("button", { name: "Enter: Company A" })).toBeInTheDocument();
+  fake.handlers["POST /admin/companies/a/visit"] = () => refusal(404, "not_found");
+  await press("Enter: Company A");
+  expect(await screen.findByText(/does not exist/)).toBeInTheDocument();
 });
 
 it("AC-ADM-16 keeps what was typed when the session has ended", async () => {

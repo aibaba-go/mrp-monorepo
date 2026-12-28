@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 from app.core.sessions import SessionMixin, Sessions
+from app.core.tenant_tables import Tenant
 
 
 class Operator(Base):
@@ -29,4 +30,19 @@ class OperatorSession(SessionMixin, Base):
     )
 
 
+class SupportVisit(SessionMixin, Base):
+    """An operator at work in one customer's company (FR-ADM-08). Until `started_at` its secret is
+    the ticket of a link; then the one of the office cookie."""
+
+    __tablename__ = "support_visit"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        "operator_id", ForeignKey(Operator.id, ondelete="CASCADE"), index=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(Tenant.id))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+SUPPORT_VISITS = Sessions(SupportVisit, idle=timedelta(minutes=30))
+TICKET_LIFE = timedelta(seconds=60)
 OPERATOR_SESSIONS = Sessions(OperatorSession, idle=timedelta(minutes=30))

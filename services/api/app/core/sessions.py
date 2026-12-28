@@ -36,8 +36,9 @@ class Sessions:
     model: Any
     idle: timedelta
 
-    async def start(self, db: AsyncSession, owner_id: uuid.UUID) -> str:
-        """The secret for the cookie. Also removes this person's sessions that have ended."""
+    async def start(self, db: AsyncSession, owner_id: uuid.UUID, **values: Any) -> str:
+        """The secret for the cookie; `values` are further columns. Also removes this person's
+        sessions that have ended."""
         model = self.model
         ended = or_(
             model.last_seen_at <= func.now() - self.idle, model.created_at <= func.now() - MAX_AGE
@@ -48,7 +49,7 @@ class Sessions:
             .execution_options(synchronize_session=False)
         )
         token, token_hash = new_token()
-        db.add(model(owner_id=owner_id, token_hash=token_hash))
+        db.add(model(owner_id=owner_id, token_hash=token_hash, **values))
         await db.flush()
         return token
 
@@ -79,8 +80,11 @@ class Sessions:
             )
         return row.id, row.owner_id
 
-    async def end(self, db: AsyncSession, token: str) -> None:
-        await db.execute(delete(self.model).where(self.model.token_hash == hash_token(token)))
+    async def end(self, db: AsyncSession, token: str) -> bool:
+        """False when it had ended before, e.g. through a second request at the same moment."""
+        model = self.model
+        statement = delete(model).where(model.token_hash == hash_token(token)).returning(model.id)
+        return (await db.execute(statement)).first() is not None
 
     async def end_all(
         self, db: AsyncSession, owner_id: uuid.UUID, *, keep: uuid.UUID | None = None

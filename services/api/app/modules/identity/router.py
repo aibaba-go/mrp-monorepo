@@ -12,7 +12,6 @@ from app.core.access import (
     auth_database,
     client_ip,
     database,
-    delete_cookie,
     requires,
     requires_any,
     same_site,
@@ -41,12 +40,6 @@ async def sign_in(
 ) -> None:
     token = await accounts.sign_in(auth, body.email, body.password, client_ip(request))
     set_cookie(response, request, USER_COOKIE, token)
-
-
-@public.post("/sign-out", operation_id="signOut", status_code=204)
-async def sign_out(request: Request, response: Response, auth: AuthDb) -> None:
-    await accounts.sign_out(auth, request.cookies.get(USER_COOKIE))
-    delete_cookie(response, USER_COOKIE)
 
 
 @public.post("/password-reset/request", operation_id="requestPasswordReset", status_code=204)
@@ -93,26 +86,6 @@ async def accept_invitation(
 # ---- the person who is signed in
 
 me = APIRouter(prefix="/me", tags=["me"])
-
-
-@me.get("", operation_id="getMe")
-async def get_me(principal: SignedIn, auth: AuthDb) -> schemas.Me:
-    user, companies = await accounts.get_me(auth, principal.user_id)
-    return schemas.Me(
-        id=user.id,
-        email=user.email,
-        name=user.name,
-        locale=user.locale,  # pyright: ignore[reportArgumentType]  # a check in the database
-        companies=[
-            schemas.MyCompany(
-                id=tenant.id,
-                name=tenant.name,
-                role=schemas.RoleSummary.model_validate(role),
-                permissions=sorted(accounts.permissions_of(role)),
-            )
-            for tenant, role in companies
-        ],
-    )
 
 
 @me.patch("", operation_id="updateMe", status_code=204)

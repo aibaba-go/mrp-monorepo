@@ -6,6 +6,20 @@ export const page = {
     page.leaving = true;
     window.location.assign(path);
   },
+  /** Opens an address that is still to come in a new tab. The tab opens at once, because browsers
+   * block one that does not directly follow a click. */
+  async openTab(address: Promise<string>) {
+    const tab = window.open("", "_blank");
+    try {
+      const path = await address;
+      if (!tab) return page.go(path);
+      tab.opener = null; // the new page cannot reach back
+      tab.location.replace(path);
+    } catch (error) {
+      tab?.close();
+      throw error;
+    }
+  },
   /** The page we leave cannot be reached with "Back". */
   replace(path: string) {
     page.leaving = true;

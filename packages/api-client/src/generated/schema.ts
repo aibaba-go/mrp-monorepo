@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/companies/{company_id}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Visit Company */
+        post: operations["visitCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/me": {
         parameters: {
             query?: never;
@@ -271,6 +288,23 @@ export interface paths {
         put?: never;
         /** Sign Out */
         post: operations["signOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Visit */
+        post: operations["startVisit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -511,7 +545,7 @@ export interface components {
             company_id: string;
         };
         /** @enum {string} */
-        Action: "create" | "update" | "delete" | "status" | "sign_in" | "sign_out" | "password" | "password_link";
+        Action: "create" | "update" | "delete" | "status" | "sign_in" | "sign_out" | "password" | "password_link" | "visit" | "visit_end";
         /** AdministratorRequest */
         AdministratorRequest: {
             /** Email */
@@ -685,6 +719,11 @@ export interface components {
             locale: "th" | "en" | "zh";
             /** Name */
             name: string;
+            /**
+             * Visiting
+             * @description A platform operator inside this one company
+             */
+            visiting: boolean;
         };
         /** Member */
         Member: {
@@ -856,6 +895,19 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** StartVisitRequest */
+        StartVisitRequest: {
+            /** Token */
+            token: string;
+        };
+        /** StartedVisit */
+        StartedVisit: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+        };
         /** UpdateMeRequest */
         UpdateMeRequest: {
             /** Locale */
@@ -889,6 +941,14 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VisitLink */
+        VisitLink: {
+            /**
+             * Link
+             * @description Opens the office of the company once, within 60 seconds
+             */
+            link: string;
         };
     };
     responses: never;
@@ -1170,6 +1230,37 @@ export interface operations {
             };
         };
     };
+    visitCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getOperator: {
         parameters: {
             query?: never;
@@ -1397,6 +1488,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    startVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartVisitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedVisit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

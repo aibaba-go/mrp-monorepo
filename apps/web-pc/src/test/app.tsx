@@ -25,7 +25,10 @@ export const ANN: Me = {
   email: "ann@example.com",
   locale: "en",
   companies: [company("a", "Company A")],
+  visiting: false,
 };
+/** An operator inside company A. */
+export const OPS: Me = { ...ANN, id: "ops", name: "ops1", email: "", visiting: true };
 export const BOB: Me = { ...ANN, id: "bob", name: "Bob", email: "bob@example.com" };
 
 export class Backend extends FakeBackend<Me> {

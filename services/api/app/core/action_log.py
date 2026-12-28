@@ -29,6 +29,8 @@ type Action = Literal[
     "sign_out",
     "password",
     "password_link",
+    "visit",
+    "visit_end",
 ]
 # Field: (old, new), or None for "changed" where the values must not be seen (BR-GEN-016).
 type Changes = Mapping[str, tuple[Any, Any] | None]

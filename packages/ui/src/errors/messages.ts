@@ -43,6 +43,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.validation": "Check this value.",
     "error.version_conflict": "Somebody else changed this meanwhile. Reload the page to see it.",
     "error.version_required": "This page is out of date. Reload it, then try again.",
+    "error.visit_link_invalid":
+      "This link has been used already or is too old. Enter the company again from the platform administration.",
     "error.wrong_password": "This is not your current password.",
   },
   th: {},
