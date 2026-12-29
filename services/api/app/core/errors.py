@@ -62,6 +62,7 @@ MESSAGE_KEYS = frozenset(
         "number_taken",
         "number_used",
         "other_account",
+        "other_unit",
         "own_role",
         "password.common",
         "password.length",

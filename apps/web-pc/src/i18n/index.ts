@@ -307,6 +307,7 @@ const en = {
   "roles.readOnly.own": "This is your own role, so you cannot change it.",
   "roles.save": "Save role",
   "routing.addOperation": "Add an operation",
+  "routing.copy.noCosts": "The costs of the operations are not copied: your role does not allow you to change costs.",
   "routing.delete": "Delete routing",
   "routing.delete.text": "Its versions are kept. You can find it with the filter “Deleted” and restore it.",
   "routing.delete.title": "Delete {name}?",

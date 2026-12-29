@@ -87,9 +87,9 @@ async def update(
     try:
         async with database.begin() as db:
             center = await _find(db, center_id, version)
-            _check(actor, values, center.hourly_rate)
             before = {name: getattr(center, name) for name in _FIELDS}
             settled = _settled(before | values, values)
+            _check(actor, settled, center.hourly_rate)  # also a rate that goes with the kind
             for name, value in settled.items():
                 setattr(center, name, value)
             if differences := changed(before, settled):

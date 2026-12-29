@@ -225,7 +225,7 @@ it("AC-MFD-23 an old version is used again", async () => {
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText(/3 pcs – A00002 Table leg/)).toBeInTheDocument();
   await userEvent.click(dialog.getByRole("button", { name: "Use this version again" }));
-  const old = { lines: [{ ...LEGS, quantity: "3" }], routing_ids: [] };
+  const old = { lines: [{ ...LEGS, quantity: "3", unit_name: "pcs" }], routing_ids: [] };
   await waitFor(() => expect(sent).toEqual([["bom", old, '"5"']]));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByLabelText("Quantity 1")).toHaveValue("3");
@@ -302,6 +302,19 @@ it("somebody else has changed the parts meanwhile", async () => {
   await waitFor(() => expect(sent).toEqual([["bom", { notes: "Oak" }, '"9"']]));
 });
 
+it("parts that somebody else has added have their names", async () => {
+  const { backend } = setUp("/boms/bom");
+  await type("Notes", "Oak");
+  backend.handlers["PATCH /boms/bom"] = () => refusal(409, "version_conflict");
+  const glue = { ...BOM.lines[0]!, item_id: "glue", item_code: "A00008", item_name: "Glue" };
+  const lines = [{ ...glue, unit_name: "kg" }];
+  backend.handlers["GET /boms/bom"] = () => ({ ...BOM, lines, version: 9 });
+  await press("Save BOM");
+  await press("Load theirs");
+  expect(await screen.findByTitle("A00008 Glue")).toBeInTheDocument();
+  expect(screen.getByTitle("kg")).toBeInTheDocument();
+});
+
 it("somebody who may only look finds no buttons", async () => {
   setUp("/boms/bom", { permissions: ["items:read", "boms:read"] });
   expect(await screen.findByLabelText("Quantity 1")).toBeDisabled();
@@ -371,6 +384,22 @@ it("AC-MFD-28 costs that are not shown are not sent", async () => {
   const [first] = sent[0]![1].operations as Body[];
   expect(first).toMatchObject({ id: "one", cycle_minutes: "3" });
   expect(first).not.toHaveProperty("fixed_cost");
+});
+
+it("a copy without the right to change costs has none, and says so", async () => {
+  const permissions = ["items:read", "routings:read", "routings:create", "costs:read"];
+  const { sent } = setUp("/routings/new?copy=routing", { permissions });
+  expect(await screen.findByText(/costs of the operations are not copied/)).toBeInTheDocument();
+  await choose("Product", "A00004 Wooden table");
+  await press("Save routing");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect((sent[0]![1].operations as Body[])[0]).not.toHaveProperty("fixed_cost");
+});
+
+it("a routing can be seen without the right to see all work centers", async () => {
+  const { backend } = setUp("/routings/routing", { permissions: ["routings:read"] });
+  expect(await screen.findAllByTitle("Assembling")).toHaveLength(2);
+  expect(backend.count("GET /work-centers")).toBe(0);
 });
 
 // ---- work centers

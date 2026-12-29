@@ -60,9 +60,7 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
   const [product, setProduct] = useState<{ id: string; code: string; name: string } | undefined>(
     item,
   );
-  const [parts, setParts] = useState(
-    () => new Map(partsOf((props.bom ?? original)?.lines ?? [])),
-  );
+  const [chosen, setChosen] = useState<[string, Part][]>(() => partsOf(original?.lines ?? []));
   const editor = useRecordEditor<Bom, BomValues>({
     record: props.bom,
     initial: () => ({
@@ -108,7 +106,8 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
       .filter(({ id }) => !routings.data?.items.some((r) => r.id === id))
       .map(({ id, code, name }) => ({ value: id, label: `${code} ${name}` })),
   ];
-  const know = (lines: [string, Part][]) => setParts((before) => new Map([...before, ...lines]));
+  // with the parts that somebody else has added meanwhile
+  const parts = new Map([...chosen, ...partsOf(base?.lines ?? [])]);
 
   const words = (field: string, value: unknown, theirs: Bom) => {
     if (field === "lines")
@@ -149,7 +148,7 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
             form.setFieldsValue({ routing_ids: [] }); // they belong to another product
           }}
         />
-        <LineFields parts={parts} editable={editable} onPart={(part) => know([[part.id, part]])} />
+        <LineFields parts={parts} editable={editable} onPart={(part) => setChosen((before) => [...before, [part.id, part]])} />
         {(choices.length > 0 || base) && (
           <Form.Item name="routing_ids" label={t("bom.routings")} extra={t("bom.routings.hint")}>
             <Select mode="multiple" optionFilterProp="label" options={choices} />
@@ -188,14 +187,14 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
             editable &&
             ((version) => {
               const old = {
-                lines: linesOf(version.lines),
+                lines: linesOf(version.lines).map((line, index) => ({
+                  ...line,
+                  unit_name: version.lines[index]!.unit_name,
+                })),
                 routing_ids: version.routings.map(({ id }) => id),
               };
               const mine = cleanBom(old);
-              return editor.orConflict(mine, async () => {
-                know(partsOf(version.lines));
-                await editor.patch(base, mine);
-              });
+              return editor.orConflict(mine, () => editor.patch(base, mine));
             })
           }
           unsaved={changed}

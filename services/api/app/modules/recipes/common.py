@@ -1,9 +1,11 @@
 """What BOMs and routings have in common."""
 
 import uuid
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import Row, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -120,10 +122,11 @@ def uses_deleted(names: list[str]) -> AppError:
 
 async def versions(
     database: Database, kind: type[Recipe], recipe_id: uuid.UUID
-) -> list[RecipeVersion]:
+) -> Sequence[Row[int, datetime, str, str | None]]:
+    """(number, at, kind of actor, name) of each, the newest first"""
     async with database.begin() as db:
         recipe, _ = await find(db, kind, recipe_id)
-        return list(await repository.list_versions(db, recipe))
+        return await repository.list_versions(db, recipe)
 
 
 async def one_version(

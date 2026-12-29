@@ -174,6 +174,9 @@ class LineIn(BaseModel):
     quantity: Positive = Field(description="For one piece of the product")
     sub_unit: Line20 | None = Field(default=None, description="Empty: the unit of the item")
     notes: Line500 | None = None
+    unit_name: Line20 | None = Field(
+        default=None, description="Of an old version: refused if the item has another unit now"
+    )
 
 
 class Line(BaseModel):

@@ -1,6 +1,6 @@
 import { call, type components } from "@mrp/api-client";
 import { DecimalField, useDecimal } from "@mrp/ui";
-import { Button, Form, Input, Select } from "antd";
+import { Alert, Button, Form, Input, Select } from "antd";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -48,6 +48,7 @@ export function RoutingEditor(props: {
   const [product, setProduct] = useState<{ id: string; code: string; name: string } | undefined>(
     item,
   );
+  const mayCosts = can("costs:update");
   const clean = cleanRouting((id) => centers.find((center) => center.id === id)?.kind === "wait");
   const editor = useRecordEditor<Routing, RoutingValues>({
     record: props.routing,
@@ -55,7 +56,11 @@ export function RoutingEditor(props: {
       ...EMPTY_HEAD,
       item_id: item?.id,
       operations: original
-        ? operationsOf(original.operations).map((operation) => ({ ...operation, id: undefined }))
+        ? operationsOf(original.operations).map((operation) => ({
+            ...operation,
+            id: undefined,
+            ...(!mayCosts && { fixed_cost: undefined, variable_cost: undefined }),
+          }))
         : [NEW_OPERATION],
     }),
     valuesOf: routingValues,
@@ -110,6 +115,9 @@ export function RoutingEditor(props: {
             ),
         })}
       >
+        {original && !base && !mayCosts && (
+          <Alert type="info" showIcon message={t("routing.copy.noCosts")} className="recipe-note" />
+        )}
         <HeadFields base={base} product={product} onProduct={setProduct} />
         <OperationFields centers={centers} editable={editable} />
         <NotesField />

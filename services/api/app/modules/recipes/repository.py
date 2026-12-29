@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, Row, delete, func, insert, select, text
@@ -266,9 +267,18 @@ def _of(recipe: Recipe) -> ColumnElement[bool]:
     return column == recipe.id
 
 
-async def list_versions(db: AsyncSession, recipe: Recipe) -> Sequence[RecipeVersion]:
-    statement = select(RecipeVersion).where(_of(recipe)).order_by(RecipeVersion.number.desc())
-    return (await db.execute(statement.limit(200))).scalars().all()
+async def list_versions(
+    db: AsyncSession, recipe: Recipe
+) -> Sequence[Row[int, datetime, str, str | None]]:
+    """All of them, without their content."""
+    columns = (
+        RecipeVersion.number,
+        RecipeVersion.at,
+        RecipeVersion.actor_kind,
+        RecipeVersion.actor_name,
+    )
+    statement = select(*columns).where(_of(recipe)).order_by(RecipeVersion.number.desc())
+    return (await db.execute(statement)).all()
 
 
 async def version_by_number(db: AsyncSession, recipe: Recipe, number: int) -> RecipeVersion | None:

@@ -185,6 +185,29 @@ async def test_ac_mfd_28_costs_that_somebody_does_not_see_stay(office):
     assert past["operations"][0]["fixed_cost"] == "5"
 
 
+async def test_costs_do_not_get_lost_without_the_right_to_change_them(office):
+    center, dry = await office.center(hourly_rate="90"), await office.center("Dry", kind="wait")
+    table = await office.add("Table")
+    routing = await office.routing(table, operation(center, fixed_cost="5"))
+    permissions = ["routings:read", "routings:update", "work_centers:read", "work_centers:update"]
+    role = await office.send("POST", "/roles", {"name": "Clerk", "permissions": permissions})
+    clerk = await office.member(role.json()["id"])
+    path = f"/routings/{routing['id']}"
+    seen = await office.get(path, clerk)
+    waits = {"id": seen["operations"][0]["id"], **operation(dry)}
+    refused = await office.change(seen, {"operations": [waits]}, clerk, path=ROUTINGS)
+    assert code_of(refused) == FORBIDDEN
+    unused = await office.center("Painting", hourly_rate="80")
+    refused = await office.change(unused, {"kind": "wait"}, clerk, path=CENTERS)
+    assert code_of(refused) == FORBIDDEN
+    # an old version again: the operations are others now
+    again = [operation(center, fixed_cost="5", variable_cost="0", cycle_minutes="1")]
+    newer = (await office.change(routing, {"operations": again}, path=ROUTINGS)).json()
+    refused = await office.change(newer, {"operations": seen["operations"]}, clerk, path=ROUTINGS)
+    assert code_of(refused) == (409, "conflict")
+    assert (await office.get(path))["operations"][0]["fixed_cost"] == "5"
+
+
 async def test_ac_mfd_29_the_log_has_no_costs(office):
     center = await office.center(hourly_rate="90")
     await office.change(center, {"hourly_rate": "95"}, path=CENTERS)
@@ -349,6 +372,13 @@ async def test_ac_mfd_21_all_or_none(office):
     }
     refused = await office.send("POST", "/boms/replace-part", body)
     assert code_of(refused) == (409, "bom_loop")
+    assert refused.json()["details"]["path"] in (
+        "Table → Table",
+        "Frame → Table → Frame",
+    )
+    body |= {"new_item_id": frame["id"], "bom_ids": [frames["id"]]}
+    refused = await office.send("POST", "/boms/replace-part", body)
+    assert refused.json()["details"] == {"path": "Frame → Frame"}
     for bom in (frames, of_table):
         assert await office.get(f"/boms/{bom['id']}") == bom
 
@@ -386,6 +416,30 @@ async def test_ac_mfd_23_ac_mfd_24_back_to_an_old_version(office):
     assert refused.json()["details"] == {"names": "A00003 Varnish"}
     old = await office.get(f"/boms/{bom['id']}/versions/1")
     assert old["lines"][2]["item_name"] == "Varnish"
+
+
+async def test_an_old_version_in_another_unit(office):
+    """2 kg must not become 2 pcs, because the item has another unit since."""
+    wood, glue = await office.part("Wood", "kg"), await office.part("Glue")
+    table = await office.add("Table")
+    bom = await office.bom(table, (wood, "2"))
+    bom = (await office.change(bom, {"lines": [line(glue, "1")]}, path=BOMS)).json()
+    assert (await office.change(wood, {"unit_id": office.units["pcs"]})).status_code == 200
+    old = (await office.get(f"/boms/{bom['id']}/versions/1"))["lines"]
+    refused = await office.change(bom, {"lines": old}, path=BOMS)
+    assert code_of(refused) == (409, "other_unit")
+    assert refused.json()["details"] == {"item": "A00001 Wood", "unit": "kg"}
+
+
+async def test_all_versions_can_be_reached(office):
+    table, top, *_, bom = await tables(office)
+    for n in range(2, 12):
+        bom = (await office.change(bom, {"lines": [line(top, str(n))]}, path=BOMS)).json()
+    found = await office.get(f"/boms/{bom['id']}/versions")
+    assert [v["number"] for v in found] == list(range(11, 0, -1))
+    for number in ("0", "99999999999", "x"):
+        answer = await office.send("GET", f"/boms/{bom['id']}/versions/{number}")
+        assert answer.status_code == 404
 
 
 async def test_versions_never_change(office, migrated):
@@ -461,6 +515,16 @@ async def test_ac_itm_25_a_part_and_a_product_stay(office):
     assert (await office.delete(leg)).status_code == 204
     refused = await restore(office, await office.get(f"/boms/{bom['id']}"))
     assert refused.json()["details"] == {"names": "A00002 Table leg"}
+
+
+async def test_deleting_a_part_while_somebody_restores_its_bom(office):
+    for n in range(5):
+        leg, table = await office.part(f"Leg {n}"), await office.add(f"Table {n}")
+        bom = await office.bom(table, (leg, "4"))
+        await office.delete(bom, path=BOMS)
+        bom = await office.get(f"/boms/{bom['id']}")
+        restored, deleted = await asyncio.gather(restore(office, bom), office.delete(leg))
+        assert (restored.status_code, deleted.status_code) in ((200, 409), (409, 204))
 
 
 async def test_deleting_a_part_while_somebody_uses_it(office):

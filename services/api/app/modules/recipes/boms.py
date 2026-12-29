@@ -1,7 +1,7 @@
 """BOMs: the parts of a product (FR-MFD-08 to 11).
 
 Everything that changes what a BOM contains first calls `repository.lock_structure`, and
-`_check_loops` before its end.
+`_check_loop` before its end.
 """
 
 import uuid
@@ -107,36 +107,46 @@ async def _settled(db: AsyncSession, lines: Sequence[Mapping[str, Any]]) -> list
     units = await items.names_of_units(db, {part.unit_id for part in parts.values()})
     settled: list[dict[str, Any]] = []
     for line in lines:
-        unit_id = parts[line["item_id"]].unit_id
+        part = parts[line["item_id"]]
+        unit_id = part.unit_id
         unit, *others = units[unit_id]
+        if line["unit_name"] not in (None, unit):
+            details = {"item": f"{part.code} {part.name}", "unit": line["unit_name"]}
+            raise AppError(409, "other_unit", "error.other_unit", ["lines"], details)
         sub_unit = line["sub_unit"] if line["sub_unit"] != unit else None
         if sub_unit is not None and sub_unit not in others:
             raise wrong("lines", "unknown_unit")
-        settled.append({**line, "sub_unit": sub_unit, "unit_id": unit_id})
+        stored = {name: line[name] for name in ("item_id", "quantity", "notes")}
+        settled.append({**stored, "sub_unit": sub_unit, "unit_id": unit_id})
     return settled
 
 
-async def _check_loops(db: AsyncSession, products: Collection[uuid.UUID]) -> None:
-    for product in products:
-        if path := await _loop(db, product):
-            known = await items.hold_items(db, set(path))
-            names = " → ".join(known[one].name for one in path)
-            raise AppError(409, "bom_loop", "error.bom_loop", ["lines"], {"path": names})
+async def _check_loop(db: AsyncSession, product: uuid.UUID) -> None:
+    if way := await _way(db, product, {product}):
+        raise await _loop(db, way)
 
 
-async def _loop(db: AsyncSession, product: uuid.UUID) -> list[uuid.UUID] | None:
-    """The way from a product through its parts back to itself. Level by level, and every item
+async def _loop(db: AsyncSession, way: Sequence[uuid.UUID]) -> AppError:
+    known = await items.hold_items(db, set(way))
+    names = " → ".join(known[one].name for one in way)
+    return AppError(409, "bom_loop", "error.bom_loop", ["lines"], {"path": names})
+
+
+async def _way(
+    db: AsyncSession, start: uuid.UUID, ends: Collection[uuid.UUID]
+) -> list[uuid.UUID] | None:
+    """From a product down through its parts to one of `ends`. Level by level, and every item
     only once, however often it is used."""
     came_from: dict[uuid.UUID, uuid.UUID] = {}
-    level = {product}
+    level = {start}
     while level:
         below: set[uuid.UUID] = set()
         for owner, part in await repository.parts_of_products(db, level):
-            if part == product:
+            if part in ends:
                 way = [owner]
-                while way[-1] != product:
+                while way[-1] != start:
                     way.append(came_from[way[-1]])
-                return [*reversed(way), product]
+                return [*reversed(way), part]
             if part not in came_from:
                 came_from[part] = owner
                 below.add(part)
@@ -175,7 +185,7 @@ async def create(database: Database, sent: Submission, values: dict[str, Any]) -
             await remember(db, sent, bom.id)
             await repository.replace_lines(db, bom.id, settled)
             await repository.replace_routings(db, bom.id, item.id, held)
-            await _check_loops(db, [item.id])
+            await _check_loop(db, item.id)
             view = await _view(db, bom, item)
             await common.keep_version(db, bom, _content(view))
             await common.record_created(db, bom, item)
@@ -206,7 +216,7 @@ async def update(
             other = False
             if lines is not None and (settled := await _settled(db, lines)) != _stored(view):
                 await repository.replace_lines(db, bom_id, settled)
-                await _check_loops(db, [item.id])
+                await _check_loop(db, item.id)
                 other = True
             if routing_ids is not None and set(routing_ids) != {r.id for r in view.routings}:
                 held = await _routings(db, item, routing_ids)
@@ -248,7 +258,7 @@ async def restore(database: Database, bom_id: uuid.UUID, version: int) -> BomVie
         if gone:
             raise common.uses_deleted(gone)
         await common.restore(db, bom, item)
-        await _check_loops(db, [item.id])
+        await _check_loop(db, item.id)
         return view
 
 
@@ -293,7 +303,11 @@ async def replace_part(
             await _next_version(db, bom, item)
             await common.record_changed(db, bom, item, before)
             changed.append(item.id)
-        await _check_loops(db, set(changed))
+        # Each of them now leads to the new part: one search below that finds every loop.
+        products = set(changed)
+        way = [new_id] if new_id in products else await _way(db, new_id, products)
+        if way:
+            raise await _loop(db, [way[-1], *way])
         return len(changed)
 
 

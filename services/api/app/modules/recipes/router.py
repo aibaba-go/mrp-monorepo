@@ -1,9 +1,10 @@
 """Endpoints for work centers, routings and BOMs (FR-MFD)."""
 
 import uuid
+from collections.abc import Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
 from app.core.access import Access, database, requires
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/api/v1", tags=["recipes"])
 Db = Annotated[Any, Depends(database)]
 BasedOn = Annotated[int, Depends(based_on)]
 Sent = Annotated[Submission, Depends(submission)]
+Number = Annotated[int, Path(ge=1, le=2_000_000_000)]  # of a version
 
 
 def _sent(body: BaseModel) -> dict[str, Any]:
@@ -111,7 +113,7 @@ def _page(found: tuple[Any, int, bool], listing: Listing) -> Page[schemas.Recipe
     )
 
 
-def _versions(found: list[RecipeVersion]) -> list[schemas.VersionSummary]:
+def _versions(found: Sequence[Any]) -> list[schemas.VersionSummary]:
     return [schemas.VersionSummary.model_validate(version) for version in found]
 
 
@@ -230,7 +232,7 @@ async def list_routing_versions(
     response_model_exclude_unset=True,
 )
 async def get_routing_version(
-    routing_id: uuid.UUID, number: int, reader: RoutingReader, db: Db
+    routing_id: uuid.UUID, number: Number, reader: RoutingReader, db: Db
 ) -> schemas.RoutingVersion:
     version = await common.one_version(db, Routing, routing_id, number)
     hidden = () if common.may_see_costs(reader) else routings.COSTS
@@ -368,7 +370,7 @@ async def list_bom_versions(
 
 @router.get("/boms/{bom_id}/versions/{number}", operation_id="getBomVersion")
 async def get_bom_version(
-    bom_id: uuid.UUID, number: int, reader: BomReader, db: Db
+    bom_id: uuid.UUID, number: Number, reader: BomReader, db: Db
 ) -> schemas.BomVersion:
     version = await common.one_version(db, Bom, bom_id, number)
     return schemas.BomVersion(**_past(version), **version.content)

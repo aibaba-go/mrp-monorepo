@@ -32,6 +32,7 @@ export const MESSAGE_KEYS = [
   "error.number_taken",
   "error.number_used",
   "error.other_account",
+  "error.other_unit",
   "error.own_role",
   "error.password.common",
   "error.password.length",

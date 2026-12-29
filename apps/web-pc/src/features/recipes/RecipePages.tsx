@@ -38,7 +38,19 @@ function WithItem({ id, children }: { id: string; children: (item: Item) => Reac
   return <QueryView query={useItem(id)}>{children}</QueryView>;
 }
 
-const WithCenters = ({ children }: { children: (centers: Center[]) => ReactNode }) => (
+/** All work centers; for people who may not see them those of the routing, which has the names. */
+function WithCenters(props: { of?: Routing; children: (centers: Center[]) => ReactNode }) {
+  const { can } = useCompany();
+  if (props.of && !can("work_centers:read"))
+    return props.children(
+      props.of.operations.map(({ work_center_id: id, work_center_name: name, kind }) => ({
+        ...{ id, name, kind, code: "", version: 0 },
+      })),
+    );
+  return <AllCenters>{props.children}</AllCenters>;
+}
+
+const AllCenters = ({ children }: { children: (centers: Center[]) => ReactNode }) => (
   <QueryView query={useCenters()}>{children}</QueryView>
 );
 
@@ -79,7 +91,7 @@ export function RoutingPage() {
   return (
     <WithRouting key={recipeId} id={recipeId}>
       {(routing) => (
-        <WithCenters>
+        <WithCenters of={routing}>
           {(centers) => <RoutingEditor routing={routing} centers={centers} />}
         </WithCenters>
       )}
@@ -90,7 +102,9 @@ export function RoutingPage() {
 export function NewRoutingPage() {
   const { copy, item } = useBeginning();
   const editor = (begin: { original?: Routing; item?: Item }) => (
-    <WithCenters>{(centers) => <RoutingEditor {...begin} centers={centers} />}</WithCenters>
+    <WithCenters of={begin.original}>
+      {(centers) => <RoutingEditor {...begin} centers={centers} />}
+    </WithCenters>
   );
   if (copy)
     return (

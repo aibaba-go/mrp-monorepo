@@ -81,6 +81,11 @@ def _content(view: RoutingView) -> dict[str, Any]:
     }
 
 
+def _check_costs(actor: Access) -> None:
+    if "costs:update" not in actor.permissions:
+        raise AppError(403, "forbidden", "error.forbidden")
+
+
 async def _settled(
     db: AsyncSession,
     actor: Access,
@@ -96,16 +101,19 @@ async def _settled(
         if center is None:
             raise wrong("operations")
         stored = present.get(sent["id"]) if sent.get("id") else None
+        if sent.get("id") and stored is None and any(name not in sent for name in COSTS):
+            # replaced by somebody meanwhile: its costs would be lost without a word
+            raise AppError(409, "conflict", "error.conflict", ["operations"])
         operation = {name: sent[name] for name in _FIELDS if name in sent}
         for name in COSTS:
             before = getattr(stored, name) if stored else Decimal(0)
-            if operation.setdefault(name, before) != before and (
-                "costs:update" not in actor.permissions
-            ):
-                raise AppError(403, "forbidden", "error.forbidden")
+            if operation.setdefault(name, before) != before:
+                _check_costs(actor)
         if center.kind == "wait":
             if any(name in sent and sent[name] != value for name, value in _NEUTRAL.items()):
                 raise wrong("operations", "not_applicable")
+            if stored and any(getattr(stored, name) for name in COSTS):
+                _check_costs(actor)
             operation |= _NEUTRAL
         operation |= {"work_center_id": center.id, "kind": center.kind}
         if stored is not None:
@@ -190,8 +198,8 @@ async def restore(database: Database, routing_id: uuid.UUID, version: int) -> Ro
         routing, item = await common.find(db, Routing, routing_id, lock=True)
         await check_version(db, "routing", routing, version)
         if routing.deleted_at is not None:
-            held = (await items.hold_items(db, [item.id]))[item.id]
-            if held.deleted_at is not None:
+            await items.hold_items(db, [item.id])
+            if item.deleted_at is not None:
                 raise common.uses_deleted([f"{item.code} {item.name}"])
             await common.restore(db, routing, item)
         return await _view(db, routing, item)

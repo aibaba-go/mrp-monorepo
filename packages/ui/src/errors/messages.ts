@@ -47,6 +47,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.number_used":
       "Numbers up to here may have been used already. Choose a higher one, or another prefix.",
     "error.other_account": "This invitation is for another account.",
+    "error.other_unit":
+      "{item} was counted in {unit} then, and has another unit now. Enter the parts by hand.",
     "error.own_role": "You cannot change your own role.",
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",

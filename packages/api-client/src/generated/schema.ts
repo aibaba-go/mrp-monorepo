@@ -1502,6 +1502,11 @@ export interface components {
              * @description Empty: the unit of the item
              */
             sub_unit?: string | null;
+            /**
+             * Unit Name
+             * @description Of an old version: refused if the item has another unit now
+             */
+            unit_name?: string | null;
         };
         /** LiveResponse */
         LiveResponse: {

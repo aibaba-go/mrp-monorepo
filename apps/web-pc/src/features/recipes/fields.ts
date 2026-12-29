@@ -43,6 +43,8 @@ export interface LineValues {
   /** "" is the unit of the item. */
   sub_unit: string;
   notes: string;
+  /** Of an old version: what the quantity was counted in. */
+  unit_name?: string;
 }
 export interface BomValues extends Head {
   routing_ids: string[];
@@ -71,6 +73,7 @@ export function cleanBom(values: Partial<BomValues>): Record<string, unknown> {
         quantity: line.quantity?.trim(),
         sub_unit: text(line.sub_unit),
         notes: text(line.notes),
+        ...(line.unit_name && { unit_name: line.unit_name }),
       })),
     }),
   };

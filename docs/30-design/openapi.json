@@ -1161,6 +1161,20 @@
             ],
             "description": "Empty: the unit of the item",
             "title": "Sub Unit"
+          },
+          "unit_name": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an old version: refused if the item has another unit now",
+            "title": "Unit Name"
           }
         },
         "required": [
@@ -6260,6 +6274,8 @@
             "name": "number",
             "required": true,
             "schema": {
+              "maximum": 2000000000,
+              "minimum": 1,
               "title": "Number",
               "type": "integer"
             }
@@ -8990,6 +9006,8 @@
             "name": "number",
             "required": true,
             "schema": {
+              "maximum": 2000000000,
+              "minimum": 1,
               "title": "Number",
               "type": "integer"
             }
@@ -10228,6 +10246,7 @@
     "error.number_taken",
     "error.number_used",
     "error.other_account",
+    "error.other_unit",
     "error.own_role",
     "error.password.common",
     "error.password.length",

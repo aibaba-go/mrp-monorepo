@@ -46,9 +46,11 @@ async def item_by_id(
 
 
 async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> Sequence[Item]:
-    """In one order for everybody, so that two people never wait for each other."""
+    """In one order for everybody, so that two people never wait for each other. As they are
+    after waiting, also those that the transaction has read before."""
     statement = select(Item).where(Item.id.in_(ids)).order_by(Item.id).with_for_update(read=True)
-    return (await db.execute(statement)).scalars().all()
+    fresh = statement.execution_options(populate_existing=True)
+    return (await db.execute(fresh)).scalars().all()
 
 
 async def item_has_code(db: AsyncSession, code: str) -> bool:
