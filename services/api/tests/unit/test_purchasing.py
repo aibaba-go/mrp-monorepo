@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.purchasing import price_per_unit, rank, thai_tax_id_fits
+from app.domain.parties import thai_tax_id_fits
+from app.domain.purchasing import price_per_unit, rank
 
 
 @pytest.mark.parametrize(

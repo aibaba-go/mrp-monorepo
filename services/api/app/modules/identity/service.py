@@ -35,6 +35,7 @@ _ITEMS = ["items:create", "items:delete", "items:read", "items:update"]
 _PRICES = ["prices:read", "prices:update"]
 _VENDORS = ["vendors:create", "vendors:delete", "vendors:read", "vendors:update"]
 _COSTS = ["costs:read", "costs:update"]
+_CUSTOMERS = ["customers:create", "customers:delete", "customers:read", "customers:update"]
 _RECIPES = [
     f"{resource}:{action}"
     for resource in ("boms", "routings", "work_centers")
@@ -44,18 +45,28 @@ _RECIPES = [
 # its migration.
 PRESET_ROLES: dict[str, list[str]] = {
     "administrator": [],  # has every permission, also future ones
-    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, *_RECIPES, *_VENDORS, *_COSTS, "settings:read"],
-    "sales": ["items:read", *_PRICES, "boms:read"],
-    "engineering": [*_ITEMS, *_RECIPES, "vendors:read", *_COSTS],
-    "planning": [*_ITEMS, *_RECIPES, "vendors:read", *_COSTS],
+    "manager": [
+        *_SEE_MEMBERS,
+        *_ITEMS,
+        *_PRICES,
+        *_CUSTOMERS,
+        *_RECIPES,
+        *_VENDORS,
+        *_COSTS,
+        "settings:read",
+    ],
+    "sales": ["items:read", *_PRICES, *_CUSTOMERS, "boms:read"],
+    "engineering": [*_ITEMS, *_RECIPES, "customers:read", "vendors:read", *_COSTS],
+    "planning": [*_ITEMS, *_RECIPES, "customers:read", "vendors:read", *_COSTS],
     "purchasing": ["items:create", "items:read", "items:update", "boms:read", *_VENDORS, *_COSTS],
-    "warehouse": ["items:read", "boms:read", "vendors:read"],
+    "warehouse": ["items:read", "boms:read", "customers:read", "vendors:read"],
     "viewer": [
         *_SEE_MEMBERS,
         "items:read",
         "boms:read",
         "routings:read",
         "work_centers:read",
+        "customers:read",
         "vendors:read",
     ],
 }
@@ -115,6 +126,27 @@ def _checked_permissions(actor: Access, permissions: Iterable[str]) -> list[str]
 
 
 # ---- members
+
+
+@dataclass(frozen=True)
+class MemberName:
+    """For other modules, which may show who looks after something to people who may not see the
+    list of members."""
+
+    id: uuid.UUID  # of the membership
+    name: str
+    active: bool
+
+
+async def member_names(db: AsyncSession) -> list[MemberName]:
+    """In the order of the names."""
+    members = await repository.list_members(db)
+    return [MemberName(m.id, name, m.status == "active") for m, _, _, name in members]
+
+
+async def member_name(db: AsyncSession, member_id: uuid.UUID) -> MemberName | None:
+    row = await repository.member_by_id(db, member_id)
+    return MemberName(row[0].id, row[3], row[0].status == "active") if row else None
 
 
 async def list_members(database: Database) -> list[MemberView]:

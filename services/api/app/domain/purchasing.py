@@ -6,15 +6,6 @@ from decimal import Decimal
 from app.domain import exact
 
 
-def thai_tax_id_fits(text: str) -> bool:
-    """13 digits, of which the last one checks the others."""
-    if len(text) != 13 or not (text.isascii() and text.isdigit()):
-        return False
-    *digits, check = map(int, text)
-    weighted = sum(digit * (13 - n) for n, digit in enumerate(digits))
-    return (11 - weighted % 11) % 10 == check
-
-
 def price_per_unit(price: Decimal, conversion: Decimal) -> Decimal:
     """What one stock unit costs: a box of 40 for 400 is 10 each."""
     return exact.rounded(exact.divide(price, conversion), 6)

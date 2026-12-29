@@ -5,19 +5,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import Access
 from app.core.action_log import ActionLog
+from app.core.clock import ZONE
 from app.core.lists import ListQuery, read_page
 from app.core.permissions import RECORD_KINDS
 
 type Database = async_sessionmaker[AsyncSession]
-
-ZONE = ZoneInfo("Asia/Bangkok")  # until a company can choose its own
 
 
 @dataclass(frozen=True)

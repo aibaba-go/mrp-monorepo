@@ -1,15 +1,15 @@
 import { call, type components } from "@mrp/api-client";
 import { EmailField } from "@mrp/ui";
-import { Button, Form, Input, Select } from "antd";
+import { Form, Input } from "antd";
 
 import { CountryField, useCountryName, WholeField } from "../../components/fields";
+import { ContactFields, CurrencyField, PaymentFields, People } from "../../components/party";
 import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import {
   clean,
-  CURRENCIES,
   EMPTY,
   valuesOf,
   VENDOR_FIELDS,
@@ -17,7 +17,6 @@ import {
   type Vendor,
 } from "./fields";
 import { PurchaseTermsOfVendor } from "./PurchaseTerms";
-import "./VendorEditor.css";
 
 type Contacts = Vendor["contacts"];
 
@@ -110,12 +109,7 @@ export function VendorEditor(props: { vendor?: Vendor }) {
             {line("website", 300)}
           </div>
           <div>
-            <Form.Item name="currency" label={t("vendor.currency")}>
-              <Select
-                showSearch
-                options={CURRENCIES.map((value) => ({ value, label: value }))}
-              />
-            </Form.Item>
+            <CurrencyField />
             <WholeField
               name="lead_time_days"
               label={t("vendor.leadTime")}
@@ -123,22 +117,7 @@ export function VendorEditor(props: { vendor?: Vendor }) {
               most={999}
               unit={t("days")}
             />
-            <WholeField
-              name="payment_days"
-              label={t("vendor.paymentDays")}
-              most={365}
-              unit={t("days")}
-            />
-            {paymentDays.trim() !== "" && (
-              <Form.Item name="payment_from" label={t("vendor.paymentFrom")}>
-                <Select
-                  options={(["invoice_date", "end_of_month"] as const).map((value) => ({
-                    value,
-                    label: t(`vendor.paymentFrom.${value}`),
-                  }))}
-                />
-              </Form.Item>
-            )}
+            <PaymentFields days={paymentDays} />
             {line("address_line1", 200)}
             {line("address_line2", 200)}
             {line("district", 100)}
@@ -153,74 +132,5 @@ export function VendorEditor(props: { vendor?: Vendor }) {
       </RecordPage>
       {base && <PurchaseTermsOfVendor vendor={base} />}
     </>
-  );
-}
-
-function People({ contacts }: { contacts: Contacts }) {
-  if (contacts.length === 0) return "–";
-  return contacts.map(({ name, job_title, phone, email }, index) => (
-    <div key={index}>{[name, job_title, phone, email].filter(Boolean).join(", ")}</div>
-  ));
-}
-
-function ContactFields({ editable }: { editable: boolean }) {
-  const t = useT();
-  return (
-    <Form.Item label={t("vendor.contacts")}>
-      <Form.List name="contacts">
-        {(fields, { add, remove }) => (
-          <>
-            {fields.map(({ key, name: index }) => {
-              const n = index + 1;
-              const text = (field: string, label: string) => ({
-                name: [index, field],
-                input: { "aria-label": `${label} ${n}`, placeholder: label, autoComplete: "off" },
-              });
-              const [name, title, phone] = [
-                text("name", t("vendor.contact.name")),
-                text("job_title", t("vendor.contact.title")),
-                text("phone", t("vendor.phone")),
-              ];
-              return (
-                <div key={key} className="contact">
-                  <Form.Item
-                    name={name.name}
-                    validateTrigger="onSubmit"
-                    rules={[{ required: true, whitespace: true, message: t("required") }]}
-                  >
-                    <Input {...name.input} maxLength={100} />
-                  </Form.Item>
-                  <Form.Item name={title.name}>
-                    <Input {...title.input} maxLength={100} />
-                  </Form.Item>
-                  <Form.Item name={phone.name}>
-                    <Input {...phone.input} maxLength={50} />
-                  </Form.Item>
-                  <EmailField
-                    name={[index, "email"]}
-                    label={`${t("email")} ${n}`}
-                    placeholder={t("email")}
-                    hideLabel
-                    optional
-                  />
-                  <Button
-                    type="text"
-                    aria-label={t("vendor.contact.remove", { n })}
-                    onClick={() => remove(index)}
-                  >
-                    ×
-                  </Button>
-                </div>
-              );
-            })}
-            {editable && fields.length < 50 && (
-              <Button type="dashed" onClick={() => add({ name: "" })}>
-                {t("vendor.contact.add")}
-              </Button>
-            )}
-          </>
-        )}
-      </Form.List>
-    </Form.Item>
   );
 }

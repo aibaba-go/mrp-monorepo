@@ -22,7 +22,12 @@ export interface EditedRecord {
 
 export type Dialog<R> =
   | { kind: "delete" | "activate" }
-  | { kind: "conflict"; error: ApiError; theirs: R; mine: Record<string, unknown> };
+  | {
+      kind: "conflict";
+      error: ApiError;
+      theirs: R;
+      mine: Record<string, unknown>;
+    };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -37,7 +42,7 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   valuesOf: (record: R) => V;
   clean: (values: Partial<V>) => Record<string, unknown>;
   /** The beginning of its query keys and of the addresses of its pages. */
-  list: "items" | "vendors" | "boms" | "routings";
+  list: "items" | "customers" | "vendors" | "boms" | "routings";
   /** The beginnings of other query keys whose answers depend on the record. */
   dependents?: string[];
   /** Said after a save. */
@@ -92,6 +97,18 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
       void queryClient.invalidateQueries({ queryKey: key(name) });
     void queryClient.invalidateQueries({ queryKey: key(list, "list") });
   };
+  /** Something else on the page has changed the record. What is being typed stays, except for the
+   * fields that were `decided` there. If a field has changed that is being typed here, and it is not
+   * in `mineAnyway`, the form keeps its version: the next save then shows both values. */
+  const refreshed = (saved: R, decided: (keyof V)[] = [], mineAnyway: (keyof V)[] = []) => {
+    const mine = editedSince(valuesOf(base!));
+    for (const name of decided) delete mine[name];
+    const [before, now] = [clean(valuesOf(base!)), clean(valuesOf(saved))];
+    const both = (Object.keys(mine) as (keyof V & string)[]).filter(
+      (name) => !same(before[name], now[name]) && !mineAnyway.includes(name),
+    );
+    if (both.length === 0) show(saved, mine);
+  };
   /** Runs a change of an existing record; after a conflict it shows what the others saved. */
   const orConflict = async (mine: Record<string, unknown>, change: () => Promise<unknown>) => {
     const { id } = base!;
@@ -100,7 +117,12 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
     } catch (error) {
       const conflict = conflictIn(error);
       if (conflict)
-        open({ kind: "conflict", error: conflict, theirs: await requests.read(id), mine });
+        open({
+          kind: "conflict",
+          error: conflict,
+          theirs: await requests.read(id),
+          mine,
+        });
       else {
         if (error instanceof ApiError && error.code === "record_deleted") {
           kept.current = editedSince(valuesOf(base!));
@@ -149,8 +171,20 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   );
 
   return {
-    ...{ base, initial, form, changed, save, remove, restore, patch, orConflict, show },
+    ...{
+      base,
+      initial,
+      form,
+      changed,
+      save,
+      remove,
+      restore,
+      patch,
+      orConflict,
+      show,
+    },
     ...{ dialog, open, close, list, valuesOf },
+    refreshed,
     unsavedDialog: unsaved.dialog,
     editable: base ? !base.deleted && can(`${list}:update`) : true,
     noticeChange: () => setChanged(!base || Object.keys(editedSince(valuesOf(base))).length > 0),

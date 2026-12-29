@@ -4,10 +4,11 @@ import { Checkbox, Form, Input } from "antd";
 import { useState } from "react";
 
 import { RecordField, WholeField } from "../../components/fields";
+import { numberOrNull, textOrNull } from "../../components/partyValues";
 import { RecordDialog } from "../../components/RecordDialog";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
-import { numberOrNull, textOrNull, type Term, type Vendor } from "./fields";
+import type { Term, Vendor } from "./fields";
 
 type Schemas = components["schemas"];
 

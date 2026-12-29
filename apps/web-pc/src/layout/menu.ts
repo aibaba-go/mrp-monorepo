@@ -12,6 +12,19 @@ export function useMenu(): MenuEntry[] {
   const group = t("settings");
   const pages: (MenuEntry & { needs?: string })[] = [
     { path: path(""), label: t("home"), icon: "home" },
+    ...(
+      [
+        ["/customers/today", "today", "today"],
+        ["/customers", "customers", "customer"],
+        ["/customers/contacts", "contacts", "contact"],
+      ] as const
+    ).map(([address, label, icon]) => ({
+      path: path(address),
+      label: t(label),
+      icon,
+      group: t("sales"),
+      needs: "customers:read",
+    })),
     { path: path("/items"), label: t("items"), icon: "item", group: master, needs: "items:read" },
     {
       path: path("/items/groups"),

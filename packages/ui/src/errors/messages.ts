@@ -27,6 +27,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.email_unavailable": "This system cannot send email at the moment.",
     "error.forbidden": "Your role does not allow this.",
     "error.http": "The server did not accept this request.",
+    "error.in_future": "This is in the future.",
     "error.in_use": "This is still in use: {users}.",
     "error.in_use_by_deleted":
       "Deleted items still have this, and could not be restored without it: {users}.",
@@ -46,6 +47,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.number_taken": "This number is already in use, perhaps by a deleted record.",
     "error.number_used":
       "Numbers up to here may have been used already. Choose a higher one, or another prefix.",
+    "error.one_default": "Of each kind of address only one can be the default.",
     "error.other_account": "This invitation is for another account.",
     "error.other_unit":
       "{item} was counted in {unit} then, and has another unit now. Enter the parts by hand.",

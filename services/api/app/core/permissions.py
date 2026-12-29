@@ -11,6 +11,7 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "roles": _ALL,
     "items": _ALL,  # also groups and units
     "prices": (READ, UPDATE),  # what customers pay (P-14)
+    "customers": _ALL,  # also contacts and interactions
     "boms": _ALL,
     "routings": _ALL,
     "work_centers": _ALL,
@@ -28,7 +29,9 @@ type RecordKind = Literal[
     "account",
     "bom",
     "company",
+    "customer",
     "exchange_rate",
+    "interaction",
     "invitation",
     "item",
     "item_group",
@@ -45,7 +48,9 @@ RECORD_KINDS: dict[RecordKind, str] = {
     "account": "members",
     "bom": "boms",
     "company": "members",
+    "customer": "customers",
     "exchange_rate": "costs",
+    "interaction": "customers",
     "invitation": "members",
     "item": "items",
     "item_group": "items",

@@ -56,7 +56,13 @@ export function useCountryName() {
   return (code: string) => names.of(code) ?? code;
 }
 
-export function CountryField({ name, label }: { name: string; label: string }) {
+export function CountryField({
+  name,
+  label,
+}: {
+  name: string | (string | number)[];
+  label: string;
+}) {
   const nameOf = useCountryName();
   const options = COUNTRIES.map((value) => ({ value, label: nameOf(value) }));
   options.sort((a, b) => a.label.localeCompare(b.label));

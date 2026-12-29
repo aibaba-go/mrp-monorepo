@@ -6,6 +6,7 @@ import app.core.jobs.models  # noqa: F401
 import app.core.numbers  # noqa: F401
 import app.core.once  # noqa: F401
 import app.core.tenant_tables  # noqa: F401
+import app.modules.crm.models  # noqa: F401
 import app.modules.identity.models  # noqa: F401
 import app.modules.items.models  # noqa: F401
 import app.modules.platform.models  # noqa: F401
