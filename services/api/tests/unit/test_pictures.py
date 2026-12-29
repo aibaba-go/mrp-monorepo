@@ -63,7 +63,7 @@ def test_colors_of_every_kind():
         b"",
         b"a text",
         file(Image.new("RGB", (9, 9)), "GIF"),
-        file(Image.new("RGB", (900, 900), "red"), "PNG")[:-40],
+        file(Image.effect_noise((900, 900), 50), "PNG")[:200_000],  # the first part of it
         file(Image.new("1", (10_000, 5_000)), "PNG"),
     ],
 )
