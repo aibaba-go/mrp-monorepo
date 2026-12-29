@@ -71,6 +71,14 @@
         ],
         "type": "string"
       },
+      "ActorKind": {
+        "enum": [
+          "member",
+          "operator",
+          "system"
+        ],
+        "type": "string"
+      },
       "AdministratorRequest": {
         "properties": {
           "email": {
@@ -84,6 +92,207 @@
           "email"
         ],
         "title": "AdministratorRequest",
+        "type": "object"
+      },
+      "BomChange": {
+        "properties": {
+          "code": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "routing_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Routing Ids",
+            "type": "array"
+          }
+        },
+        "title": "BomChange",
+        "type": "object"
+      },
+      "BomDetails": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: that of the product",
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "revision": {
+            "description": "Number of the newest version",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "routings": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingOfBom"
+            },
+            "title": "Routings",
+            "type": "array"
+          },
+          "version": {
+            "description": "Send it back as If-Match with a change",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "item_id",
+          "item_code",
+          "item_name",
+          "revision",
+          "deleted",
+          "notes",
+          "lines",
+          "routings",
+          "version"
+        ],
+        "title": "BomDetails",
+        "type": "object"
+      },
+      "BomVersion": {
+        "properties": {
+          "actor_kind": {
+            "$ref": "#/components/schemas/ActorKind"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PastLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "routings": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingOfBom"
+            },
+            "title": "Routings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "at",
+          "actor_kind",
+          "actor_name",
+          "lines",
+          "routings"
+        ],
+        "title": "BomVersion",
         "type": "object"
       },
       "ChangePasswordRequest": {
@@ -839,6 +1048,142 @@
         "title": "ItemSummary",
         "type": "object"
       },
+      "Line": {
+        "properties": {
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "made",
+              "purchased"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "sub_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Unit"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_code",
+          "item_name",
+          "source",
+          "unit_name",
+          "quantity",
+          "sub_unit",
+          "notes"
+        ],
+        "title": "Line",
+        "type": "object"
+      },
+      "LineIn": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "quantity": {
+            "description": "For one piece of the product",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "sub_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the unit of the item",
+            "title": "Sub Unit"
+          },
+          "unit_name": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an old version: refused if the item has another unit now",
+            "title": "Unit Name"
+          }
+        },
+        "required": [
+          "item_id",
+          "quantity"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
       "LiveResponse": {
         "properties": {
           "status": {
@@ -1058,6 +1403,82 @@
         "title": "MyCompany",
         "type": "object"
       },
+      "NewBom": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the next number",
+            "title": "Code"
+          },
+          "item_id": {
+            "description": "The product; it cannot change later",
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "routing_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Routing Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_id",
+          "lines"
+        ],
+        "title": "NewBom",
+        "type": "object"
+      },
       "NewGroup": {
         "properties": {
           "code": {
@@ -1235,6 +1656,72 @@
           "unit_id"
         ],
         "title": "NewItem",
+        "type": "object"
+      },
+      "NewRouting": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the next number",
+            "title": "Code"
+          },
+          "item_id": {
+            "description": "The product; it cannot change later",
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationIn"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_id",
+          "operations"
+        ],
+        "title": "NewRouting",
         "type": "object"
       },
       "NewTerm": {
@@ -1628,6 +2115,61 @@
         "title": "NewVendor",
         "type": "object"
       },
+      "NewWorkCenter": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the next number",
+            "title": "Code"
+          },
+          "hourly_rate": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hourly Rate"
+          },
+          "kind": {
+            "default": "work",
+            "enum": [
+              "work",
+              "wait"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewWorkCenter",
+        "type": "object"
+      },
       "NumberSeries": {
         "properties": {
           "example": {
@@ -1747,6 +2289,184 @@
         "title": "OpenInvitationRequest",
         "type": "object"
       },
+      "Operation": {
+        "properties": {
+          "capacity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Capacity",
+            "type": "string"
+          },
+          "cycle_minutes": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Cycle Minutes",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fixed_cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for people who may not see costs",
+            "title": "Fixed Cost"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "wait"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "setup_minutes": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Setup Minutes",
+            "type": "string"
+          },
+          "variable_cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for people who may not see costs",
+            "title": "Variable Cost"
+          },
+          "work_center_id": {
+            "format": "uuid",
+            "title": "Work Center Id",
+            "type": "string"
+          },
+          "work_center_name": {
+            "title": "Work Center Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "work_center_id",
+          "work_center_name",
+          "kind",
+          "description",
+          "setup_minutes",
+          "cycle_minutes",
+          "capacity"
+        ],
+        "title": "Operation",
+        "type": "object"
+      },
+      "OperationIn": {
+        "properties": {
+          "capacity": {
+            "default": "1",
+            "description": "Pieces in one cycle",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Capacity",
+            "type": "string"
+          },
+          "cycle_minutes": {
+            "default": "0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Cycle Minutes",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Description",
+            "type": "string"
+          },
+          "fixed_cost": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Fixed Cost",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of one that is there already",
+            "title": "Id"
+          },
+          "setup_minutes": {
+            "default": "0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Setup Minutes",
+            "type": "string"
+          },
+          "variable_cost": {
+            "description": "Of each cycle",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Variable Cost",
+            "type": "string"
+          },
+          "work_center_id": {
+            "format": "uuid",
+            "title": "Work Center Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_center_id",
+          "description"
+        ],
+        "title": "OperationIn",
+        "type": "object"
+      },
       "OperatorMe": {
         "properties": {
           "username": {
@@ -1852,6 +2572,42 @@
         "title": "Page[LogEntry]",
         "type": "object"
       },
+      "Page_RecipeInList_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeInList"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "more"
+        ],
+        "title": "Page[RecipeInList]",
+        "type": "object"
+      },
       "Page_Term_": {
         "properties": {
           "items": {
@@ -1924,6 +2680,177 @@
         "title": "Page[VendorSummary]",
         "type": "object"
       },
+      "PartReplacement": {
+        "properties": {
+          "bom_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Bom Ids",
+            "type": "array"
+          },
+          "factor": {
+            "default": "1",
+            "description": "New quantity for 1 stock unit of old",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Factor",
+            "type": "string"
+          },
+          "new_item_id": {
+            "format": "uuid",
+            "title": "New Item Id",
+            "type": "string"
+          },
+          "old_item_id": {
+            "format": "uuid",
+            "title": "Old Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "old_item_id",
+          "new_item_id",
+          "bom_ids"
+        ],
+        "title": "PartReplacement",
+        "type": "object"
+      },
+      "PastLine": {
+        "properties": {
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "sub_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Unit"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_code",
+          "item_name",
+          "unit_name",
+          "quantity",
+          "sub_unit",
+          "notes"
+        ],
+        "title": "PastLine",
+        "type": "object"
+      },
+      "PastOperation": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "string"
+          },
+          "cycle_minutes": {
+            "title": "Cycle Minutes",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fixed_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for people who may not see costs",
+            "title": "Fixed Cost"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "wait"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "setup_minutes": {
+            "title": "Setup Minutes",
+            "type": "string"
+          },
+          "variable_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for people who may not see costs",
+            "title": "Variable Cost"
+          },
+          "work_center_id": {
+            "format": "uuid",
+            "title": "Work Center Id",
+            "type": "string"
+          },
+          "work_center_name": {
+            "title": "Work Center Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_center_id",
+          "work_center_name",
+          "kind",
+          "description",
+          "setup_minutes",
+          "cycle_minutes",
+          "capacity"
+        ],
+        "title": "PastOperation",
+        "type": "object"
+      },
       "PersonInLog": {
         "properties": {
           "id": {
@@ -1979,9 +2906,75 @@
         "title": "ReadyResponse",
         "type": "object"
       },
+      "RecipeInList": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: that of the product",
+            "title": "Name"
+          },
+          "parts": {
+            "description": "Lines of a BOM, or operations of a routing",
+            "title": "Parts",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "Number of the newest version",
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "item_id",
+          "item_code",
+          "item_name",
+          "revision",
+          "deleted",
+          "parts"
+        ],
+        "title": "RecipeInList",
+        "type": "object"
+      },
       "RecordKind": {
         "enum": [
           "account",
+          "bom",
           "company",
           "invitation",
           "item",
@@ -1990,10 +2983,26 @@
           "number_series",
           "purchase_term",
           "role",
+          "routing",
           "unit",
-          "vendor"
+          "vendor",
+          "work_center"
         ],
         "type": "string"
+      },
+      "Replaced": {
+        "properties": {
+          "boms": {
+            "description": "How many BOMs had the part",
+            "title": "Boms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "boms"
+        ],
+        "title": "Replaced",
+        "type": "object"
       },
       "ResetLink": {
         "properties": {
@@ -2149,6 +3158,206 @@
           "is_administrator"
         ],
         "title": "RoleSummary",
+        "type": "object"
+      },
+      "RoutingChange": {
+        "properties": {
+          "code": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationIn"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "title": "RoutingChange",
+        "type": "object"
+      },
+      "RoutingDetails": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: that of the product",
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Number of the newest version",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "version": {
+            "description": "Send it back as If-Match with a change",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "item_id",
+          "item_code",
+          "item_name",
+          "revision",
+          "deleted",
+          "notes",
+          "operations",
+          "version"
+        ],
+        "title": "RoutingDetails",
+        "type": "object"
+      },
+      "RoutingOfBom": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "RoutingOfBom",
+        "type": "object"
+      },
+      "RoutingVersion": {
+        "properties": {
+          "actor_kind": {
+            "$ref": "#/components/schemas/ActorKind"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PastOperation"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "at",
+          "actor_kind",
+          "actor_name",
+          "operations"
+        ],
+        "title": "RoutingVersion",
         "type": "object"
       },
       "SignInRequest": {
@@ -2483,6 +3692,112 @@
           }
         },
         "title": "TermChange",
+        "type": "object"
+      },
+      "Tree": {
+        "properties": {
+          "more": {
+            "description": "Some rows are left out",
+            "title": "More",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TreeRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "more"
+        ],
+        "title": "Tree",
+        "type": "object"
+      },
+      "TreeRow": {
+        "properties": {
+          "bom_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bom Code"
+          },
+          "bom_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The BOM that it is made with",
+            "title": "Bom Id"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "number": {
+            "description": "2.1: the first part of the second one",
+            "title": "Number",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "made",
+              "purchased"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "level",
+          "item_id",
+          "item_code",
+          "item_name",
+          "source",
+          "unit_name",
+          "quantity",
+          "bom_id",
+          "bom_code"
+        ],
+        "title": "TreeRow",
         "type": "object"
       },
       "UnitChange": {
@@ -3247,6 +4562,41 @@
         "title": "VendorSummary",
         "type": "object"
       },
+      "VersionSummary": {
+        "properties": {
+          "actor_kind": {
+            "$ref": "#/components/schemas/ActorKind"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "at",
+          "actor_kind",
+          "actor_name"
+        ],
+        "title": "VersionSummary",
+        "type": "object"
+      },
       "VisitLink": {
         "properties": {
           "link": {
@@ -3259,6 +4609,104 @@
           "link"
         ],
         "title": "VisitLink",
+        "type": "object"
+      },
+      "WorkCenter": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "hourly_rate": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for people who may not see costs",
+            "title": "Hourly Rate"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "wait: time without a machine, like drying",
+            "enum": [
+              "work",
+              "wait"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "version"
+        ],
+        "title": "WorkCenter",
+        "type": "object"
+      },
+      "WorkCenterChange": {
+        "properties": {
+          "code": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "hourly_rate": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hourly Rate"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "wait"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "WorkCenterChange",
         "type": "object"
       }
     }
@@ -4098,6 +5546,782 @@
         "summary": "Start Visit",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/boms": {
+      "get": {
+        "operationId": "listBoms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "item_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Part Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Deleted",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "-name: descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "-name: descending",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "BR-GEN-012",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "BR-GEN-012",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RecipeInList_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Boms",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "post": {
+        "operationId": "createBom",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Bom",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/replace-part": {
+      "post": {
+        "operationId": "replacePart",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartReplacement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Replaced"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Part",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/{bom_id}": {
+      "delete": {
+        "operationId": "deleteBom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Bom",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "get": {
+        "operationId": "getBom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Bom",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "patch": {
+        "operationId": "updateBom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Bom",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/{bom_id}/restore": {
+      "post": {
+        "operationId": "restoreBom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Bom",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/{bom_id}/tree": {
+      "get": {
+        "operationId": "getBomTree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": true,
+            "schema": {
+              "examples": [
+                "12.5"
+              ],
+              "pattern": "^[0-9]+(\\.[0-9]+)?$",
+              "title": "Quantity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Bom Tree",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/{bom_id}/versions": {
+      "get": {
+        "operationId": "listBomVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VersionSummary"
+                  },
+                  "title": "Response Listbomversions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Bom Versions",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/boms/{bom_id}/versions/{number}": {
+      "get": {
+        "operationId": "getBomVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 2000000000,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Bom Version",
+        "tags": [
+          "recipes"
         ]
       }
     },
@@ -6205,6 +8429,634 @@
         ]
       }
     },
+    "/api/v1/routings": {
+      "get": {
+        "operationId": "listRoutings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "item_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Deleted",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "-name: descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "-name: descending",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "BR-GEN-012",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "BR-GEN-012",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RecipeInList_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Routings",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "post": {
+        "operationId": "createRouting",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRouting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Routing",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/routings/{routing_id}": {
+      "delete": {
+        "operationId": "deleteRouting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Routing",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "get": {
+        "operationId": "getRouting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Routing",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "patch": {
+        "operationId": "updateRouting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Routing",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/routings/{routing_id}/restore": {
+      "post": {
+        "operationId": "restoreRouting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Routing",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/routings/{routing_id}/versions": {
+      "get": {
+        "operationId": "listRoutingVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VersionSummary"
+                  },
+                  "title": "Response Listroutingversions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Routing Versions",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/routings/{routing_id}/versions/{number}": {
+      "get": {
+        "operationId": "getRoutingVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 2000000000,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Routing Version",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
     "/api/v1/units": {
       "get": {
         "operationId": "listUnits",
@@ -7081,6 +9933,284 @@
           "purchasing"
         ]
       }
+    },
+    "/api/v1/work-centers": {
+      "get": {
+        "operationId": "listWorkCenters",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkCenter"
+                  },
+                  "title": "Response Listworkcenters",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Work Centers",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "post": {
+        "operationId": "createWorkCenter",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWorkCenter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCenter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Work Center",
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/api/v1/work-centers/{center_id}": {
+      "delete": {
+        "operationId": "deleteWorkCenter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "center_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Center Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Work Center",
+        "tags": [
+          "recipes"
+        ]
+      },
+      "patch": {
+        "operationId": "updateWorkCenter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "center_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Center Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCenterChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCenter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Work Center",
+        "tags": [
+          "recipes"
+        ]
+      }
     }
   },
   "x-message-keys": [
@@ -7090,8 +10220,10 @@
     "error.already_member",
     "error.barcode_check_digit",
     "error.barcode_taken",
+    "error.bom_loop",
     "error.company_required",
     "error.conflict",
+    "error.conversion_in_use",
     "error.conversion_twice",
     "error.cross_site",
     "error.currency_in_use",
@@ -7114,6 +10246,7 @@
     "error.number_taken",
     "error.number_used",
     "error.other_account",
+    "error.other_unit",
     "error.own_role",
     "error.password.common",
     "error.password.length",
@@ -7126,7 +10259,10 @@
     "error.tax_id_check_digit",
     "error.too_many",
     "error.too_many_attempts",
+    "error.too_small",
     "error.unit_in_use",
+    "error.unknown_unit",
+    "error.uses_deleted",
     "error.validation",
     "error.version_conflict",
     "error.version_required",
@@ -7134,6 +10270,12 @@
     "error.wrong_password"
   ],
   "x-permissions": {
+    "boms": [
+      "read",
+      "create",
+      "update",
+      "delete"
+    ],
     "costs": [
       "read",
       "update"
@@ -7160,11 +10302,23 @@
       "update",
       "delete"
     ],
+    "routings": [
+      "read",
+      "create",
+      "update",
+      "delete"
+    ],
     "settings": [
       "read",
       "update"
     ],
     "vendors": [
+      "read",
+      "create",
+      "update",
+      "delete"
+    ],
+    "work_centers": [
       "read",
       "create",
       "update",

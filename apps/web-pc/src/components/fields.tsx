@@ -67,19 +67,37 @@ export function CountryField({ name, label }: { name: string; label: string }) {
   );
 }
 
-/** Chooses a record of a list that may be long: the server searches while somebody types. */
-export function RecordField<T extends { id: string; code: string; name: string }>(props: {
+interface Choice {
+  id: string;
+  code: string;
   name: string;
-  label: string;
+}
+
+/** Chooses a record of a list that may be long: the server searches while somebody types. */
+export function RecordSelect<T extends Choice>(props: {
+  /** Read out where no label stands above it. */
+  label?: string;
   queryKey: string[];
   /** The first ones that `q` finds. */
   find: (q?: string) => Promise<T[]>;
-  onChosen: (record: T) => void;
+  /** The one that is chosen at the beginning. */
+  record?: Choice;
+  onChosen?: (record: T) => void;
+  allowClear?: boolean;
+  disabled?: boolean;
+  placeholder?: string;
+  // from Form.Item
+  id?: string;
+  value?: string;
+  onChange?: (id?: string) => void;
 }) {
+  const { record, value, onChange, onChosen } = props;
   const t = useT();
+  const errorText = useErrorText();
+  const [opened, setOpened] = useState(false);
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [chosen, setChosen] = useState<{ value: string; label: string }>();
+  const [chosen, setChosen] = useState<Choice | undefined>(record);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
@@ -87,40 +105,70 @@ export function RecordField<T extends { id: string; code: string; name: string }
   const found = useQuery({
     queryKey: [...props.queryKey, "choice", q],
     queryFn: () => props.find(q || undefined),
+    enabled: opened, // a page may have many of them
   });
-  const errorText = useErrorText();
   // Never the answer to what was typed before: Enter would choose the first of it.
   const searching = found.isPending || typed.trim() !== q;
   const records = searching ? [] : (found.data ?? []);
-  const options = records.map(({ id, code, name }) => ({
-    value: id,
-    label: `${code} ${name}`,
-  }));
+  const option = ({ id, code, name }: Choice) => ({ value: id, label: `${code} ${name}` });
+  const options = records.map(option);
   // Without it the field would show an ID as soon as the list has other records.
-  if (chosen && !typed && !options.some(({ value }) => value === chosen.value))
-    options.unshift(chosen);
+  const known = [chosen, record].find((one) => one?.id === value);
+  if (known && !typed && !options.some((one) => one.value === known.id))
+    options.unshift(option(known));
+  return (
+    <Select
+      id={props.id}
+      aria-label={props.label}
+      placeholder={props.placeholder}
+      allowClear={props.allowClear}
+      {...(props.disabled && { disabled: true })}
+      value={value}
+      showSearch
+      filterOption={false}
+      onOpenChange={(open) => open && setOpened(true)}
+      onSearch={setTyped}
+      loading={opened && searching}
+      notFoundContent={
+        searching ? t("searching") : found.error ? errorText(found.error) : t("nothingFound")
+      }
+      onChange={(id?: string) => {
+        const one = records.find((candidate) => candidate.id === id);
+        if (one) {
+          setChosen(one);
+          onChosen?.(one);
+        }
+        onChange?.(id);
+      }}
+      options={options}
+    />
+  );
+}
+
+export function RecordField<T extends Choice>({
+  name,
+  label,
+  hideLabel,
+  ...select
+}: {
+  name: string | (string | number)[];
+  label: string;
+  /** Read out only, where the place of the field says what it is. */
+  hideLabel?: boolean;
+  queryKey: string[];
+  find: (q?: string) => Promise<T[]>;
+  record?: Choice;
+  onChosen?: (record: T) => void;
+}) {
+  const t = useT();
   return (
     <Form.Item
-      name={props.name}
-      label={props.label}
+      name={name}
+      label={hideLabel ? undefined : label}
       validateTrigger="onSubmit"
       rules={[{ required: true, message: t("required") }]}
     >
-      <Select
-        showSearch
-        filterOption={false}
-        onSearch={setTyped}
-        loading={searching}
-        notFoundContent={
-          searching ? t("searching") : found.error ? errorText(found.error) : t("nothingFound")
-        }
-        onSelect={(value: string, option) => {
-          setChosen(option);
-          const record = records.find(({ id }) => id === value);
-          if (record) props.onChosen(record);
-        }}
-        options={options}
-      />
+      <RecordSelect<T> {...select} label={hideLabel ? label : undefined} />
     </Form.Item>
   );
 }

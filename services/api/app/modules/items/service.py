@@ -5,7 +5,7 @@ save at the same moment. Only then `_refusal` looks up which record it is, to sa
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -29,6 +29,16 @@ from app.modules.items import repository
 from app.modules.items.models import Item, ItemGroup, Unit, UnitConversion
 
 type Database = async_sessionmaker[AsyncSession]
+
+# Of every module that uses items: names the records that keep one from being deleted.
+type UsersOf = Callable[[AsyncSession, uuid.UUID], Awaitable[list[str]]]
+_users_of: dict[str, UsersOf] = {}
+
+
+def ask_before_deleting(module: str, users_of: UsersOf) -> None:
+    """Later modules are not known here; `main.py` introduces them (DES-001 §3.2)."""
+    _users_of[module] = users_of
+
 
 # Other modules may join `Item` and `Unit` in their lists. All else goes through functions here.
 
@@ -134,6 +144,20 @@ async def find_item(db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False)
     return row[0] if row else None
 
 
+async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Item]:
+    """By ID, also deleted ones; nobody changes or deletes them until the end of the
+    transaction. Any number of transactions can hold an item at once."""
+    return {item.id: item for item in await repository.hold_items(db, ids)}
+
+
+async def names_of_units(
+    db: AsyncSession, ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[str]]:
+    """By ID: the name of the unit, then those of its conversions."""
+    names = {u.id: [u.name, *(c.name for c in cs)] for u, cs in await repository.list_units(db)}
+    return {unit_id: names[unit_id] for unit_id in ids}
+
+
 async def _item(db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False) -> ItemView:
     row = await repository.item_by_id(db, item_id, lock=lock)
     if row is None:
@@ -214,9 +238,13 @@ async def update_item(
 
 
 async def delete_item(database: Database, item_id: uuid.UUID, version: int) -> None:
-    """Every module that uses items will have its say here before."""
     async with database.begin() as db:
         item = (await _changeable(db, item_id, version)).item
+        # The row is locked: nobody begins to use the item meanwhile.
+        if users := [
+            name for users_of in _users_of.values() for name in await users_of(db, item_id)
+        ]:
+            raise in_use(users)
         item.deleted_at = func.now()
         await record(db, "delete", "item", item_id, _label(item))
 
@@ -254,6 +282,8 @@ async def _refusal(
             return wrong("unit_id")
         case str(name) if name.endswith("_item_id_unit_id"):  # of whichever table uses the item
             return AppError(409, "unit_in_use", "error.unit_in_use", ["unit_id"])
+        case str(name) if name.endswith("_unit_id_sub_unit"):
+            return AppError(409, "conversion_in_use", "error.conversion_in_use", ["conversions"])
         case "uq_unit_tenant_id_name":
             return AppError(409, "name_taken", "error.name_taken", ["name"])
         case _:

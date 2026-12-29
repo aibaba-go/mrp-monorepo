@@ -71,7 +71,12 @@ async def test_ac_iam_27_my_companies(api):
         ("B", "sales"),
     ]
     assert "members:delete" in companies[0]["permissions"]
-    assert companies[1]["permissions"] == ["items:read", "prices:read", "prices:update"]
+    assert companies[1]["permissions"] == [
+        "boms:read",
+        "items:read",
+        "prices:read",
+        "prices:update",
+    ]
 
 
 async def test_ac_iam_28_members_of_this_company_only(api):

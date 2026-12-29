@@ -35,18 +35,29 @@ _ITEMS = ["items:create", "items:delete", "items:read", "items:update"]
 _PRICES = ["prices:read", "prices:update"]
 _VENDORS = ["vendors:create", "vendors:delete", "vendors:read", "vendors:update"]
 _COSTS = ["costs:read", "costs:update"]
-_SEE_TERMS = ["vendors:read", "costs:read"]
+_RECIPES = [
+    f"{resource}:{action}"
+    for resource in ("boms", "routings", "work_centers")
+    for action in ("create", "delete", "read", "update")
+]
 # BR-IAM; every module adds the permissions of its data, and gives them to existing companies in
 # its migration.
 PRESET_ROLES: dict[str, list[str]] = {
     "administrator": [],  # has every permission, also future ones
-    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, *_VENDORS, *_COSTS, "settings:read"],
-    "sales": ["items:read", *_PRICES],
-    "engineering": [*_ITEMS, *_SEE_TERMS],
-    "planning": [*_ITEMS, *_SEE_TERMS],
-    "purchasing": ["items:create", "items:read", "items:update", *_VENDORS, *_COSTS],
-    "warehouse": ["items:read", "vendors:read"],
-    "viewer": [*_SEE_MEMBERS, "items:read", "vendors:read"],
+    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, *_RECIPES, *_VENDORS, *_COSTS, "settings:read"],
+    "sales": ["items:read", *_PRICES, "boms:read"],
+    "engineering": [*_ITEMS, *_RECIPES, "vendors:read", *_COSTS],
+    "planning": [*_ITEMS, *_RECIPES, "vendors:read", *_COSTS],
+    "purchasing": ["items:create", "items:read", "items:update", "boms:read", *_VENDORS, *_COSTS],
+    "warehouse": ["items:read", "boms:read", "vendors:read"],
+    "viewer": [
+        *_SEE_MEMBERS,
+        "items:read",
+        "boms:read",
+        "routings:read",
+        "work_centers:read",
+        "vendors:read",
+    ],
 }
 
 create_reset_token = accounts.create_reset_token

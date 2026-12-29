@@ -2,7 +2,7 @@
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import ColumnElement, Row, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,6 +43,14 @@ async def item_by_id(
     if lock:
         statement = statement.with_for_update(of=Item)
     return (await db.execute(statement)).one_or_none()
+
+
+async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> Sequence[Item]:
+    """In one order for everybody, so that two people never wait for each other. As they are
+    after waiting, also those that the transaction has read before."""
+    statement = select(Item).where(Item.id.in_(ids)).order_by(Item.id).with_for_update(read=True)
+    fresh = statement.execution_options(populate_existing=True)
+    return (await db.execute(fresh)).scalars().all()
 
 
 async def item_has_code(db: AsyncSession, code: str) -> bool:

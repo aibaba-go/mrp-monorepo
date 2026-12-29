@@ -16,12 +16,14 @@ import type { EditedRecord, RecordEditor } from "./useRecordEditor";
 
 /** The page around the fields of `useRecordEditor`: title, buttons, the form, and the dialogs. */
 export function RecordPage<
-  R extends EditedRecord & { code: string; name: string },
+  R extends EditedRecord & { code: string; name: string | null },
   V extends object,
 >(props: {
   editor: RecordEditor<R, V>;
   /** The beginning of its texts: "item.new", "item.save" … */
-  texts: "item" | "vendor";
+  texts: "item" | "vendor" | "bom" | "routing";
+  /** Where it may have no name of its own. */
+  nameOf?: (record: R) => string;
   tag?: ReactNode;
   /** Before "Delete". */
   actions?: ReactNode;
@@ -35,6 +37,7 @@ export function RecordPage<
   const { base, dialog, close, editable } = editor;
   const t = useT();
   const { can } = useCompany();
+  const name = base ? (props.nameOf?.(base) ?? base.name ?? "") : "";
 
   const differences = (theirs: R, mine: Record<string, unknown>): Difference[] => {
     const compared = props.compared ?? (editor.valuesOf as (record: R) => Record<string, unknown>);
@@ -51,7 +54,7 @@ export function RecordPage<
     <>
       {editor.unsavedDialog}
       <PageHeader
-        title={base ? `${base.code} ${base.name}` : t(`${texts}.new`)}
+        title={base ? `${base.code} ${name}` : t(`${texts}.new`)}
         tag={
           base && (
             <>
@@ -115,7 +118,7 @@ export function RecordPage<
       </Form>
       {dialog?.kind === "delete" && (
         <ConfirmDialog
-          title={t(`${texts}.delete.title`, { name: base!.name })}
+          title={t(`${texts}.delete.title`, { name })}
           action={t(`${texts}.delete`)}
           danger
           onConfirm={editor.remove}

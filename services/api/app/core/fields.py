@@ -16,6 +16,35 @@ from pydantic import (
 
 PRINTABLE = r"^[^\x00-\x1f\x7f]+$"  # one line
 
+
+def _line(longest: int) -> StringConstraints:
+    return StringConstraints(
+        strip_whitespace=True, max_length=longest, pattern=r"^[^\x00-\x1f\x7f]*$"
+    )
+
+
+def _or_nothing(value: str) -> str | None:
+    return value or None
+
+
+Code = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=PRINTABLE)
+]
+# One line that may be empty, which counts as none.
+Line20 = Annotated[str, _line(20), AfterValidator(_or_nothing)]
+Line50 = Annotated[str, _line(50), AfterValidator(_or_nothing)]
+Line100 = Annotated[str, _line(100), AfterValidator(_or_nothing)]
+Line200 = Annotated[str, _line(200), AfterValidator(_or_nothing)]
+Line300 = Annotated[str, _line(300), AfterValidator(_or_nothing)]
+Line500 = Annotated[str, _line(500), AfterValidator(_or_nothing)]
+Notes = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=5000, pattern=r"^[^\x00]*$"),
+    AfterValidator(_or_nothing),
+]
+# The default of a field that was not sent and stays as it is; sending null is refused.
+LEFT_OUT: Any = None
+
 Email = Annotated[
     str,
     StringConstraints(

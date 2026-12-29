@@ -8,6 +8,7 @@ import { useRecordEditor, type EditedRecord } from "../../components/useRecordEd
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { PurchaseTermsOfItem } from "../purchasing";
+import { RecipesOfItem } from "../recipes";
 import {
   clean,
   CURRENCY,
@@ -201,6 +202,7 @@ export function ItemEditor(props: {
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 12 }} maxLength={5000} />
         </Form.Item>
       </RecordPage>
+      {base && <RecipesOfItem item={base} />}
       {base && can("vendors:read") && <PurchaseTermsOfItem item={base} />}
       {dialog?.kind === "activate" && (
         <ConfirmDialog

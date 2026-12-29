@@ -50,6 +50,7 @@ const identity = {
 };
 const items = () => import("../features/items");
 const purchasing = () => import("../features/purchasing");
+const recipes = () => import("../features/recipes");
 
 /** With the same permissions as in layout/menu.ts. */
 const companyPages: RouteObject[] = [
@@ -58,6 +59,13 @@ const companyPages: RouteObject[] = [
   guarded("items/groups", "items:read", async () => (await items()).GroupsPage),
   guarded("items/units", "items:read", async () => (await items()).UnitsPage),
   guarded("items/:itemId", "items:read", async () => (await items()).ItemPage),
+  guarded("boms", "boms:read", async () => (await recipes()).BomsPage),
+  guarded("boms/new", "boms:create", async () => (await recipes()).NewBomPage),
+  guarded("boms/:recipeId", "boms:read", async () => (await recipes()).BomPage),
+  guarded("routings", "routings:read", async () => (await recipes()).RoutingsPage),
+  guarded("routings/new", "routings:create", async () => (await recipes()).NewRoutingPage),
+  guarded("routings/:recipeId", "routings:read", async () => (await recipes()).RoutingPage),
+  guarded("work-centers", "work_centers:read", async () => (await recipes()).WorkCentersPage),
   guarded("vendors", "vendors:read", async () => (await purchasing()).VendorsPage),
   guarded("vendors/new", "vendors:create", async () => (await purchasing()).NewVendorPage),
   guarded("vendors/:vendorId", "vendors:read", async () => (await purchasing()).VendorPage),

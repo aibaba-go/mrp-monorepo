@@ -17,6 +17,7 @@ import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
+import { RECIPE_FIELDS } from "../recipes";
 import "./LogPage.css";
 
 type Entry = components["schemas"]["LogEntry"];
@@ -40,6 +41,9 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   item: { label: "log.kind.item", needs: "items:read" },
   item_group: { label: "log.kind.item_group", needs: "items:read" },
   unit: { label: "log.kind.unit", needs: "items:read" },
+  bom: { label: "log.kind.bom", needs: "boms:read" },
+  routing: { label: "log.kind.routing", needs: "routings:read" },
+  work_center: { label: "center", needs: "work_centers:read" },
   vendor: { label: "vendor", needs: "vendors:read" },
   purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
@@ -53,6 +57,7 @@ const FIELDS: Record<string, TextKey> = {
   ...ITEM_FIELDS,
   ...VENDOR_FIELDS,
   ...TERM_FIELDS,
+  ...RECIPE_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -71,6 +76,7 @@ const CODES: Record<string, string> = {
   source: "item.source",
   state: "item.state",
   payment_from: "vendor.paymentFrom",
+  kind: "center.kind",
 };
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
