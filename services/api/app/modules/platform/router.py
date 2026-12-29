@@ -106,7 +106,10 @@ async def _deliver(request: Request, email: str, company: str, token: str) -> In
 async def create_company(
     body: CreateCompanyRequest, request: Request, auth: AuthDb
 ) -> CreatedCompany:
-    company_id, token = await service.create_company(auth, body.name, body.administrator_email)
+    set_up = request.app.state.set_up_company
+    company_id, token = await service.create_company(
+        auth, body.name, body.administrator_email, set_up
+    )
     invitation = await _deliver(request, body.administrator_email, body.name, token)
     return CreatedCompany(id=company_id, invitation=invitation)
 

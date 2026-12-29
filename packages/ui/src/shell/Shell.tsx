@@ -159,11 +159,15 @@ export function Shell(props: ShellProps) {
   );
 }
 
-/** Title and actions of a page inside the frame. */
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+/** Title and actions of a page inside the frame; `tag` is a state of the record. */
+export function PageHeader(props: { title: string; tag?: ReactNode; actions?: ReactNode }) {
+  const { title, tag, actions } = props;
   return (
     <div className="page-header">
-      <h1 className="page-header__title">{title}</h1>
+      <div className="page-header__name">
+        <h1 className="page-header__title">{title}</h1>
+        {tag}
+      </div>
       {actions}
     </div>
   );

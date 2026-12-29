@@ -1,12 +1,21 @@
 import { call, type components } from "@mrp/api-client";
-import { DataList, PageHeader, useListState, useMoment } from "@mrp/ui";
+import {
+  DataList,
+  known,
+  ListFilters,
+  PageHeader,
+  SearchField,
+  useListState,
+  useMoment,
+} from "@mrp/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button, Input, Select } from "antd";
+import { Input, Select } from "antd";
 import { useState } from "react";
 
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
+import { ITEM_FIELDS } from "../items";
 import "./LogPage.css";
 
 type Entry = components["schemas"]["LogEntry"];
@@ -17,6 +26,7 @@ const ACTIONS: Record<Entry["action"], TextKey> = {
   update: "log.update",
   status: "log.status",
   delete: "log.delete",
+  restore: "log.restore",
   sign_in: "log.sign_in",
   sign_out: "log.sign_out",
   password: "log.password",
@@ -26,13 +36,18 @@ const ACTIONS: Record<Entry["action"], TextKey> = {
 };
 /** With the right that somebody needs to see entries of this kind. */
 const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
+  item: { label: "log.kind.item", needs: "items:read" },
+  item_group: { label: "log.kind.item_group", needs: "items:read" },
+  unit: { label: "log.kind.unit", needs: "items:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
   role: { label: "log.kind.role", needs: "roles:read" },
   account: { label: "log.kind.account", needs: "members:read" },
   company: { label: "log.kind.company", needs: "members:read" },
+  number_series: { label: "log.kind.number_series", needs: "settings:read" },
 };
 const FIELDS: Record<string, TextKey> = {
+  ...ITEM_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -40,12 +55,15 @@ const FIELDS: Record<string, TextKey> = {
   password: "log.field.password",
   link: "log.field.link",
   last_action: "log.field.last_action",
+  prefix: "numbers.prefix",
+  width: "numbers.width",
+  next_number: "numbers.next",
+  conversions: "units.conversions",
 };
+/** Fields whose values are codes, with the beginning of their texts. */
+const CODES: Record<string, string> = { status: "status", source: "item.source", state: "item.state" };
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
-/** Somebody can write anything into an address. */
-const known = <K extends string>(all: Record<K, unknown>, value?: string): K | undefined =>
-  value && value in all ? (value as K) : undefined;
 
 /** PG-IAM-08: who did what (FR-IAM-22). */
 export function LogPage() {
@@ -75,8 +93,8 @@ export function LogPage() {
   return (
     <>
       <PageHeader title={t("log")} />
-      <div className="log-filters" role="search">
-        <SearchField key={filters.q} value={filters.q} onSearch={(q) => filter({ q })} />
+      <ListFilters state={state}>
+        <SearchField label={t("log.search")} value={filters.q} onSearch={(q) => filter({ q })} />
         <Select
           allowClear
           showSearch
@@ -116,8 +134,7 @@ export function LogPage() {
             />
           </label>
         ))}
-        {state.filtered && <Button onClick={state.clear}>{t("log.clear")}</Button>}
-      </div>
+      </ListFilters>
       <DataList<Entry>
         query={log}
         state={state}
@@ -133,7 +150,11 @@ export function LogPage() {
           {
             title: t("log.record"),
             render: (_, { record_kind, record_name }) =>
-              `${t(KINDS[record_kind].label)}: ${text("name", record_name)}`,
+              `${t(KINDS[record_kind].label)}: ${
+                record_kind === "number_series"
+                  ? t(`numbers.${record_name}` as TextKey)
+                  : text("name", record_name)
+              }`,
           },
           {
             title: t("log.changes"),
@@ -148,27 +169,6 @@ export function LogPage() {
         ]}
       />
     </>
-  );
-}
-
-/** Searches with Enter or when the field is left, not with every letter. */
-function SearchField(props: { value?: string; onSearch: (q?: string) => void }) {
-  const t = useT();
-  const { value = "", onSearch } = props;
-  const [typed, setTyped] = useState(value);
-  const search = () => typed.trim() !== value && onSearch(typed.trim() || undefined);
-  return (
-    <Input
-      type="search"
-      aria-label={t("log.search")}
-      placeholder={t("log.search")}
-      title={t("log.searchHint")}
-      maxLength={200}
-      value={typed}
-      onChange={(event) => setTyped(event.target.value)}
-      onPressEnter={search}
-      onBlur={search}
-    />
   );
 }
 
@@ -195,10 +195,11 @@ function useValueText() {
   const t = useT();
   const moment = useMoment();
   const single = (field: string, value: unknown): string => {
+    if (typeof value === "boolean") return t(value ? "yes" : "no");
     if (typeof value !== "string") return value == null ? "–" : String(value);
     if (value.startsWith("preset:")) return roleName(t, { name: null, preset: value.slice(7) });
     if (field === "last_action") return moment(value);
-    return field === "status" ? t(`status.${value}` as TextKey) : value;
+    return field in CODES ? t(`${CODES[field]}.${value}` as TextKey) : value;
   };
   return (field: string, value: unknown): string => {
     if (value === null) return t("log.changed");

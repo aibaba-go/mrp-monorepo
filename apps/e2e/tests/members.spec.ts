@@ -47,7 +47,7 @@ test("from opening a company to a member who may no longer enter", async ({ brow
 
   const bobs = await newPage(browser);
   await createAccount(bobs, forBob, bob);
-  await expect(bobs.getByText("Your role opens no pages yet")).toBeVisible();
+  await expect(bobs.getByRole("menuitem", { name: "Members" })).toHaveCount(0);
 
   await test.step("a new role shows after the next step, without signing in again", async () => {
     await office.reload();
@@ -272,7 +272,7 @@ test("AC-COM-05 two people edit the same role", async ({ browser }) => {
   await expect(first.getByText(/Ann saved this at/)).toBeVisible();
   await first.getByRole("button", { name: "Keep mine and save" }).click();
   await expect(
-    first.getByRole("row", { name: "Sellers Members and invitations: View" }),
+    first.getByRole("row", { name: /^Sellers .*Members and invitations: View/ }),
   ).toBeVisible();
 });
 

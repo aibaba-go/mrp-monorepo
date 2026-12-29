@@ -1,0 +1,9 @@
+.item-form {
+  max-width: 960px;
+}
+
+.item-form__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  column-gap: 32px;
+}

@@ -74,6 +74,24 @@ it("AC-IAM-60 shows who changed what, in words", async () => {
   expect(third).toHaveTextContent("Password: changed");
 });
 
+it("AC-ITM-23 shows items in words, and of a price only that it changed", async () => {
+  const changes = { selling_price: null, source: ["made", "purchased"], is_stocked: [true, false] };
+  setUp("", [
+    entry(1, { action: "update", record_kind: "item", record_name: "A00004 Table", changes }),
+    entry(2, { action: "restore", record_kind: "item", record_name: "made" }),
+    entry(3, { action: "update", record_kind: "number_series", record_name: "item", changes: { width: [5, 4] } }),
+  ]);
+  const [, first, second, third] = await screen.findAllByRole("row");
+  expect(first).toHaveTextContent("Item: A00004 Table");
+  expect(first).toHaveTextContent("Selling price: changed");
+  expect(first).toHaveTextContent("Source: Made here → Purchased");
+  expect(first).toHaveTextContent("Kept in stock: Yes → No");
+  expect(second).toHaveTextContent("Restored");
+  expect(second).toHaveTextContent("Item: made");
+  expect(third).toHaveTextContent("Numbers: Items");
+  expect(third).toHaveTextContent("Digits: 5 → 4");
+});
+
 it("AC-IAM-67 filters on the server", async () => {
   const { app, asked } = setUp("?page=2", Array.from({ length: 60 }, (_, n) => entry(n)));
   await screen.findByText("Role: Role 55");

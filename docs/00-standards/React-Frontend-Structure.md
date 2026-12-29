@@ -3,7 +3,7 @@ doc_id: STD-006
 title: "前端结构"
 type: standard
 status: active
-version: 1.2.0
+version: 1.3.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -44,8 +44,9 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 | 加载中、读取失败、重试 | `QueryView` |
 | 表单提交，出错说明显示在字段旁 | `useFormSubmit` 与 `ErrorAlert` |
 | 对话框，关闭后焦点回到原按钮 | `useDialog` 配合 `FormDialog`、`ConfirmDialog`、`LinkDialog` |
-| 分页列表，条件写在地址中 | `useListState` 与 `DataList` |
-| 两人同时修改 | `conflictIn` 与 `ConflictDialog`，写法见 `RoleEditor` |
+| 分页列表，条件与排序写在地址中 | `useListState`、`ListFilters`、`SearchField` 与 `DataList` |
+| 数量与金额 | 输入用 `DecimalField`，显示用 `useDecimal`；金额至少 2 位小数 |
+| 两人同时修改 | `conflictIn` 与 `ConflictDialog`，写法见 `ItemEditor` |
 | 新建时的提交编号 | `useSubmissionKey` |
 | 时间 | `useMoment`、`useDay`；不用浏览器自己的格式，泰文下会显示佛历 |
 | 离开前提醒未保存 | `useUnsaved`（`FormDialog` 已包含） |
@@ -70,6 +71,7 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.3.0 | 2026-12-29 | 增加列表筛选、排序与数值的组件（FR-ITM-01、14） |
 | 1.2.0 | 2026-12-29 | 增加列表、冲突与提交编号的组件（FR-COM-01、11、FR-PLAT-21） |
 | 1.1.0 | 2026-12-29 | 目录与共享组件改为实际做法；翻译可以后补；不做定时刷新（FR-COM-16～22） |
 | 1.0.0 | 2026-12-27 | 初版 |

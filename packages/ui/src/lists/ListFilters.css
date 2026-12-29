@@ -1,0 +1,15 @@
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.list-filters > .ant-select {
+  width: 160px;
+}
+
+.list-filters > .ant-input {
+  width: 220px;
+}

@@ -31,16 +31,19 @@ logger = logging.getLogger("app.identity")
 type Database = async_sessionmaker[AsyncSession]
 
 _SEE_MEMBERS = ["members:read", "roles:read"]
-# BR-IAM; the permissions of business data come with each module.
+_ITEMS = ["items:create", "items:delete", "items:read", "items:update"]
+_PRICES = ["prices:read", "prices:update"]
+# BR-IAM; every module adds the permissions of its data, and gives them to existing companies in
+# its migration.
 PRESET_ROLES: dict[str, list[str]] = {
     "administrator": [],  # has every permission, also future ones
-    "manager": _SEE_MEMBERS,
-    "sales": [],
-    "engineering": [],
-    "planning": [],
-    "purchasing": [],
-    "warehouse": [],
-    "viewer": _SEE_MEMBERS,
+    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, "settings:read"],
+    "sales": ["items:read", *_PRICES],
+    "engineering": _ITEMS,
+    "planning": _ITEMS,
+    "purchasing": ["items:create", "items:read", "items:update"],
+    "warehouse": ["items:read"],
+    "viewer": [*_SEE_MEMBERS, "items:read"],
 }
 
 create_reset_token = accounts.create_reset_token

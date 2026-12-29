@@ -52,7 +52,7 @@ class Page[T](BaseModel):
 
 async def read_page(
     db: AsyncSession,
-    statement: Select[Any],
+    statement: Select[*tuple[Any, ...]],
     query: ListQuery,
     *,
     sortable: Mapping[str, Column],

@@ -397,6 +397,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/item-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Groups */
+        get: operations["listItemGroups"];
+        put?: never;
+        /** Create Group */
+        post: operations["createItemGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/item-groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Group */
+        delete: operations["deleteItemGroup"];
+        options?: never;
+        head?: never;
+        /** Update Group */
+        patch: operations["updateItemGroup"];
+        trace?: never;
+    };
+    "/api/v1/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["listItems"];
+        put?: never;
+        /** Create Item */
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Item */
+        get: operations["getItem"];
+        put?: never;
+        post?: never;
+        /** Delete Item */
+        delete: operations["deleteItem"];
+        options?: never;
+        head?: never;
+        /** Update Item */
+        patch: operations["updateItem"];
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Item */
+        post: operations["restoreItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -467,6 +557,40 @@ export interface paths {
         patch: operations["updateMember"];
         trace?: never;
     };
+    "/api/v1/number-series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Series */
+        get: operations["listNumberSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/number-series/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Series */
+        patch: operations["updateNumberSeries"];
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -523,6 +647,42 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/api/v1/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Units */
+        get: operations["listUnits"];
+        put?: never;
+        /** Create Unit */
+        post: operations["createUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Unit */
+        delete: operations["deleteUnit"];
+        options?: never;
+        head?: never;
+        /** Update Unit */
+        patch: operations["updateUnit"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -545,7 +705,7 @@ export interface components {
             company_id: string;
         };
         /** @enum {string} */
-        Action: "create" | "update" | "delete" | "status" | "sign_in" | "sign_out" | "password" | "password_link" | "visit" | "visit_end";
+        Action: "create" | "update" | "delete" | "restore" | "status" | "sign_in" | "sign_out" | "password" | "password_link" | "visit" | "visit_end";
         /** AdministratorRequest */
         AdministratorRequest: {
             /** Email */
@@ -587,6 +747,17 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** Conversion */
+        Conversion: {
+            /** Name */
+            name: string;
+            /**
+             * Quantity
+             * @description So many are 1 of the unit: 1 l = 1000 ml
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** CreateCompanyRequest */
         CreateCompanyRequest: {
             /** Administrator Email */
@@ -602,6 +773,27 @@ export interface components {
              */
             id: string;
             invitation: components["schemas"]["InvitationLink"];
+        };
+        /** Group */
+        Group: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** GroupChange */
+        GroupChange: {
+            /** Code */
+            code?: string;
+            /** Name */
+            name?: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -648,6 +840,165 @@ export interface components {
              * Format: uuid
              */
             role_id: string;
+        };
+        /**
+         * ItemChange
+         * @description Only the fields that change.
+         */
+        ItemChange: {
+            /** Barcode */
+            barcode?: string | null;
+            /** Code */
+            code?: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id?: string;
+            /** Is Sellable */
+            is_sellable?: boolean;
+            /** Is Stocked */
+            is_stocked?: boolean;
+            /** Min Production Quantity */
+            min_production_quantity?: string | null;
+            /** Name */
+            name?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Reorder Point */
+            reorder_point?: string | null;
+            /** Selling Price */
+            selling_price?: string | null;
+            /** Separate Order */
+            separate_order?: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source?: "made" | "purchased";
+            /**
+             * State
+             * @enum {string}
+             */
+            state?: "draft" | "active";
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id?: string;
+        };
+        /** ItemDetails */
+        ItemDetails: {
+            /** Barcode */
+            barcode: string | null;
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Sellable */
+            is_sellable: boolean;
+            /** Is Stocked */
+            is_stocked: boolean;
+            /** Min Production Quantity */
+            min_production_quantity: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Reorder Point */
+            reorder_point: string | null;
+            /**
+             * Selling Price
+             * @description Left out for people who may not see prices
+             */
+            selling_price?: string | null;
+            /** Separate Order */
+            separate_order: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "made" | "purchased";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "active";
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /** ItemSummary */
+        ItemSummary: {
+            /** Barcode */
+            barcode: string | null;
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Sellable */
+            is_sellable: boolean;
+            /** Is Stocked */
+            is_stocked: boolean;
+            /** Name */
+            name: string;
+            /** Reorder Point */
+            reorder_point: string | null;
+            /**
+             * Selling Price
+             * @description Left out for people who may not see prices
+             */
+            selling_price?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "made" | "purchased";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "active";
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
         };
         /** LiveResponse */
         LiveResponse: {
@@ -756,6 +1107,117 @@ export interface components {
             permissions: string[];
             role: components["schemas"]["RoleSummary"];
         };
+        /** NewGroup */
+        NewGroup: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** NewItem */
+        NewItem: {
+            /** Barcode */
+            barcode?: string | null;
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Is Sellable
+             * @default true
+             */
+            is_sellable: boolean;
+            /**
+             * Is Stocked
+             * @default true
+             */
+            is_stocked: boolean;
+            /** Min Production Quantity */
+            min_production_quantity?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reorder Point
+             * @description Empty: not watched
+             */
+            reorder_point?: string | null;
+            /** Selling Price */
+            selling_price?: string | null;
+            /**
+             * Separate Order
+             * @default false
+             */
+            separate_order: boolean;
+            /**
+             * Source
+             * @default made
+             * @enum {string}
+             */
+            source: "made" | "purchased";
+            /**
+             * State
+             * @default active
+             * @enum {string}
+             */
+            state: "draft" | "active";
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** NewUnit */
+        NewUnit: {
+            /**
+             * Conversions
+             * @default []
+             */
+            conversions: components["schemas"]["Conversion"][];
+            /** Name */
+            name: string;
+        };
+        /** NumberSeries */
+        NumberSeries: {
+            /**
+             * Example
+             * @description What the next record gets
+             */
+            example: string;
+            /**
+             * Kind
+             * @description Kind of record
+             */
+            kind: string;
+            /** Next Number */
+            next_number: number;
+            /** Prefix */
+            prefix: string;
+            /** Width */
+            width: number;
+        };
+        /**
+         * NumberSeriesChange
+         * @description Only what changes: records may take numbers while somebody edits the prefix.
+         */
+        NumberSeriesChange: {
+            /** Next Number */
+            next_number?: number | null;
+            /** Prefix */
+            prefix?: string | null;
+            /** Width */
+            width?: number | null;
+        };
         /** OpenInvitation */
         OpenInvitation: {
             /** Company Name */
@@ -784,6 +1246,19 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /** Page[ItemSummary] */
+        Page_ItemSummary_: {
+            /** Items */
+            items: components["schemas"]["ItemSummary"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
         };
         /** Page[LogEntry] */
         Page_LogEntry_: {
@@ -826,7 +1301,7 @@ export interface components {
             version: string;
         };
         /** @enum {string} */
-        RecordKind: "account" | "company" | "invitation" | "member" | "role";
+        RecordKind: "account" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "role" | "unit";
         /** ResetLink */
         ResetLink: {
             /**
@@ -907,6 +1382,27 @@ export interface components {
              * Format: uuid
              */
             company_id: string;
+        };
+        /** UnitChange */
+        UnitChange: {
+            /** Conversions */
+            conversions?: components["schemas"]["Conversion"][];
+            /** Name */
+            name?: string;
+        };
+        /** UnitDetails */
+        UnitDetails: {
+            /** Conversions */
+            conversions: components["schemas"]["Conversion"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
         };
         /** UpdateMeRequest */
         UpdateMeRequest: {
@@ -1703,6 +2199,359 @@ export interface operations {
             };
         };
     };
+    listItemGroups: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createItemGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGroup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteItemGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateItemGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: {
+                group_id?: string | null;
+                source?: ("made" | "purchased") | null;
+                is_sellable?: boolean | null;
+                state?: ("draft" | "active") | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ItemSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -1884,6 +2733,74 @@ export interface operations {
             };
         };
     };
+    listNumberSeries: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateNumberSeries: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberSeriesChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listRoles: {
         parameters: {
             query?: never;
@@ -2039,6 +2956,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listUnits: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitDetails"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createUnit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUnit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteUnit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateUnit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitDetails"];
                 };
             };
             /** @description Validation Error */

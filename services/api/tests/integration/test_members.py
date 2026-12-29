@@ -71,7 +71,7 @@ async def test_ac_iam_27_my_companies(api):
         ("B", "sales"),
     ]
     assert "members:delete" in companies[0]["permissions"]
-    assert companies[1]["permissions"] == []
+    assert companies[1]["permissions"] == ["items:read", "prices:read", "prices:update"]
 
 
 async def test_ac_iam_28_members_of_this_company_only(api):
@@ -209,6 +209,7 @@ async def test_ac_iam_36_no_more_rights_than_own(api):
     ]
     own = await custom_role(ann, a, "Office", rights)
     other = await custom_role(ann, a, "Helpers", ["members:read"])
+    fewer = await custom_role(ann, a, "Trainees", [])
     bob = await api.add(a, ann, BOB, own)
     await api.add(a, ann, EVE, other)
     ids = {email: await api.member_id(a, ann, email) for email in (ANN, BOB, EVE)}
@@ -227,7 +228,7 @@ async def test_ac_iam_36_no_more_rights_than_own(api):
         assert code_of(await bob.inside(a, method, path, body)) == (403, code), path
     assert ((await ann.inside(a, "GET", "/members")).json(), await _roles(ann, a)) == before
     # what is within the own rights works
-    moved = await bob.inside(a, "PATCH", f"/members/{ids[EVE]}", {"role_id": a.roles["sales"]})
+    moved = await bob.inside(a, "PATCH", f"/members/{ids[EVE]}", {"role_id": fewer})
     assert moved.status_code == 200
 
 
@@ -324,11 +325,11 @@ async def assignable(person, company) -> list[str]:
 async def test_ac_iam_56_assignable_roles_without_seeing_roles(api):
     company, ann = await api.company("A", ANN)
     await custom_role(ann, company, "Remover", ["members:delete"])
+    await custom_role(ann, company, "Trainee", [])
     inviter = await custom_role(ann, company, "Inviter", ["members:create"])
     bob = await api.add(company, ann, BOB, inviter)
     found = await assignable(bob, company)
-    assert "Inviter" in found and "sales" in found
-    assert "administrator" not in found and "Remover" not in found
+    assert found == ["Inviter", "Trainee"]  # and none that may do more
     assert code_of(await bob.inside(company, "GET", "/roles")) == FORBIDDEN
     # exactly these are accepted in an invitation
     for role in (await ann.inside(company, "GET", "/roles")).json():
@@ -344,7 +345,7 @@ async def test_ac_iam_57_assignable_roles_need_a_permission(api):
     assert code_of(await bob.inside(company, "GET", "/roles/assignable")) == FORBIDDEN
     changer = await custom_role(ann, company, "Changer", ["members:update"])
     eve = await api.add(company, ann, EVE, changer)
-    assert "sales" in await assignable(eve, company)
+    assert await assignable(eve, company) == ["Changer"]
 
 
 async def test_ac_iam_58_assignable_roles_of_this_company_only(api):

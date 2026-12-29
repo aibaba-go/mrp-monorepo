@@ -5,7 +5,7 @@ company: that waits for the record of who saw and changed what (FR-ADM-05).
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -33,6 +33,7 @@ from app.modules.platform import repository
 from app.modules.platform.models import OPERATOR_SESSIONS, SUPPORT_VISITS, Operator, SupportVisit
 
 type Database = async_sessionmaker[AsyncSession]
+type SetUp = Callable[[AsyncSession, uuid.UUID], Awaitable[None]]
 send_invitation = identity.send_invitation
 
 MIN_PASSWORD_LENGTH = 12
@@ -155,14 +156,18 @@ async def list_companies(auth: Database) -> Sequence[CompanyView]:
         ]
 
 
-async def create_company(auth: Database, name: str, email: str) -> tuple[uuid.UUID, str]:
-    """(company, secret of the administrator's link); everything or nothing (AC-ADM-06)."""
+async def create_company(
+    auth: Database, name: str, email: str, set_up: SetUp
+) -> tuple[uuid.UUID, str]:
+    """(company, secret of the administrator's link); everything or nothing (AC-ADM-06). `set_up`
+    adds what a company starts with; it comes from later modules, which `main.py` knows."""
     async with auth.begin() as db:
         tenant = Tenant(name=name)
         db.add(tenant)
         await db.flush()
         await record(db, "create", "company", tenant.id, name, tenant_id=tenant.id)
         await identity.set_up_company(db, tenant.id)
+        await set_up(db, tenant.id)
         return tenant.id, await identity.invite_first_administrator(db, tenant.id, email)
 
 

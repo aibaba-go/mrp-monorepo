@@ -4,26 +4,36 @@ export const MESSAGE_KEYS = [
   "error.administrator_role",
   "error.already_invited",
   "error.already_member",
+  "error.barcode_check_digit",
+  "error.barcode_taken",
   "error.company_required",
   "error.conflict",
+  "error.conversion_twice",
   "error.cross_site",
   "error.email_unavailable",
   "error.forbidden",
   "error.http",
+  "error.in_use",
+  "error.in_use_by_deleted",
   "error.internal",
   "error.invalid_credentials",
+  "error.item_not_draft",
   "error.last_administrator",
   "error.link_invalid",
   "error.method_not_allowed",
   "error.more_rights_than_own",
   "error.name_taken",
+  "error.not_applicable",
   "error.not_found",
   "error.not_signed_in",
+  "error.number_taken",
+  "error.number_used",
   "error.other_account",
   "error.own_role",
   "error.password.common",
   "error.password.length",
   "error.password.same_as_name",
+  "error.record_deleted",
   "error.role_in_use",
   "error.sign_in_first",
   "error.submission_required",
@@ -36,16 +46,30 @@ export const MESSAGE_KEYS = [
   "error.wrong_password"
 ] as const;
 export const RESOURCES = {
+  "items": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
   "members": [
     "read",
     "create",
     "update",
     "delete"
   ],
+  "prices": [
+    "read",
+    "update"
+  ],
   "roles": [
     "read",
     "create",
     "update",
     "delete"
+  ],
+  "settings": [
+    "read",
+    "update"
   ]
 } as const;

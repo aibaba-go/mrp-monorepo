@@ -14,11 +14,15 @@ export interface DataPage<T> {
   more: boolean;
 }
 
+const orderOf = (key: string, sort?: string) =>
+  sort === key ? "ascend" : sort === `-${key}` ? "descend" : null;
+
 /** A list that the server pages, for queries with `placeholderData: keepPreviousData`. */
 export function DataList<T extends { id: string }>(props: {
   query: UseQueryResult<DataPage<T>, Error>;
   state: ListState;
-  columns: TableProps<T>["columns"];
+  /** One with `sorter: true` is sorted by the server; its `key` is the name for that. */
+  columns: NonNullable<TableProps<T>["columns"]>;
   /** While there is nothing at all, not only nothing for the filters. */
   empty: string;
 }) {
@@ -33,7 +37,14 @@ export function DataList<T extends { id: string }>(props: {
         <Table<T>
           rowKey="id"
           dataSource={items}
-          columns={columns}
+          columns={columns.map((column) =>
+            column.sorter ? { ...column, sortOrder: orderOf(String(column.key), state.sort) } : column,
+          )}
+          onChange={(_pagination, _filters, sorter, { action }) => {
+            if (action !== "sort" || Array.isArray(sorter)) return;
+            const { order, columnKey } = sorter;
+            state.sortBy(order ? `${order === "descend" ? "-" : ""}${String(columnKey)}` : undefined);
+          }}
           loading={query.isPlaceholderData}
           locale={{
             emptyText: total > 0 ? (

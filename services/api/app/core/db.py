@@ -10,6 +10,7 @@ from typing import Any
 
 from sqlalchemy import MetaData, event, text
 from sqlalchemy.engine import URL, Connection
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -95,6 +96,12 @@ def create_engine(
     if check_account:
         event.listen(engine.sync_engine, "connect", _refuse_powerful_account)
     return engine
+
+
+def broken_constraint(error: IntegrityError) -> str | None:
+    """The name of the constraint that a statement has violated."""
+    cause = error.orig.__cause__ if error.orig else None
+    return getattr(cause, "constraint_name", None)
 
 
 class CompanySession(Session):

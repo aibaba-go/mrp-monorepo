@@ -256,6 +256,22 @@ async def test_used_numbers_never_come_back(db, demo, orders):
         assert await create(db) == "C00005"
 
 
+async def test_going_back_to_an_earlier_prefix(db, demo, orders):
+    with company_scope(demo.a):
+        for _ in range(5):
+            await create(db)
+        async with db.begin() as session:
+            await session.execute(text("DELETE FROM mrp.demo_item"))
+            await change_series(session, "demo", "X", next_number=1)
+        assert await create(db) == "X00001"
+        with pytest.raises(AppError):
+            async with db.begin() as session:
+                await change_series(session, "demo", "CO", next_number=1)
+        async with db.begin() as session:
+            await change_series(session, "demo", "CO")
+        assert await create(db) == "CO00006"
+
+
 async def test_a_number_can_outgrow_its_width(db, demo, orders):
     with company_scope(demo.a):
         async with db.begin() as session:

@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const MANUAL = {
+  "AC-ITM-20": "measured by hand; recorded in verification.md",
   "AC-PLAT-21": "needs GitHub and the test server; recorded in verification.md",
   "AC-PLAT-26": "needs the test server; recorded in verification.md",
   "AC-PLAT-30": "timed by hand on a fresh clone; recorded in verification.md",
