@@ -305,7 +305,7 @@ it("what depends on the vendor is read again after a save", async () => {
   await waitFor(() => expect(backend.count("GET /vendors/wood/purchase-terms")).toBe(2));
 });
 
-it("AC-COM-07 leaving with a dialog open asks about the form below as well", async () => {
+it("AC-COM-30 leaving with a dialog open asks about the form below as well", async () => {
   setUp("/items/top");
   await type("Name", "Desk top");
   await press("New purchase terms");
