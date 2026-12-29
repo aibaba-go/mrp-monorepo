@@ -13,7 +13,7 @@
 
 ## 用真实存储桶验证（本机，`database-backup-erp`，目录 `mrp/stack-local`）
 
-`OSS_ENV_FILE=<文件> bash scripts/tests/stack.sh up`，31 项通过：
+`OSS_ENV_FILE=<文件> bash scripts/tests/stack.sh up`，修正自查问题之后重跑，31 项通过：
 
 - 每日备份上传成功，两种备份都能恢复。
 - 恢复到误删前的时间点，被删除的数据还在，之后写入的不在。

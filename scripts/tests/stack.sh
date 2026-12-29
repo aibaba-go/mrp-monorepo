@@ -16,7 +16,8 @@ export HTTP_PORT="${HTTP_PORT:-18080}" HTTPS_PORT="${HTTPS_PORT:-18443}"
 version="${EXPECTED_VERSION:-$IMAGE_TAG}"
 
 if [ "${1:-}" = "down" ]; then
-  docker volume rm --force mrp-stack-restored >/dev/null
+  docker rm --force mrp-stack-restored >/dev/null 2>&1 || true # of a run that was stopped
+  docker volume rm --force mrp-stack-restored >/dev/null || true
   cd "$stack" && docker compose --profile tools down --volumes --remove-orphans
   exit
 fi
