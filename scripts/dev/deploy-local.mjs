@@ -53,7 +53,10 @@ function deploy(ref) {
   const build = (name, ...args) =>
     run("docker", ["build", "--quiet", "--tag", image(name), ...args], { cwd: source });
   console.log("[deploy] building images");
-  build("mrp-be-api", "--build-arg", `APP_VERSION=${commit}`, "services/api");
+  // where the usual server for Debian packages is slow: DEBIAN_MIRROR=http://…
+  const mirror = process.env.DEBIAN_MIRROR;
+  const fast = mirror ? ["--build-arg", `DEBIAN_MIRROR=${mirror}`] : [];
+  build("mrp-be-api", "--build-arg", `APP_VERSION=${commit}`, ...fast, "services/api");
   build("mrp-backup", "--file", "scripts/docker/backup.Dockerfile", "scripts/docker");
   for (const app of Object.keys(SITES)) {
     const file = "scripts/docker/frontend.Dockerfile";

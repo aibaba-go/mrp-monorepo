@@ -5,10 +5,11 @@ stays as it was, with the costs of that day. Locks are taken in one order: custo
 inquiry, quotation.
 """
 
+import re
 import uuid
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import timedelta
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import not_found
 from app.core.action_log import changed, record
-from app.core.clock import local_today
+from app.core.clock import ZONE, local_today, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, uses_deleted, wrong
 from app.core.fields import plain
@@ -27,11 +28,14 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import sales
+from app.integrations import pdf
 from app.modules.costing import service as costing
 from app.modules.crm import inquiries, repository
+from app.modules.crm import quotation_document as paper
 from app.modules.crm.managers import check_manager
 from app.modules.crm.models import (
     Customer,
+    CustomerAddress,
     Inquiry,
     Quotation,
     QuotationLine,
@@ -91,9 +95,12 @@ class VersionView:
     @property
     def sums(self) -> sales.Sums | None:
         """Only when it is clear which quantity of each line is meant (FR-INQ-10)."""
+        return self.sums_of(lambda line: [p for p in line.prices if p.chosen] or line.prices)
+
+    def sums_of(self, counts: Callable[[LineView], list[QuotationPrice]]) -> sales.Sums | None:
         amounts: list[Decimal] = []
         for line in self.lines:
-            counted = [one for one in line.prices if one.chosen] or line.prices
+            counted = counts(line)
             amount = self.amount(line, counted[0]) if len(counted) == 1 else None
             if amount is None:
                 return None
@@ -510,6 +517,7 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
                     price.without_routing = cost.without_routing
                     line.line.bom_id, line.line.bom_revision = cost.bom_id, cost.bom_revision
         draft.exchange_rate = rates.get(draft.currency)
+        draft.document = await _kept(db, view.quotation, view.customer, view)
         draft.status, draft.sent_at = "sent", func.now()
         for one in view.versions[1:]:
             if one.status == "sent":
@@ -517,6 +525,90 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
         if view.inquiry:
             await inquiries.follow(db, view.inquiry.id, ("new", "evaluating"), "quoted")
         return await _moved(db, view.quotation, before)
+
+
+async def _kept(
+    db: AsyncSession, quotation: Quotation, customer: Customer, view: QuotationView
+) -> dict[str, Any]:
+    """What the PDF says besides the version itself, all of which may change later."""
+    addresses = await repository.parts_of(db, CustomerAddress, customer.id)
+    billing = [one for one in addresses if one.kind == "billing"]
+    chosen = next((one for one in billing if one.is_default), None)
+    return {
+        "code": quotation.code,
+        "title": quotation.title,
+        "manager": view.manager_name,
+        "units": [line.unit_name for line in view.current.lines],
+        "seller": await settings.letterhead(db),
+        "buyer": {
+            "name": customer.name,
+            "other_name": customer.other_name,
+            "tax_id": customer.tax_id,
+            "branch_code": customer.branch_code,
+            "address": _address(chosen) if chosen else None,
+        },
+    }
+
+
+def _address(address: CustomerAddress) -> str:
+    """In up to five lines."""
+    places = (address.district, " ".join(filter(None, [address.province, address.postcode])))
+    country = address.country if address.country != "TH" else None
+    lines = (address.recipient, address.line1, address.line2, ", ".join(filter(None, places)))
+    return "\n".join(filter(None, [*lines, country]))
+
+
+async def document(database: Database, quotation_id: uuid.UUID, number: int) -> tuple[str, bytes]:
+    """(name of the file, PDF) of a version (FR-DOC-01). As it was sent: neither what the customer
+    has chosen since, nor any costs."""
+    async with database.begin() as db:
+        view = await _view(db, quotation_id)
+        found = next((one for one in view.versions if one.number == number), None)
+        if found is None:
+            raise not_found()
+        shown = await _version(db, found)
+        kept = found.document or await _kept(
+            db, view.quotation, view.customer, replace(view, current=shown)
+        )
+        logo_id = kept["seller"]["logo_id"]
+        logo = await settings.logo(db, uuid.UUID(logo_id)) if logo_id else None
+    made_at = found.sent_at or utcnow()
+    lines = [
+        paper.Line(
+            line.line.description,
+            unit_name,
+            line.line.discount,
+            [paper.Offer(p.quantity, p.price, shown.amount(line, p)) for p in line.prices],
+        )
+        for line, unit_name in zip(shown.lines, kept["units"], strict=True)
+    ]
+    content = paper.Content(
+        number=number,
+        is_draft=found.status == "draft",
+        language=found.language,
+        currency=found.currency,
+        tax_rate=found.tax_rate,
+        discount=found.discount,
+        dated=made_at.astimezone(ZONE).date(),
+        valid_until=found.valid_until,
+        payment_days=found.payment_days,
+        payment_from=found.payment_from,
+        contact_name=found.contact_name,
+        delivery=found.delivery,
+        notes=found.notes,
+        lines=lines,
+        sums=shown.sums_of(lambda line: line.prices),
+    )
+    made = await pdf.pdf(
+        paper.body(content, kept, pdf.data_address(*logo) if logo else None),
+        style=paper.STYLE,
+        language=found.language,
+        title=f"{kept['code']} {kept['title']}",
+        made_at=made_at.astimezone(UTC),
+        identifier=found.id.hex,
+    )
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", kept["code"]).strip("-.") or "quotation"
+    return f"{name}-v{number}.pdf", made
 
 
 async def accept(

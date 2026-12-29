@@ -1,0 +1,246 @@
+"""PDF files of quotations (FR-DOC). The engine needs libraries that only the image and CI have:
+with REQUIRE_PDF these tests fail without them, else they are left out."""
+
+import os
+import re
+from datetime import UTC, date, datetime
+from decimal import Decimal as D
+from io import BytesIO
+
+import pytest
+from pypdf import PdfReader
+
+from app.core.errors import AppError
+from app.domain.sales import document, line_sum
+from app.integrations import pdf
+from app.modules.crm import quotation_document as paper
+
+AT = datetime(2026, 12, 29, 3, 15, tzinfo=UTC)
+SELLER = {
+    "company": "Example",
+    "name_th": "บริษัท ตัวอย่างเฟอร์นิเจอร์ จำกัด",
+    "name_en": "Example Furniture Co., Ltd.",
+    "address_th": "99/1 ถนนบางนา-ตราด\nกรุงเทพมหานคร 10260",
+    "address_en": "99/1 Bang Na-Trat Road\nBangkok 10260",
+    "tax_id": "0105536000313",
+    "branch_code": "00000",
+    "phone": "02 123 4567",
+    "email": "sales@example.com",
+    "website": None,
+    "logo_id": None,
+}
+KEPT = {
+    "code": "QT00001",
+    "title": "Oak tables",
+    "manager": "Ann",
+    "units": [],
+    "seller": SELLER,
+    "buyer": {
+        "name": "Furniture World",
+        "other_name": "เฟอร์นิเจอร์เวิลด์",
+        "tax_id": None,
+        "branch_code": None,
+        "address": "Gate 2, Phuket",
+    },
+}
+
+
+def offers(*prices: tuple[str, str], discount="0") -> paper.Line:
+    of = [paper.Offer(D(q), D(p), line_sum(D(q), D(p), D(discount))) for q, p in prices]
+    return paper.Line("Oak table\nsolid top", "pcs", D(discount), of)
+
+
+def content(*lines: paper.Line, language="en", discount="10", tax="20", **more) -> paper.Content:
+    lines = lines or (offers(("2", "50")),)
+    single = all(len(line.offers) == 1 for line in lines)
+    amounts = [line.offers[0].amount or D(0) for line in lines]
+    values = {
+        "number": 1,
+        "is_draft": False,
+        "currency": "THB",
+        "dated": date(2026, 12, 29),
+        "valid_until": date(2027, 1, 28),
+        "payment_days": 30,
+        "payment_from": "end_of_month",
+        "contact_name": "Mali",
+        "delivery": "30 days",
+        "notes": None,
+        "sums": document(amounts, D(discount), D(tax)) if single else None,
+    }
+    return paper.Content(
+        lines=lines, language=language, discount=D(discount), tax_rate=D(tax), **{**values, **more}
+    )
+
+
+def words(html: str) -> str:
+    """What stands there, without the tags."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+# ---- what it says
+
+
+def test_ac_doc_10_in_english():
+    said = words(paper.body(content(), KEPT, None))
+    for text in (
+        "Quotation",
+        "QT00001",
+        "29 December 2026",
+        "28 January 2027",
+        "Example Furniture Co., Ltd.",
+        "99/1 Bang Na-Trat Road",
+        "Tax ID 0105536000313 (Head office)",
+        "Furniture World",
+        "Attention: Mali",
+        "Discount 10% −10.00",
+        "VAT 20% 18.00",
+        "Total 108.00 THB",
+        "Within 30 days of the end of the month of the invoice",
+        "Offered by Ann",
+    ):
+        assert text in said, text
+    assert "ตัวอย่าง" not in said and "DRAFT" not in said
+
+
+def test_ac_doc_11_in_thai():
+    said = words(paper.body(content(language="th"), KEPT, None))
+    for text in (
+        "ใบเสนอราคา",
+        "29 ธันวาคม 2569",
+        "บริษัท ตัวอย่างเฟอร์นิเจอร์ จำกัด",
+        "กรุงเทพมหานคร",
+        "สำนักงานใหญ่",
+        "เฟอร์นิเจอร์เวิลด์",
+        "ภาษีมูลค่าเพิ่ม 20% 18.00",
+        "จำนวนเงินรวมทั้งสิ้น 108.00 THB",
+    ):
+        assert text in said, text
+
+
+def test_both_languages_have_the_same_texts():
+    assert paper._TEXTS["en"].keys() == paper._TEXTS["th"].keys()
+    for name, text in paper._TEXTS["en"].items():
+        assert ("{n}" in text) == ("{n}" in paper._TEXTS["th"][name]), name
+    assert all(len(months.split()) == 12 for months in paper._MONTHS.values())
+
+
+def test_a_name_in_the_language_or_the_only_one():
+    assert paper.name_in("th", "World", "เวิลด์") == "เวิลด์"
+    assert paper.name_in("en", "เวิลด์", "World") == "World"
+    assert paper.name_in("en", None, "เวิลด์", None) == "เวิลด์"
+
+
+def test_ac_doc_13_several_quantities_have_no_sum():
+    several = content(offers(("100", "10"), ("200", "9"), discount="5"), tax="7")
+    said = words(paper.body(several, KEPT, None))
+    assert "100 pcs 10.00 5% 950.00" in said and "200 pcs 9.00 5% 1,710.00" in said
+    assert "Please choose a quantity. VAT 7% is not included." in said
+    assert "10% on the total is not yet taken off" in said
+    assert "Total" not in said and said.count("Oak table solid top") == 1
+
+
+def test_ac_doc_14_a_draft_says_so():
+    said = words(paper.body(content(is_draft=True, valid_until=None, payment_days=0), KEPT, None))
+    assert "DRAFT" in said and "Valid until" not in said
+    unknown = content(paper.Line("x", "pcs", D(0), [paper.Offer(D(1), None, None)]), sums=None)
+    assert "1 pcs – –" in words(paper.body(unknown, KEPT, None))
+
+
+def test_ac_doc_16_texts_are_only_texts():
+    evil = '<img src="http://example.com/x.png"><b>Table</b>'
+    buyer = {**KEPT["buyer"], "name": evil, "other_name": None, "address": evil}
+    kept = {**KEPT, "code": evil, "title": evil, "manager": evil, "buyer": buyer}
+    kept["seller"] = {**SELLER, "name_en": evil, "address_en": evil, "phone": evil, "email": evil}
+    line = paper.Line(evil, evil, D(0), [paper.Offer(D(1), D(1), D(1))])
+    shown = content(line, contact_name=evil, delivery=evil, notes=evil)
+    html = paper.body(shown, kept, None)
+    assert "<img" not in html and "<b>Table" not in html
+    assert html.count("&lt;img src=&quot;http") >= 12
+
+
+def test_money():
+    assert paper._money(D("1234567.5"), 2) == "1,234,567.50"
+    assert paper._money(D("0.1234"), 2) == "0.1234"
+    assert paper._money(D("1500"), 0) == "1,500"
+    assert paper._money(None, 2) == "–"
+
+
+# ---- the files
+
+
+@pytest.fixture
+def engine():
+    try:
+        import weasyprint  # noqa: F401
+    except OSError:
+        if os.environ.get("REQUIRE_PDF"):
+            raise
+        pytest.skip("no libraries for PDF files here")
+
+
+async def made(shown: paper.Content, kept=KEPT) -> bytes:
+    return await pdf.pdf(
+        paper.body(shown, kept, None),
+        style=paper.STYLE,
+        language=shown.language,
+        title="QT00001 Oak tables",
+        made_at=AT,
+        identifier="q1",
+    )
+
+
+def pages(file: bytes) -> list[str]:
+    """Without spaces: where they are is a matter of the reader."""
+    return [re.sub(r"\s", "", page.extract_text()) for page in PdfReader(BytesIO(file)).pages]
+
+
+async def test_ac_doc_10_ac_doc_11_figures_can_be_read_back(engine):
+    [english] = pages(await made(content()))
+    for text in ("Quotation", "QT00001·Version1", "29December2026", "108.00THB", "Page1/1"):
+        assert text in english, text
+    [thai] = pages(await made(content(language="th")))
+    for text in ("108.00THB", "2569", "18.00", "1/1"):
+        assert text in thai, text
+    assert len(await made(content(language="th"))) < 200_000
+
+
+async def test_ac_doc_12_many_lines(engine):
+    found = pages(await made(content(*[offers(("2", "50"))] * 60, is_draft=True)))
+    assert len(found) >= 2
+    for number, page in enumerate(found, 1):
+        assert f"Page{number}/{len(found)}" in page and "DRAFT" in page
+    rows = [page for page in found if "Oaktable" in page]
+    assert all("Unitprice" in page for page in rows)
+    assert "Subtotal" in found[-1] and "Total" in found[-1]
+
+
+async def test_ac_doc_15_the_same_bytes(engine):
+    assert await made(content()) == await made(content())
+    assert await made(content()) != await made(content(notes="x"))
+
+
+async def test_ac_doc_16_nothing_is_fetched(engine, tmp_path, caplog):
+    """Even if a tag came through, neither files nor the network are read."""
+    secret = tmp_path / "secret.txt"
+    secret.write_text("secret")
+    for address in (secret.as_uri(), "http://127.0.0.1:9/x.png"):
+        body = f'<p>Text</p><object data="{address}"></object><img src="{address}">'
+        file = await pdf.pdf(body, style="", language="en", title="", made_at=AT, identifier="x")
+        assert "secret" not in "".join(pages(file))
+    assert "disallowed protocol" in caplog.text
+
+
+async def test_without_the_libraries(monkeypatch):
+    import builtins
+
+    real = builtins.__import__
+
+    def without(name: str, *args, **more):
+        if name.startswith("weasyprint"):
+            raise OSError("cannot load library")
+        return real(name, *args, **more)
+
+    monkeypatch.setattr(builtins, "__import__", without)
+    with pytest.raises(AppError) as refused:
+        await made(content())
+    assert (refused.value.status, refused.value.code) == (503, "pdf_unavailable")

@@ -3,8 +3,8 @@ doc_id: STD-005
 title: "后端结构"
 type: standard
 status: active
-version: 1.6.0
-updated: 2026-12-29
+version: 1.7.0
+updated: 2026-12-30
 doc_source: manual
 ---
 
@@ -89,6 +89,7 @@ services/api/
 | 数量、金额 | 接口模型用 `core/fields.py` 的 `Quantity`：JSON 中为文本，不接受数字与超过 4 位的小数 |
 | 可恢复的删除 | 表中加 `deleted_at`；列表默认不含已删除的；修改已删除的记录时返回 `record_deleted` |
 | 重复与使用中 | 由数据库约束发现；用 `broken_constraint` 判断是哪一条，再用 `wrong`、`in_use` 说明原因。不先查后写 |
+| PDF | `integrations/pdf.py` 的 `pdf`；内容由各模块生成 HTML，**所有文字用 `escape`**，图片与字体内嵌；已发出的单据保存当时会变化的资料。样例：`crm/quotation_document.py` |
 | 单据编号 | 前缀写入 `core/numbers.py` 的 `PREFIXES`；**在保存数据的事务之前**调用 `take_number` |
 | 通知其他模块 | 事务中调用 `EVENTS.publish`；接收方在 `workers/registry.py` 登记，用传入的 `db` 处理，重复送达不会再次执行 |
 
@@ -110,6 +111,7 @@ services/api/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.7.0 | 2026-12-30 | §7 增加 PDF（FR-DOC-01、07、08） |
 | 1.6.0 | 2026-12-29 | §7 增加数量、删除与恢复、重复与使用中；新公司的初始数据（FR-ITM-08、FR-COM-09） |
 | 1.5.0 | 2026-12-29 | §6 说明运营人员进入公司时的权限（FR-ADM-08） |
 | 1.4.0 | 2026-12-29 | 新增 §7 保存数据的约定（FR-IAM-14、FR-COM-01、11、FR-PLAT-21、22、FR-SET-04） |

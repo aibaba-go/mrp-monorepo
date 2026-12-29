@@ -42,6 +42,11 @@ Notes = Annotated[
     StringConstraints(strip_whitespace=True, max_length=5000, pattern=r"^[^\x00]*$"),
     AfterValidator(_or_nothing),
 ]
+Lines500 = Annotated[  # an address
+    str,
+    StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$"),
+    AfterValidator(_or_nothing),
+]
 # The default of a field that was not sent and stays as it is; sending null is refused.
 LEFT_OUT: Any = None
 

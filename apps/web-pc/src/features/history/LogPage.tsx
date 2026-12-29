@@ -84,6 +84,11 @@ const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   inquiry: INQUIRY_LOG_FIELDS,
   quotation: QUOTATION_LOG_FIELDS,
   company_settings: {
+    name_th: "companySettings.nameTh",
+    name_en: "companySettings.nameEn",
+    address_th: "companySettings.addressTh",
+    address_en: "companySettings.addressEn",
+    logo: "companySettings.logo",
     tax_rate: "companySettings.taxRate",
     quotation_days: "companySettings.quotationDays",
   },

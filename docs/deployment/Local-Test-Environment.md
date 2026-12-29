@@ -30,6 +30,10 @@ pnpm deploy:local
 
 需要 Docker Desktop 已启动、GitHub CLI 已登录、已安装 Python。脚本取 `develop` 的最新提交，确认 CI 通过，构建镜像，再依次备份、迁移、逐个替换后端实例并检查健康状态。任何一步失败都会停止并说明原因。合并前要先看效果时，可以指定提交：`pnpm deploy:local origin/feat/<change>`。
 
+从 Debian 官方源下载很慢时，可以先设置 `DEBIAN_MIRROR`，例如 `http://mirrors.tuna.tsinghua.edu.cn`；软件包有签名校验。
+
+PDF 只能在镜像中生成。`pnpm dev` 在 Windows 上点“PDF”会提示此处无法生成，请用本机测试环境查看。
+
 ## 文件与数据
 
 - 部署目录是用户目录下的 `mrp-test`，其中 `.env` 是自动生成的随机口令，**不要删除**：数据库沿用这些口令。新版本需要新的口令时，部署脚本会自动补上。

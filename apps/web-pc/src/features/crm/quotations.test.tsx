@@ -371,7 +371,7 @@ it("AC-INQ-28 without the right there is no menu", async () => {
 it("AC-SET-15 the tax of new documents", async () => {
   const { sent } = setUp("/settings/company");
   expect(await screen.findByText("7 %")).toBeInTheDocument();
-  await press("Edit");
+  await press("Edit: New documents");
   const inside = await dialog();
   const days = inside.getByLabelText("A quotation is valid for");
   fireEvent.change(days, { target: { value: "0" } });
@@ -383,4 +383,43 @@ it("AC-SET-15 the tax of new documents", async () => {
   });
   await userEvent.click(inside.getByRole("button", { name: "Save settings" }));
   await waitFor(() => expect(sent).toEqual([["settings", { tax_rate: "10" }, '"0"']]));
+});
+
+it("AC-SET-16, 17 about the company, with a logo", async () => {
+  const { sent } = setUp("/settings/company");
+  await press("Edit: About the company");
+  const inside = await dialog();
+  await userEvent.type(inside.getByLabelText("Name in Thai"), " บริษัท ");
+  const input = inside.getByLabelText("Choose a logo");
+  fireEvent.change(input, {
+    target: { files: [new File(["x"], "a.svg", { type: "image/svg+xml" })] },
+  });
+  expect(await inside.findByRole("alert")).toHaveTextContent("PNG or JPG, at most 2 MB");
+  fireEvent.change(input, { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+  expect(await inside.findByRole("img", { name: "Logo" })).toBeInTheDocument();
+  await userEvent.click(inside.getByRole("button", { name: "Save settings" }));
+  const body = { name_th: "บริษัท", logo: "data:image/png;base64,eA==" };
+  await waitFor(() => expect(sent).toEqual([["settings", body, '"0"']]));
+});
+
+it("AC-DOC-10 saves the paper of a version", async () => {
+  const { backend } = setUp("/quotations/q", { quotation: SENT });
+  const saved: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(`${this.download} ${this.href}`);
+  });
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+  );
+  backend.handlers["GET /quotations/q/versions/1/document"] = () =>
+    new Response("%PDF-", { headers: { "Content-Type": "application/pdf" } });
+  await press("PDF");
+  await waitFor(() => expect(saved).toEqual(["QT00001 v1.pdf blob:x"]));
+  backend.handlers["GET /quotations/q/versions/1/document"] = () => refusal(503, "pdf_unavailable");
+  await press("PDF");
+  expect(await screen.findByText(/PDF files cannot be made here/)).toBeInTheDocument();
+  click.mockRestore();
 });

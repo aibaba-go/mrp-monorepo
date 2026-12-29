@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     ARRAY,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -270,6 +272,8 @@ class QuotationVersion(TenantMixin, Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When it was sent: what 1 of its currency was worth in that of the company.
     exchange_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    # And all that its PDF says besides this version, as it was then (FR-DOC-07).
+    document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # For the list; empty while it is not clear which quantities count.
     gross: Mapped[Decimal | None] = mapped_column(Numeric)
 
