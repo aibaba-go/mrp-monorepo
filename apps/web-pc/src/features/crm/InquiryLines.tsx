@@ -21,21 +21,36 @@ export interface LineItem {
   source: string;
   unit_id: string;
 }
-export const itemsOf = (lines: InquiryLine[]): LineItem[] =>
-  lines.flatMap((line) =>
-    line.item_id
+type WithItem = Pick<InquiryLine, "item_id" | "item_code" | "item_name" | "unit_id"> & {
+  item_state?: string | null;
+  item_source?: string | null;
+};
+export const itemsOf = (lines: WithItem[]): LineItem[] =>
+  lines.flatMap(({ item_id, item_code, item_name, item_state, item_source, unit_id }) =>
+    item_id
       ? [
           {
-            id: line.item_id,
-            code: line.item_code!,
-            name: line.item_name!,
-            state: line.item_state!,
-            source: line.item_source!,
-            unit_id: line.unit_id,
+            ...{ id: item_id, code: item_code!, name: item_name!, unit_id },
+            ...{ state: item_state!, source: item_source! },
           },
         ]
       : [],
   );
+
+/** To the item, and to how it is made. */
+export function ItemLinks({ item }: { item: LineItem }) {
+  const t = useT();
+  const { can, path } = useCompany();
+  return (
+    <Space size={[12, 4]} wrap className="inquiry-line__item">
+      <Link to={path(`/items/${item.id}`)}>
+        {item.code} {item.name}
+      </Link>
+      {item.state === "draft" && <StatusTag tone="warning">{t("item.state.draft")}</StatusTag>}
+      {can("boms:read") && <Boms item={item} />}
+    </Space>
+  );
+}
 
 /** The unit that most products have; without it somebody has to choose. */
 export const pieces = (units?: { id: string; name: string }[]) =>
@@ -80,7 +95,9 @@ export function InquiryLineFields(props: {
             {editable && fields.length < 100 && (
               <Button
                 type="dashed"
-                onClick={() => add({ requirement: "", unit_id: pieces(units.data), quantities: "" })}
+                onClick={() =>
+                  add({ requirement: "", unit_id: pieces(units.data), quantities: "" })
+                }
               >
                 {t("inquiry.line.add")}
               </Button>
@@ -102,7 +119,7 @@ function OneLine(props: {
 }) {
   const { index, editable, known, units, onItem, onFilled } = props;
   const t = useT();
-  const { api, can, key, path } = useCompany();
+  const { api, can, key } = useCompany();
   const form = Form.useFormInstance<InquiryValues>();
   const itemId = Form.useWatch(["lines", index, "item_id"], form) as string | null | undefined;
   const item = itemId ? known.get(itemId) : undefined;
@@ -137,7 +154,9 @@ function OneLine(props: {
             {
               validator: (_, text?: string) => {
                 if (!areQuantities(text))
-                  return Promise.reject(new Error(t("cost.pieces.wrong", { most: MOST_QUANTITIES })));
+                  return Promise.reject(
+                    new Error(t("cost.pieces.wrong", { most: MOST_QUANTITIES })),
+                  );
                 return isRepeated(text)
                   ? Promise.reject(new Error(t("inquiry.quantities.twice")))
                   : Promise.resolve();
@@ -169,13 +188,7 @@ function OneLine(props: {
         </Form.Item>
       </div>
       {item ? (
-        <Space size={[12, 4]} wrap className="inquiry-line__item">
-          <Link to={path(`/items/${item.id}`)}>
-            {item.code} {item.name}
-          </Link>
-          {item.state === "draft" && <StatusTag tone="warning">{t("item.state.draft")}</StatusTag>}
-          {can("boms:read") && <Boms item={item} />}
-        </Space>
+        <ItemLinks item={item} />
       ) : (
         editable &&
         can("items:create") && (

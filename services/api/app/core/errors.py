@@ -37,6 +37,7 @@ MESSAGE_KEYS = frozenset(
         "barcode_check_digit",
         "barcode_taken",
         "bom_loop",
+        "choose_quantity",
         "company_required",
         "conflict",
         "conversion_in_use",
@@ -47,6 +48,7 @@ MESSAGE_KEYS = frozenset(
         "forbidden",
         "http",
         "in_future",
+        "in_past",
         "in_use",
         "in_use_by_deleted",
         "internal",
@@ -69,6 +71,7 @@ MESSAGE_KEYS = frozenset(
         "password.common",
         "password.length",
         "password.same_as_name",
+        "prices_missing",
         "quantity_twice",
         "reason_required",
         "record_deleted",
@@ -88,6 +91,7 @@ MESSAGE_KEYS = frozenset(
         "version_required",
         "visit_link_invalid",
         "wrong_password",
+        "wrong_status",
     )
 )
 

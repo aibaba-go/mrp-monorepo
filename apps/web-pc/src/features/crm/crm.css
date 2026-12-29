@@ -66,3 +66,79 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+
+.offer-price {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(140px, 200px) 1fr auto;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.offer-price .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.offer-price__sums {
+  display: flex;
+  flex-direction: column;
+  padding-top: 14px;
+}
+
+.offer-price__add {
+  margin: 0 12px 12px 0;
+}
+
+.quotation-links,
+.quotation-markup {
+  margin-bottom: 16px;
+}
+
+.quotation-markup .ant-input-affix-wrapper {
+  width: 110px;
+}
+
+.quotation-totals {
+  max-width: 360px;
+  margin: 16px 0 16px auto;
+}
+
+.quotation-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 2px 0;
+}
+
+.quotation-totals dt,
+.quotation-totals dd {
+  margin: 0;
+}
+
+.quotation-totals__gross {
+  border-top: 1px solid rgb(128 128 128 / 35%);
+  font-weight: 600;
+}
+
+.quotation-chosen {
+  font-weight: 600;
+}
+
+.quotation-versions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quotation-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quotation-markup {
+  display: flex;
+}
+
+.quotation-content .ant-table-wrapper {
+  margin: 8px 0 16px;
+}

@@ -7,6 +7,7 @@ import pytest
 
 from app.domain.costing import Part, Work, bought, needed, operation, term_for, total
 from app.domain.recipes import part_quantity
+from app.domain.sales import document, line_sum
 from tests.unit.test_costing import Term
 
 
@@ -43,3 +44,18 @@ def test_gc_pur_01_priority_and_minimum_quantity():
 
 def test_gc_pur_02_price_of_one_piece_in_boxes():
     assert bought(D(1), D(400), D(1), D(40)) == 10
+
+
+def test_gc_sal_01_discount_on_a_line():
+    assert line_sum(D(3), D("9.99"), D(10)) == D("26.97")
+
+
+def test_gc_sal_02_tax_is_rounded_for_each_line():
+    sums = document([line_sum(D(1), D(95), D(0))] * 2, D(0), D("6.75"))
+    assert (sums.lines_total, sums.net) == (190, 190)
+    assert (sums.tax, sums.gross) == (D("12.82"), D("202.82"))
+
+
+def test_gc_sal_03_document_discount_and_tax():
+    sums = document([line_sum(D(2), D(50), D(0))], D(10), D(20))
+    assert (sums.lines_total, sums.net, sums.tax, sums.gross) == (100, 90, 18, 108)

@@ -23,6 +23,7 @@ import {
 } from "./inquiryFields";
 import { InquiryLineFields, itemsOf, type LineItem } from "./InquiryLines";
 import { readCustomer, useFindCustomers, useManagers } from "./queries";
+import { QuotationsOf } from "./QuotationPages";
 
 type Schemas = components["schemas"];
 interface ShownCustomer {
@@ -120,108 +121,111 @@ export function InquiryEditor(props: {
     </Form.Item>
   );
   return (
-    <RecordPage
-      editor={editor}
-      texts="inquiry"
-      nameOf={({ title }) => title}
-      field={(name, value, theirs) => ({
-        label: t(INQUIRY_FIELDS[name as keyof InquiryValues]),
-        text: words(name, value, theirs),
-      })}
-    >
-      {base ? (
-        <p>
-          {t("customer")}:{" "}
-          {can("customers:read") ? (
-            <Link to={path(`/customers/${base.customer_id}`)}>
-              {base.customer_code} {base.customer_name}
-            </Link>
-          ) : (
-            `${base.customer_code} ${base.customer_name}`
-          )}
-        </p>
-      ) : (
-        <RecordField
-          name="customer_id"
-          label={t("customer")}
-          queryKey={key("customers")}
-          find={findCustomers}
-          record={props.customer}
-          onChosen={setChosen}
-        />
-      )}
-      <div className="record-form__columns">
-        <div>
-          <Form.Item
-            name="title"
-            label={t("inquiry.title")}
-            validateTrigger="onSubmit"
-            rules={[{ required: true, whitespace: true, message: t("required") }]}
-          >
-            <Input autoComplete="off" maxLength={200} />
-          </Form.Item>
-          <Form.Item name="contact_name" label={t("inquiry.contact")}>
-            <AutoComplete
-              options={(customer.data?.contacts ?? []).map(({ name }) => ({ value: name }))}
-              filterOption={(typed, option) =>
-                Boolean(option?.value.toLowerCase().includes(typed.toLowerCase()))
-              }
-              maxLength={100}
-            />
-          </Form.Item>
-          <Form.Item name="customer_reference" label={t("inquiry.reference")}>
-            <Input autoComplete="off" maxLength={100} />
-          </Form.Item>
-          <Form.Item
-            name="code"
-            label={t("vendor.code")}
-            extra={base ? undefined : t("item.code.hint")}
-            validateTrigger="onSubmit"
-            rules={base && [{ required: true, whitespace: true, message: t("required") }]}
-          >
-            <Input autoComplete="off" maxLength={60} />
-          </Form.Item>
-        </div>
-        <div>
-          <Form.Item name="status" label={t("customer.status")}>
-            <Select
-              options={Object.entries(INQUIRY_STATUSES).map(([value, text]) => ({
-                value,
-                label: t(text),
-              }))}
-            />
-          </Form.Item>
-          {lost && (
+    <>
+      <RecordPage
+        editor={editor}
+        texts="inquiry"
+        nameOf={({ title }) => title}
+        field={(name, value, theirs) => ({
+          label: t(INQUIRY_FIELDS[name as keyof InquiryValues]),
+          text: words(name, value, theirs),
+        })}
+      >
+        {base ? (
+          <p>
+            {t("customer")}:{" "}
+            {can("customers:read") ? (
+              <Link to={path(`/customers/${base.customer_id}`)}>
+                {base.customer_code} {base.customer_name}
+              </Link>
+            ) : (
+              `${base.customer_code} ${base.customer_name}`
+            )}
+          </p>
+        ) : (
+          <RecordField
+            name="customer_id"
+            label={t("customer")}
+            queryKey={key("customers")}
+            find={findCustomers}
+            record={props.customer}
+            onChosen={setChosen}
+          />
+        )}
+        <div className="record-form__columns">
+          <div>
             <Form.Item
-              name="lost_reason"
-              label={t("inquiry.lostReason")}
+              name="title"
+              label={t("inquiry.title")}
               validateTrigger="onSubmit"
               rules={[{ required: true, whitespace: true, message: t("required") }]}
             >
               <Input autoComplete="off" maxLength={200} />
             </Form.Item>
-          )}
-          {day("received_on", true)}
-          {day("wanted_on")}
-          <Form.Item
-            name="manager_id"
-            label={t("customer.manager")}
-            extra={base ? undefined : t("customer.manager.hint")}
-          >
-            <Select allowClear showSearch optionFilterProp="label" options={people} />
-          </Form.Item>
+            <Form.Item name="contact_name" label={t("inquiry.contact")}>
+              <AutoComplete
+                options={(customer.data?.contacts ?? []).map(({ name }) => ({ value: name }))}
+                filterOption={(typed, option) =>
+                  Boolean(option?.value.toLowerCase().includes(typed.toLowerCase()))
+                }
+                maxLength={100}
+              />
+            </Form.Item>
+            <Form.Item name="customer_reference" label={t("inquiry.reference")}>
+              <Input autoComplete="off" maxLength={100} />
+            </Form.Item>
+            <Form.Item
+              name="code"
+              label={t("vendor.code")}
+              extra={base ? undefined : t("item.code.hint")}
+              validateTrigger="onSubmit"
+              rules={base && [{ required: true, whitespace: true, message: t("required") }]}
+            >
+              <Input autoComplete="off" maxLength={60} />
+            </Form.Item>
+          </div>
+          <div>
+            <Form.Item name="status" label={t("customer.status")}>
+              <Select
+                options={Object.entries(INQUIRY_STATUSES).map(([value, text]) => ({
+                  value,
+                  label: t(text),
+                }))}
+              />
+            </Form.Item>
+            {lost && (
+              <Form.Item
+                name="lost_reason"
+                label={t("inquiry.lostReason")}
+                validateTrigger="onSubmit"
+                rules={[{ required: true, whitespace: true, message: t("required") }]}
+              >
+                <Input autoComplete="off" maxLength={200} />
+              </Form.Item>
+            )}
+            {day("received_on", true)}
+            {day("wanted_on")}
+            <Form.Item
+              name="manager_id"
+              label={t("customer.manager")}
+              extra={base ? undefined : t("customer.manager.hint")}
+            >
+              <Select allowClear showSearch optionFilterProp="label" options={people} />
+            </Form.Item>
+          </div>
         </div>
-      </div>
-      <InquiryLineFields
-        editable={editable}
-        known={known}
-        onItem={(item) => setItems((before) => [...before, item])}
-        onFilled={editor.noticeChange}
-      />
-      <Form.Item name="notes" label={t("vendor.notes")}>
-        <Input.TextArea autoSize={{ minRows: 2, maxRows: 12 }} maxLength={5000} />
-      </Form.Item>
-    </RecordPage>
+        <InquiryLineFields
+          editable={editable}
+          known={known}
+          onItem={(item) => setItems((before) => [...before, item])}
+          onFilled={editor.noticeChange}
+        />
+        <Form.Item name="notes" label={t("vendor.notes")}>
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 12 }} maxLength={5000} />
+        </Form.Item>
+      </RecordPage>
+      {base && can("quotations:read") && <QuotationsOf inquiry={base} unsaved={editor.changed} />}
+    </>
   );
 }
 

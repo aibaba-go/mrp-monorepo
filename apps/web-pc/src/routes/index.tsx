@@ -69,6 +69,8 @@ const companyPages: RouteObject[] = [
   guarded("inquiries", "inquiries:read", async () => (await crm()).InquiriesPage),
   guarded("inquiries/new", "inquiries:create", async () => (await crm()).NewInquiryPage),
   guarded("inquiries/:inquiryId", "inquiries:read", async () => (await crm()).InquiryPage),
+  guarded("quotations", "quotations:read", async () => (await crm()).QuotationsPage),
+  guarded("quotations/:quotationId", "quotations:read", async () => (await crm()).QuotationPage),
   guarded("boms", "boms:read", async () => (await recipes()).BomsPage),
   guarded("boms/new", "boms:create", async () => (await recipes()).NewBomPage),
   guarded("boms/:recipeId", "boms:read", async () => (await recipes()).BomPage),
@@ -84,6 +86,11 @@ const companyPages: RouteObject[] = [
   guarded("settings/roles", "roles:read", async () => (await identity.roles()).RolesPage),
   guarded("settings/roles/new", "roles:create", async () => (await identity.roles()).NewRolePage),
   guarded("settings/roles/:roleId", "roles:read", async () => (await identity.roles()).RolePage),
+  guarded(
+    "settings/company",
+    "settings:read",
+    async () => (await import("../features/settings")).CompanySettingsPage,
+  ),
   guarded(
     "settings/numbers",
     "settings:read",

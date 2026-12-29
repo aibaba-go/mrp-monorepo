@@ -450,6 +450,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Company Settings */
+        get: operations["getCompanySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Company Settings */
+        patch: operations["updateCompanySettings"];
+        trace?: never;
+    };
     "/api/v1/customer-contacts": {
         parameters: {
             query?: never;
@@ -995,6 +1013,208 @@ export interface paths {
         patch: operations["updatePurchaseTerm"];
         trace?: never;
     };
+    "/api/v1/quotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quotations */
+        get: operations["listQuotations"];
+        put?: never;
+        /** Create Quotation */
+        post: operations["createQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate
+         * @description What the content of a quotation comes to, without saving it.
+         */
+        post: operations["calculateQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quotation */
+        get: operations["getQuotation"];
+        put?: never;
+        post?: never;
+        /** Delete Quotation */
+        delete: operations["deleteQuotation"];
+        options?: never;
+        head?: never;
+        /** Update Quotation */
+        patch: operations["updateQuotation"];
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept */
+        post: operations["acceptQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Discard Draft
+         * @description Gives up a new version that was not sent.
+         */
+        delete: operations["discardQuotationDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["rejectQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description Takes back that it was accepted or rejected.
+         */
+        post: operations["reopenQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Quotation */
+        post: operations["restoreQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send
+         * @description Marks the draft as sent; from then on it cannot be changed.
+         */
+        post: operations["sendQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New Version */
+        post: operations["createQuotationVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotations/{quotation_id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["getQuotationVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -1417,6 +1637,42 @@ export interface components {
             /** Routings */
             routings: components["schemas"]["RoutingOfBom"][];
         };
+        /** CalculatedLine */
+        CalculatedLine: {
+            /** Prices */
+            prices: components["schemas"]["CalculatedPrice"][];
+        };
+        /** CalculatedPrice */
+        CalculatedPrice: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * Cost Complete
+             * @description False: some costs are not known, and not in the sum
+             */
+            cost_complete?: boolean | null;
+            /** Lead Time Complete */
+            lead_time_complete?: boolean | null;
+            /** Lead Time Days */
+            lead_time_days?: number | null;
+            /**
+             * Margin
+             * @description Percent of the price
+             */
+            margin?: string | null;
+            /** Suggested */
+            suggested?: string | null;
+            /**
+             * Unit Cost
+             * @description In THB; empty: not known
+             */
+            unit_cost?: string | null;
+            /**
+             * Without Routing
+             * @description Something is made without a routing, and so costs no work
+             */
+            without_routing?: boolean | null;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -1445,6 +1701,38 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "suspended";
+        };
+        /** CompanySettings */
+        CompanySettings: {
+            /**
+             * Quotation Days
+             * @description That a new quotation is valid
+             */
+            quotation_days: number;
+            /**
+             * Tax Rate
+             * @description Of new documents for customers in Thailand
+             * @example 12.5
+             */
+            tax_rate: string;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /**
+         * CompanySettingsChange
+         * @description Only the fields that change.
+         */
+        CompanySettingsChange: {
+            /** Quotation Days */
+            quotation_days?: number;
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate?: string;
         };
         /** ConfirmResetRequest */
         ConfirmResetRequest: {
@@ -2275,6 +2563,19 @@ export interface components {
              */
             unit_name?: string | null;
         };
+        /** LineToCalculate */
+        LineToCalculate: {
+            /**
+             * Discount
+             * @default 0
+             * @example 12.5
+             */
+            discount: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Prices */
+            prices: components["schemas"]["QuotationPriceIn"][];
+        };
         /** LiveResponse */
         LiveResponse: {
             /**
@@ -2639,6 +2940,24 @@ export interface components {
              * Format: uuid
              */
             unit_id: string;
+        };
+        /**
+         * NewQuotation
+         * @description For an inquiry, or for a customer; all else comes from them and can be changed then.
+         */
+        NewQuotation: {
+            /**
+             * Customer Id
+             * @description Needed without an inquiry
+             */
+            customer_id?: string | null;
+            /** Inquiry Id */
+            inquiry_id?: string | null;
+            /**
+             * Title
+             * @description Needed without an inquiry
+             */
+            title?: string | null;
         };
         /** NewRouting */
         NewRouting: {
@@ -3055,6 +3374,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[QuotationInList] */
+        Page_QuotationInList_: {
+            /** Items */
+            items: components["schemas"]["QuotationInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[RecipeInList] */
         Page_RecipeInList_: {
             /** Items */
@@ -3223,6 +3555,451 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** QuotationAcceptance */
+        QuotationAcceptance: {
+            /**
+             * Chosen
+             * @description Prices: one of each line that has several
+             * @default []
+             */
+            chosen: string[];
+        };
+        /** QuotationCalculation */
+        QuotationCalculation: {
+            /** Lines */
+            lines: components["schemas"]["CalculatedLine"][];
+            /**
+             * Rate Missing
+             * @description No exchange rate: neither margins nor proposed prices
+             * @default false
+             */
+            rate_missing: boolean;
+            totals: components["schemas"]["QuotationTotals"] | null;
+        };
+        /**
+         * QuotationChange
+         * @description Only the fields that change, of a draft; `lines` are all of them.
+         */
+        QuotationChange: {
+            /** Code */
+            code?: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency?: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Delivery */
+            delivery?: string | null;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount?: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language?: "th" | "en";
+            /** Lines */
+            lines?: components["schemas"]["QuotationLineIn"][];
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from?: "invoice_date" | "end_of_month";
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate?: string;
+            /** Title */
+            title?: string;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** QuotationContent */
+        QuotationContent: {
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Delivery */
+            delivery: string | null;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /** Is Expired */
+            is_expired: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "th" | "en";
+            /** Lines */
+            lines: components["schemas"]["QuotationLine"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: number;
+            /** Payment Days */
+            payment_days: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "replaced";
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+            /** @description Only when each line has one quantity that counts */
+            totals: components["schemas"]["QuotationTotals"] | null;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /**
+         * QuotationDetails
+         * @description With the content of the current version.
+         */
+        QuotationDetails: {
+            /** Code */
+            code: string;
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Deleted */
+            deleted: boolean;
+            /** Delivery */
+            delivery: string | null;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inquiry Code */
+            inquiry_code: string | null;
+            /** Inquiry Id */
+            inquiry_id: string | null;
+            /** Is Expired */
+            is_expired: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "th" | "en";
+            /** Lines */
+            lines: components["schemas"]["QuotationLine"][];
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: number;
+            /** Payment Days */
+            payment_days: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "replaced";
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+            /** Title */
+            title: string;
+            /** @description Only when each line has one quantity that counts */
+            totals: components["schemas"]["QuotationTotals"] | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+            /**
+             * Versions
+             * @description All of them, the newest first
+             */
+            versions: components["schemas"]["QuotationVersionSummary"][];
+        };
+        /** QuotationInList */
+        QuotationInList: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Deleted */
+            deleted: boolean;
+            /** Gross */
+            gross: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Expired */
+            is_expired: boolean;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /**
+             * Number
+             * @description Of the current version
+             */
+            number: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "replaced";
+            /** Title */
+            title: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /** QuotationLine */
+        QuotationLine: {
+            /**
+             * Bom Revision
+             * @description Of the BOM, when it was sent
+             */
+            bom_revision: number | null;
+            /** Description */
+            description: string;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Item Name */
+            item_name: string | null;
+            /** Item Source */
+            item_source: string | null;
+            /** Item State */
+            item_state: string | null;
+            /** Prices */
+            prices: components["schemas"]["QuotationPrice"][];
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** QuotationLineIn */
+        QuotationLineIn: {
+            /** Description */
+            description: string;
+            /**
+             * Discount
+             * @default 0
+             * @example 12.5
+             */
+            discount: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Prices */
+            prices: components["schemas"]["QuotationPriceIn"][];
+            /**
+             * Unit Id
+             * @description Needed without an item, which has its own
+             */
+            unit_id?: string | null;
+        };
+        /** QuotationPrice */
+        QuotationPrice: {
+            /** Amount */
+            amount: string | null;
+            /** Chosen */
+            chosen: boolean;
+            /**
+             * Cost Complete
+             * @description False: some costs are not known, and not in the sum
+             */
+            cost_complete?: boolean | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Margin
+             * @description Percent of the price
+             */
+            margin?: string | null;
+            /** Price */
+            price: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Unit Cost
+             * @description In THB; empty: not known
+             */
+            unit_cost?: string | null;
+            /**
+             * Without Routing
+             * @description Something is made without a routing, and so costs no work
+             */
+            without_routing?: boolean | null;
+        };
+        /** QuotationPriceIn */
+        QuotationPriceIn: {
+            /**
+             * Price
+             * @description Of one; needed before it is sent
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        /** QuotationRejection */
+        QuotationRejection: {
+            /** Reason */
+            reason: string;
+        };
+        /** QuotationToCalculate */
+        QuotationToCalculate: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /** Lines */
+            lines: components["schemas"]["LineToCalculate"][];
+            /**
+             * Markup
+             * @description Percent on the costs, for proposed prices
+             */
+            markup?: string | null;
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+        };
+        /** QuotationTotals */
+        QuotationTotals: {
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Gross
+             * @example 12.5
+             */
+            gross: string;
+            /**
+             * Lines Total
+             * @example 12.5
+             */
+            lines_total: string;
+            /**
+             * Net
+             * @example 12.5
+             */
+            net: string;
+            /**
+             * Tax
+             * @example 12.5
+             */
+            tax: string;
+        };
+        /** QuotationVersionSummary */
+        QuotationVersionSummary: {
+            /** Number */
+            number: number;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "replaced";
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /**
@@ -3277,7 +4054,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center";
         /** Replaced */
         Replaced: {
             /**
@@ -4803,6 +5580,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BomVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCompanySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCompanySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanySettingsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySettings"];
                 };
             };
             /** @description Validation Error */
@@ -6478,6 +7322,503 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Term"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listQuotations: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "sent" | "accepted" | "rejected" | "replaced") | null;
+                manager_id?: string | null;
+                customer_id?: string | null;
+                inquiry_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_QuotationInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuotation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculateQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationToCalculate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationCalculation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acceptQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationAcceptance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discardQuotationDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rejectQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationRejection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sendQuotation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createQuotationVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getQuotationVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationContent"];
                 };
             };
             /** @description Validation Error */

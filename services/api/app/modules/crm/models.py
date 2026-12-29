@@ -198,3 +198,135 @@ class InquiryLine(TenantMixin, Base):
     item_id: Mapped[uuid.UUID | None]
     unit_id: Mapped[uuid.UUID]
     quantities: Mapped[list[Decimal]] = mapped_column(ARRAY(Numeric(18, 4)))
+
+
+class Quotation(VersionMixin, TenantMixin, Base):
+    """What stays the same in all versions of an offer (FR-INQ-08)."""
+
+    __tablename__ = "quotation"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code"),
+        ForeignKeyConstraint(
+            ["tenant_id", "customer_id"], ["mrp.customer.tenant_id", "mrp.customer.id"]
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "inquiry_id"], ["mrp.inquiry.tenant_id", "mrp.inquiry.id"]
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "manager_id"],
+            ["mrp.membership.tenant_id", "mrp.membership.id"],
+            ondelete="SET NULL (manager_id)",
+        ),
+        Index("ix_quotation_customer_id", "tenant_id", "customer_id"),
+        Index("ix_quotation_inquiry_id", "tenant_id", "inquiry_id"),
+        Index("ix_quotation_manager_id", "tenant_id", "manager_id"),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    customer_id: Mapped[uuid.UUID]  # stays for ever, like the inquiry
+    inquiry_id: Mapped[uuid.UUID | None]
+    title: Mapped[str] = mapped_column(Text)
+    manager_id: Mapped[uuid.UUID | None]  # a membership
+    number: Mapped[int]  # of the current version, the highest there is
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class QuotationVersion(TenantMixin, Base):
+    """Stays as it is from the moment it is sent (FR-INQ-12)."""
+
+    __tablename__ = "quotation_version"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "quotation_id", "number"),
+        ForeignKeyConstraint(
+            ["tenant_id", "quotation_id"], ["mrp.quotation.tenant_id", "mrp.quotation.id"]
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'sent', 'accepted', 'rejected', 'replaced')", name="status"
+        ),
+        CheckConstraint(
+            "(status = 'rejected') = (reject_reason IS NOT NULL)", name="reject_reason"
+        ),
+        CheckConstraint("language IN ('th', 'en')", name="language"),
+        CheckConstraint("tax_rate BETWEEN 0 AND 100", name="tax_rate"),
+        CheckConstraint("discount BETWEEN 0 AND 100", name="discount"),
+        CheckConstraint("payment_days >= 0", name="payment_days"),
+        CheckConstraint("payment_from IN ('invoice_date', 'end_of_month')", name="payment_from"),
+    )
+
+    quotation_id: Mapped[uuid.UUID]
+    number: Mapped[int]
+    status: Mapped[str] = mapped_column(Text)
+    currency: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text)
+    tax_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent
+    discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent of all lines
+    valid_until: Mapped[date | None]
+    payment_days: Mapped[int | None]
+    payment_from: Mapped[str] = mapped_column(Text)
+    contact_name: Mapped[str | None] = mapped_column(Text)
+    delivery: Mapped[str | None] = mapped_column(Text)  # when and how, in words
+    notes: Mapped[str | None] = mapped_column(Text)  # for the customer
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When it was sent: what 1 of its currency was worth in that of the company.
+    exchange_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    # For the list; empty while it is not clear which quantities count.
+    gross: Mapped[Decimal | None] = mapped_column(Numeric)
+
+
+class QuotationLine(TenantMixin, Base):
+    __tablename__ = "quotation_line"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "version_id"],
+            ["mrp.quotation_version.tenant_id", "mrp.quotation_version.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["mrp.unit.tenant_id", "mrp.unit.id"]),
+        # The item keeps its unit as long as somebody has a price for so many of it.
+        ForeignKeyConstraint(
+            ["tenant_id", "item_id", "unit_id"],
+            ["mrp.item.tenant_id", "mrp.item.id", "mrp.item.unit_id"],
+        ),
+        ForeignKeyConstraint(["tenant_id", "bom_id"], ["mrp.bom.tenant_id", "mrp.bom.id"]),
+        Index("ix_quotation_line_version_id", "tenant_id", "version_id"),
+        Index("ix_quotation_line_item_id", "tenant_id", "item_id"),
+        Index("ix_quotation_line_unit_id", "tenant_id", "unit_id"),
+        CheckConstraint("discount BETWEEN 0 AND 100", name="discount"),
+    )
+
+    version_id: Mapped[uuid.UUID]
+    place: Mapped[int]
+    description: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[uuid.UUID | None]
+    unit_id: Mapped[uuid.UUID]
+    discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent
+    # When it was sent: what the costs were worked out with.
+    bom_id: Mapped[uuid.UUID | None]
+    bom_revision: Mapped[int | None]
+
+
+class QuotationPrice(TenantMixin, Base):
+    """One of up to five quantities of a line, of which the customer takes one."""
+
+    __tablename__ = "quotation_price"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "line_id"],
+            ["mrp.quotation_line.tenant_id", "mrp.quotation_line.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_quotation_price_line_id", "tenant_id", "line_id"),
+        CheckConstraint("quantity > 0", name="quantity"),
+        CheckConstraint("price >= 0", name="price"),
+    )
+
+    line_id: Mapped[uuid.UUID]
+    place: Mapped[int]
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))  # empty while it is a draft
+    chosen: Mapped[bool]
+    # When it was sent, in the currency of the company.
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric)
+    cost_complete: Mapped[bool | None]
+    without_routing: Mapped[bool | None]

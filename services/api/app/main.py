@@ -19,6 +19,7 @@ from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
 from app.modules.costing.router import router as costing_router
 from app.modules.crm import service as crm
+from app.modules.crm.quotation_router import router as quotations_router
 from app.modules.crm.router import router as crm_router
 from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
@@ -32,7 +33,7 @@ from app.modules.purchasing import service as purchasing
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.recipes import service as recipes
 from app.modules.recipes.router import router as recipes_router
-from app.modules.settings.router import rates_router
+from app.modules.settings.router import company_router, rates_router
 from app.modules.settings.router import router as settings_router
 from app.workers.registry import build_registry
 
@@ -102,11 +103,13 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(history_router)
     app.include_router(settings_router)
     app.include_router(rates_router)
+    app.include_router(company_router)
     app.include_router(items_router)
     app.include_router(recipes_router)
     app.include_router(purchasing_router)
     app.include_router(costing_router)
     app.include_router(crm_router)
+    app.include_router(quotations_router)
     return app
 
 

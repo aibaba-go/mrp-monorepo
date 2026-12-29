@@ -1,7 +1,7 @@
 """What a product costs in several quantities (FR-CST). Only reads and calculates."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
@@ -9,6 +9,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domain import costing, exact
+from app.modules.items import service as items
 from app.modules.purchasing import service as purchasing
 from app.modules.recipes import service as recipes
 from app.modules.settings import service as settings
@@ -88,11 +89,72 @@ async def estimate(
     database: Database, bom_id: uuid.UUID, quantities: Sequence[Decimal]
 ) -> list[Estimate]:
     async with database.begin() as db:
-        made = await recipes.structure(db, bom_id)
-        rates = await settings.rates(db)
-        bought = made.items.keys() - made.recipes.keys()
-        offers = await purchasing.terms_in_order(db, bought, rates)
+        return await _of_bom(db, bom_id, quantities, await settings.rates(db))
+
+
+async def _of_bom(
+    db: AsyncSession,
+    bom_id: uuid.UUID,
+    quantities: Sequence[Decimal],
+    rates: Mapping[str, Decimal],
+) -> list[Estimate]:
+    made = await recipes.structure(db, bom_id)
+    bought = made.items.keys() - made.recipes.keys()
+    offers = await purchasing.terms_in_order(db, bought, rates)
     return [_estimate(made, offers, rates, quantity) for quantity in quantities]
+
+
+@dataclass(frozen=True)
+class UnitCost:
+    """What one piece costs, in the currency of the company."""
+
+    per_piece: Decimal | None  # nothing is known at all
+    complete: bool
+    without_routing: bool = False  # something is made for nothing, as nobody has said how
+    lead_time_days: int | None = None  # the longest of what is bought
+    lead_time_complete: bool = True
+    bom_id: uuid.UUID | None = None
+    bom_revision: int | None = None
+
+
+async def unit_costs(
+    db: AsyncSession,
+    wanted: Collection[tuple[uuid.UUID, Decimal]],
+    rates: Mapping[str, Decimal],
+) -> dict[tuple[uuid.UUID, Decimal], UnitCost]:
+    """By item and quantity: made with the first BOM, or bought. Deleted items are not there."""
+    present = await items.present_items(db, {item_id for item_id, _ in wanted})
+    first = await recipes.first_boms(db, [i for i, one in present.items() if one.source == "made"])
+    offers = await purchasing.terms_in_order(
+        db, [i for i, one in present.items() if one.source != "made"], rates
+    )
+    result: dict[tuple[uuid.UUID, Decimal], UnitCost] = {}
+    for item_id, item in present.items():
+        quantities = [quantity for one, quantity in wanted if one == item_id]
+        if item_id in first:
+            bom_id, revision = first[item_id]
+            for one in await _of_bom(db, bom_id, quantities, rates):
+                result[item_id, one.quantity] = UnitCost(
+                    one.per_piece,
+                    one.complete,
+                    bool(one.without_routing),
+                    one.lead_time_days,
+                    one.lead_time_complete,
+                    bom_id,
+                    revision,
+                )
+            continue
+        used = recipes.UsedItem(item_id, item.code, item.name, "", item.source == "made")
+        for quantity in quantities:
+            part = _bought(used, quantity, offers.get(item_id, ()), rates)
+            per_piece = None if part.cost is None else costing.per_piece(part.cost, quantity)
+            result[item_id, quantity] = UnitCost(
+                per_piece,
+                part.problem is None,
+                lead_time_days=part.lead_time_days,
+                lead_time_complete=part.lead_time_days is not None,
+            )
+    return result
 
 
 def _estimate(

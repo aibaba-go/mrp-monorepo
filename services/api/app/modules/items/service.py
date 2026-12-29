@@ -151,6 +151,14 @@ async def find_item(db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False)
     return row[0] if row else None
 
 
+async def present_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Item]:
+    """By ID, without deleted ones; to read."""
+    found = await repository.items_where(
+        db, Item.id.in_(ids), Item.deleted_at.is_(None), limit=len(ids)
+    )
+    return {item.id: item for item in found}
+
+
 async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Item]:
     """By ID, also deleted ones; nobody changes or deletes them until the end of the
     transaction. Any number of transactions can hold an item at once."""

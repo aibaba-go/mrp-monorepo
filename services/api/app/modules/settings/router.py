@@ -4,11 +4,12 @@ from decimal import Decimal
 from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.access import database, requires
-from app.core.fields import DECIMAL_TEXT, Currency
+from app.core.fields import DECIMAL_TEXT, LEFT_OUT, Currency
 from app.core.numbers import Series
+from app.core.versions import based_on
 from app.modules.settings import service
 
 router = APIRouter(prefix="/api/v1/number-series", tags=["settings"])
@@ -86,3 +87,44 @@ async def list_rates(db: Db) -> list[ExchangeRate]:
 async def set_rate(currency: Currency, body: ExchangeRateChange, db: Db) -> list[ExchangeRate]:
     await service.set_rate(db, currency, body.rate)
     return await _rates(db)
+
+
+company_router = APIRouter(prefix="/api/v1/company-settings", tags=["settings"])
+Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2), *DECIMAL_TEXT]
+Days = Annotated[int, Field(ge=1, le=365)]
+
+
+class CompanySettings(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tax_rate: Percent = Field(description="Of new documents for customers in Thailand")
+    quotation_days: int = Field(description="That a new quotation is valid")
+    version: int = Field(description="Send it back as If-Match with a change")
+
+
+class CompanySettingsChange(BaseModel):
+    """Only the fields that change."""
+
+    tax_rate: Percent = LEFT_OUT
+    quotation_days: Days = LEFT_OUT
+
+
+@company_router.get(
+    "", operation_id="getCompanySettings", dependencies=[Depends(requires("settings", "read"))]
+)
+async def get_company_settings(db: Db) -> CompanySettings:
+    return CompanySettings.model_validate(await service.read_company_settings(db))
+
+
+@company_router.patch(
+    "",
+    operation_id="updateCompanySettings",
+    dependencies=[Depends(requires("settings", "update"))],
+)
+async def update_company_settings(
+    body: CompanySettingsChange, version: Annotated[int, Depends(based_on)], db: Db
+) -> CompanySettings:
+    values = {name: value for name, value in body if name in body.model_fields_set}
+    return CompanySettings.model_validate(
+        await service.update_company_settings(db, version, values)
+    )

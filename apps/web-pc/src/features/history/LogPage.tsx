@@ -15,7 +15,7 @@ import { useState } from "react";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
-import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS } from "../crm";
+import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, QUOTATION_LOG_FIELDS } from "../crm";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
@@ -44,6 +44,8 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   unit: { label: "log.kind.unit", needs: "items:read" },
   customer: { label: "customer", needs: "customers:read" },
   inquiry: { label: "inquiry", needs: "inquiries:read" },
+  quotation: { label: "quotation", needs: "quotations:read" },
+  company_settings: { label: "companySettings", needs: "settings:read" },
   interaction: { label: "interactions", needs: "customers:read" },
   bom: { label: "log.kind.bom", needs: "boms:read" },
   routing: { label: "log.kind.routing", needs: "routings:read" },
@@ -80,6 +82,11 @@ const FIELDS: Record<string, TextKey> = {
 /** Those that have another name in records of these kinds. */
 const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   inquiry: INQUIRY_LOG_FIELDS,
+  quotation: QUOTATION_LOG_FIELDS,
+  company_settings: {
+    tax_rate: "companySettings.taxRate",
+    quotation_days: "companySettings.quotationDays",
+  },
 };
 function nameOf(t: ReturnType<typeof useT>, kind: Kind, field: string): string {
   const name = FIELDS_OF[kind]?.[field] ?? FIELDS[field];
@@ -97,6 +104,7 @@ const CODES: Record<string, string> = {
 const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   customer: { status: "customer.status", language: "customer.language" },
   inquiry: { status: "inquiry.status" },
+  quotation: { status: "quotation.status", language: "customer.language" },
   interaction: { kind: "interaction.kind" },
 };
 const MOMENTS = ["last_action", "happened_at"];
@@ -188,7 +196,7 @@ export function LogPage() {
           {
             title: t("log.record"),
             render: (_, { record_kind, record_name }) =>
-              `${t(KINDS[record_kind].label)}: ${
+              !record_name ? t(KINDS[record_kind].label) : `${t(KINDS[record_kind].label)}: ${
                 record_kind === "number_series"
                   ? t(`numbers.${record_name}` as TextKey)
                   : text(record_kind, "name", record_name)

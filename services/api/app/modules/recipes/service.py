@@ -2,6 +2,7 @@
 `boms` next to this file."""
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -122,3 +123,11 @@ def _used(operation: Operation, center: WorkCenter) -> UsedOperation:
             hourly_rate=center.hourly_rate,
         ),
     )
+
+
+async def first_boms(
+    db: AsyncSession, item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[uuid.UUID, int]]:
+    """By product: (its first BOM, the present version of it)."""
+    found = await repository.first_boms(db, item_ids)
+    return {item_id: (bom.id, bom.revision) for item_id, bom in found.items()}

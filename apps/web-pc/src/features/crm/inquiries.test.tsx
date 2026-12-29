@@ -56,7 +56,12 @@ const ITEM = {
   unit_id: "kg",
   unit_name: "kg",
 };
-const WORLD = { id: "world", code: "CU00001", name: "Furniture World", contacts: [{ name: "Mali" }] };
+const WORLD = {
+  id: "world",
+  code: "CU00001",
+  name: "Furniture World",
+  contacts: [{ name: "Mali" }],
+};
 
 type Body = Record<string, unknown>;
 const pageOf = (items: unknown[]) => ({
@@ -249,8 +254,7 @@ it("somebody else has changed the lines meanwhile: both are shown", async () => 
   await type("Quantities", "300");
   await choose("Item", "A00009 Oak table");
   const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
-  backend.handlers["PATCH /inquiries/tables"] = () =>
-    refusal(409, "version_conflict", { details });
+  backend.handlers["PATCH /inquiries/tables"] = () => refusal(409, "version_conflict", { details });
   const lines = [{ ...LINE, ...DRAFT, requirement: "Oak table" }];
   backend.handlers["GET /inquiries/tables"] = () => ({ ...TABLES, lines, version: 9 });
   await press("Save inquiry");
@@ -265,7 +269,9 @@ it("a refusal of the server about the lines is shown", async () => {
     refusal(422, "unknown_unit", { fields: ["lines"] });
   await type("Quantities", "300");
   await press("Save inquiry");
-  expect(await screen.findByText(/unit/i, { selector: ".ant-form-item-explain-error" })).toBeVisible();
+  expect(
+    await screen.findByText(/unit/i, { selector: ".ant-form-item-explain-error" }),
+  ).toBeVisible();
 });
 
 it("AC-INQ-08 the list filters by customer", async () => {

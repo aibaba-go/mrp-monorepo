@@ -5,7 +5,7 @@ import { Alert, Button, Checkbox, Form, Input, Select } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-import { CountryField, useCountryName } from "../../components/fields";
+import { CountryField, PercentField, useCountryName } from "../../components/fields";
 import { ContactFields, CurrencyField, PaymentFields, People } from "../../components/party";
 import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
@@ -25,6 +25,7 @@ import {
   type Values,
 } from "./fields";
 import { InquiriesOfCustomer } from "./InquiryPages";
+import { QuotationsOf } from "./QuotationPages";
 import { Interactions } from "./Interactions";
 import { readCustomer, useManagers } from "./queries";
 
@@ -168,20 +169,11 @@ export function CustomerEditor(props: { customer?: Customer }) {
               />
             </Form.Item>
             <CurrencyField />
-            <Form.Item
+            <PercentField
               name="discount"
               label={t("customer.discount")}
               extra={t("customer.discount.hint")}
-              validateTrigger="onSubmit"
-              rules={[
-                {
-                  pattern: /^\s*(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)?\s*$/,
-                  message: t("customer.discount.wrong"),
-                },
-              ]}
-            >
-              <Input autoComplete="off" inputMode="decimal" suffix="%" />
-            </Form.Item>
+            />
             <PaymentFields days={paymentDays} />
           </div>
         </div>
@@ -192,6 +184,7 @@ export function CustomerEditor(props: { customer?: Customer }) {
         </Form.Item>
       </RecordPage>
       {base && can("inquiries:read") && <InquiriesOfCustomer customer={base} />}
+      {base && can("quotations:read") && <QuotationsOf customer={base} unsaved={editor.changed} />}
       {base && (
         <Interactions
           customer={base}
