@@ -415,9 +415,14 @@ it("AC-DOC-10 saves the paper of a version", async () => {
     Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
   );
   backend.handlers["GET /quotations/q/versions/1/document"] = () =>
-    new Response("%PDF-", { headers: { "Content-Type": "application/pdf" } });
+    new Response("%PDF-", {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'inline; filename="QT00001-v1.pdf"',
+      },
+    });
   await press("PDF");
-  await waitFor(() => expect(saved).toEqual(["QT00001 v1.pdf blob:x"]));
+  await waitFor(() => expect(saved).toEqual(["QT00001-v1.pdf blob:x"]));
   backend.handlers["GET /quotations/q/versions/1/document"] = () => refusal(503, "pdf_unavailable");
   await press("PDF");
   expect(await screen.findByText(/PDF files cannot be made here/)).toBeInTheDocument();

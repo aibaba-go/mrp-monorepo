@@ -143,7 +143,25 @@ def test_ac_doc_14_a_draft_says_so():
     said = words(paper.body(content(is_draft=True, valid_until=None, payment_days=0), KEPT, None))
     assert "DRAFT" in said and "Valid until" not in said
     unknown = content(paper.Line("x", "pcs", D(0), [paper.Offer(D(1), None, None)]), sums=None)
-    assert "1 pcs – –" in words(paper.body(unknown, KEPT, None))
+    said = words(paper.body(unknown, KEPT, None))
+    assert "1 pcs – –" in said and "choose" not in said
+
+
+def test_the_company_as_it_has_written_itself():
+    """The names of the company are not guessed from their letters."""
+    seller = {**SELLER, "name_th": "SCG PCL", "name_en": "Siam Cement"}
+    for language, name in (("th", "SCG PCL"), ("en", "Siam Cement")):
+        assert name in words(
+            paper.body(content(language=language), {**KEPT, "seller": seller}, None)
+        )
+    unnamed = {**SELLER, "name_th": None, "name_en": None, "address_en": None}
+    said = words(paper.body(content(), {**KEPT, "seller": unnamed}, None))
+    assert "Example Tel." not in said and "Example 99/1 ถนน" in said
+
+
+def test_columns_are_wide_enough():
+    assert paper._width(["100", "1,234,567.8901"], 15) == 29
+    assert paper._width([], 15) == 15 and paper._width(["9" * 80], 15) == 45
 
 
 def test_ac_doc_16_texts_are_only_texts():

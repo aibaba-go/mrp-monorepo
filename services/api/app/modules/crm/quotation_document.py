@@ -130,8 +130,7 @@ th { white-space: nowrap; text-align: left; border-bottom: .75pt solid #1c1c1c; 
 td { vertical-align: top; border-bottom: .4pt solid #bbb; padding: 1.5mm 1.5mm }
 tr { break-inside: avoid }
 .n { text-align: right; white-space: nowrap }
-.no { width: 9mm } .quantity { width: 15mm } .unit { width: 14mm } .price { width: 23mm }
-.discount { width: 13mm } .amount { width: 29mm }
+.no { width: 9mm } .unit { width: 14mm } .discount { width: 14mm }
 .choose { margin-top: 3mm }
 .end { break-inside: avoid }
 .sums { margin: 3mm 0 0 auto; width: 85mm }
@@ -234,8 +233,9 @@ def body(content: Content, kept: Mapping[str, Any], logo: str | None) -> str:
     """`kept`: number, title, manager, and what both sides are called; `logo` as an address."""
     language, texts = content.language, _TEXTS[content.language]
     seller, buyer = kept["seller"], kept["buyer"]
-    seller_name = name_in(language, seller["name_th"], seller["name_en"], seller["company"])
-    others = ("address_th", "address_en") if language == "th" else ("address_en", "address_th")
+    first, second = ("th", "en") if language == "th" else ("en", "th")
+    seller_name = seller[f"name_{first}"] or seller[f"name_{second}"] or seller["company"]
+    others = (f"address_{first}", f"address_{second}")
     reach = [f"{texts['phone']} {seller['phone']}" if seller["phone"] else None]
     reach += [seller["email"], seller["website"]]
     picture = f'<img src="{escape(logo)}" alt="">' if logo else ""
@@ -285,12 +285,19 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
     titles = [("no", ""), ("description", ""), ("quantity", "n"), ("unit", ""), ("price", "n")]
     titles += [("discount", "n")] if discounts else []
     titles += [("amount", "n")]
-    head = "".join(
-        f'<th class="{name} {kind}">{escape(texts[name])}'
-        + (f" ({content.currency})" if name == "amount" else "")
-        + "</th>"
-        for name, kind in titles
-    )
+    offers = [offer for line in content.lines for offer in line.offers]
+    widths = {
+        "quantity": _width([_money(one.quantity, 0) for one in offers], 15),
+        "price": _width([_money(one.price, decimals) for one in offers], 23),
+        "amount": _width([_money(one.amount, decimals) for one in offers], 29),
+    }
+
+    def title(name: str, kind: str) -> str:
+        wide = f' style="width: {widths[name]}mm"' if name in widths else ""
+        currency = f" ({content.currency})" if name == "amount" else ""
+        return f'<th class="{name} {kind}"{wide}>{escape(texts[name])}{currency}</th>'
+
+    head = "".join(title(name, kind) for name, kind in titles)
     rows: list[str] = []
     for number, line in enumerate(content.lines, 1):
         for n, offer in enumerate(line.offers):
@@ -308,6 +315,11 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
             cells.append(f'<td class="n">{_money(offer.amount, decimals)}</td>')
             rows.append(f"<tr>{''.join(cells)}</tr>")
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+
+
+def _width(figures: Sequence[str], least: int) -> int:
+    """Millimetres for the longest of them; a figure is not wider than 2 mm in this size."""
+    return min(max([least, *(len(one) * 2 + 1 for one in figures)]), 45)
 
 
 def _end(content: Content, texts: Mapping[str, str], kept: Mapping[str, Any]) -> str:
@@ -329,11 +341,13 @@ def _end(content: Content, texts: Mapping[str, str], kept: Mapping[str, Any]) ->
             f'<table class="sums">{shown}<tr class="gross"><td>{escape(texts["gross"])}</td>'
             f'<td class="n">{gross}</td></tr></table>'
         )
-    else:
+    elif any(len(line.offers) > 1 for line in content.lines):
         said = [texts["choose"].format(n=tax)]
         if content.discount:
             said.append(texts["choose_discount"].format(n=discount))
         total = f'<p class="choose">{escape(" ".join(said))}</p>'
+    else:
+        total = ""  # a draft that has not all prices yet
     payment = None
     if content.payment_days is not None:
         at_once = content.payment_days == 0 and content.payment_from == "invoice_date"

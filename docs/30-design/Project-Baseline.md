@@ -40,6 +40,7 @@ related: [DES-001, ADR-001, ADR-003]
 | 依赖 | 用途 |
 |---|---|
 | WeasyPrint | 泰文单据 PDF（已验证，DES-003） |
+| Pillow | 重新编码上传的图片（ADR-004） |
 | hypothesis | 用随机操作检验库存不变量 |
 | pyright | 弥补 Python 的类型弱点（ADR-001） |
 | Playwright | 端到端测试 |

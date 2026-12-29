@@ -18,7 +18,7 @@ async function paper(page: Page, where?: "dialog"): Promise<Buffer | undefined> 
   const button = where ? page.getByRole(where).getByRole("button", { name: "PDF" }) : undefined;
   await (button ?? page.getByRole("button", { name: "PDF" })).click();
   const download = await loaded;
-  expect(download.suggestedFilename()).toBe("QT00001 v1.pdf");
+  expect(download.suggestedFilename()).toBe("QT00001-v1.pdf");
   const file = readFileSync(await download.path());
   expect(file.subarray(0, 5).toString()).toBe("%PDF-");
   return file;

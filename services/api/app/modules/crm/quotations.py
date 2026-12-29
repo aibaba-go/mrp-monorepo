@@ -517,7 +517,7 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
                     price.without_routing = cost.without_routing
                     line.line.bom_id, line.line.bom_revision = cost.bom_id, cost.bom_revision
         draft.exchange_rate = rates.get(draft.currency)
-        draft.document = await _kept(db, view.quotation, view.customer, view)
+        draft.document = await _kept(db, view)
         draft.status, draft.sent_at = "sent", func.now()
         for one in view.versions[1:]:
             if one.status == "sent":
@@ -527,10 +527,9 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
         return await _moved(db, view.quotation, before)
 
 
-async def _kept(
-    db: AsyncSession, quotation: Quotation, customer: Customer, view: QuotationView
-) -> dict[str, Any]:
+async def _kept(db: AsyncSession, view: QuotationView) -> dict[str, Any]:
     """What the PDF says besides the version itself, all of which may change later."""
+    quotation, customer = view.quotation, view.customer
     addresses = await repository.parts_of(db, CustomerAddress, customer.id)
     billing = [one for one in addresses if one.kind == "billing"]
     chosen = next((one for one in billing if one.is_default), None)
@@ -566,10 +565,9 @@ async def document(database: Database, quotation_id: uuid.UUID, number: int) -> 
         found = next((one for one in view.versions if one.number == number), None)
         if found is None:
             raise not_found()
-        shown = await _version(db, found)
-        kept = found.document or await _kept(
-            db, view.quotation, view.customer, replace(view, current=shown)
-        )
+        same = found.number == view.current.version.number
+        shown = view.current if same else await _version(db, found)
+        kept = found.document or await _kept(db, replace(view, current=shown))
         logo_id = kept["seller"]["logo_id"]
         logo = await settings.logo(db, uuid.UUID(logo_id)) if logo_id else None
     made_at = found.sent_at or utcnow()

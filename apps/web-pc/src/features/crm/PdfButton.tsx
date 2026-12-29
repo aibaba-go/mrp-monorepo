@@ -7,7 +7,7 @@ import { useCompany } from "../../layout/company";
 
 /** Saves the paper for the customer (FR-DOC-01). A link would not say which company it is about. */
 export function PdfButton(props: {
-  quotation: { id: string; code: string };
+  quotation: { id: string };
   number: number;
   /** What was typed and not saved would not be in it. */
   unsaved?: boolean;
@@ -18,13 +18,20 @@ export function PdfButton(props: {
   const { run, pending, error } = useSubmit(async () => {
     const params = { path: { quotation_id: quotation.id, number } };
     const path = "/api/v1/quotations/{quotation_id}/versions/{number}/document";
-    const file = (await call(api.GET(path, { params, parseAs: "blob" }))) as Blob;
+    let name = "";
+    const request = api.GET(path, { params, parseAs: "blob" }).then((answer) => {
+      const said = answer.response.headers.get("Content-Disposition") ?? "";
+      name = /filename="([^"]+)"/.exec(said)?.[1] ?? "quotation.pdf";
+      return answer;
+    });
+    const file = (await call(request)) as Blob;
     const address = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = address;
-    link.download = `${quotation.code} v${number}.pdf`;
+    link.download = name;
     link.click();
-    URL.revokeObjectURL(address);
+    // not at once: some browsers read it only after a moment
+    setTimeout(() => URL.revokeObjectURL(address), 60_000);
   });
   return (
     <>
