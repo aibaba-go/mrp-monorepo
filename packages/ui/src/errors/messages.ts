@@ -19,6 +19,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.conflict": "Somebody else changed this at the same moment. Try again.",
     "error.conversion_twice": "Each unit can only be there once.",
     "error.cross_site": "This request did not come from a page of this system.",
+    "error.currency_in_use":
+      "The currency cannot change: there are purchase terms with prices in it.",
     "error.email_unavailable": "This system cannot send email at the moment.",
     "error.forbidden": "Your role does not allow this.",
     "error.http": "The server did not accept this request.",
@@ -52,8 +54,13 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.sign_in_first": "Sign in to your account first.",
     "error.submission_required": "This page is out of date. Reload it, then try again.",
     "error.submission_reused": "This was already sent with other content. Reload the page.",
+    "error.tax_id_check_digit":
+      "This is no Thai tax ID: it has 13 digits, and the last one must fit the others.",
+    "error.too_many": "There can be {most} at most.",
     "error.too_many_attempts": "Too many failed attempts. Try again in 15 minutes.",
     "error.unavailable": "The system is not available right now. Try again in a moment.",
+    "error.unit_in_use":
+      "The unit cannot change: purchase terms or other records already count in it.",
     "error.validation": "Check this value.",
     "error.version_conflict": "Somebody else changed this meanwhile. Reload the page to see it.",
     "error.version_required": "This page is out of date. Reload it, then try again.",

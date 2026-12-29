@@ -20,7 +20,7 @@ from app.core.tenant_tables import TenantMixin
 
 DEFAULT_WIDTH = 5
 # Kind of record: prefix. Every module adds its kinds here with its first numbered record.
-PREFIXES: dict[str, str] = {"item": "A", "item_group": "AG"}
+PREFIXES: dict[str, str] = {"item": "A", "item_group": "AG", "vendor": "V"}
 
 
 @dataclass(frozen=True)

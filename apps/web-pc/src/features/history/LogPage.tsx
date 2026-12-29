@@ -16,6 +16,7 @@ import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
 import { ITEM_FIELDS } from "../items";
+import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import "./LogPage.css";
 
 type Entry = components["schemas"]["LogEntry"];
@@ -39,6 +40,8 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   item: { label: "log.kind.item", needs: "items:read" },
   item_group: { label: "log.kind.item_group", needs: "items:read" },
   unit: { label: "log.kind.unit", needs: "items:read" },
+  vendor: { label: "vendor", needs: "vendors:read" },
+  purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
   role: { label: "log.kind.role", needs: "roles:read" },
@@ -48,6 +51,8 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
 };
 const FIELDS: Record<string, TextKey> = {
   ...ITEM_FIELDS,
+  ...VENDOR_FIELDS,
+  ...TERM_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -61,7 +66,12 @@ const FIELDS: Record<string, TextKey> = {
   conversions: "units.conversions",
 };
 /** Fields whose values are codes, with the beginning of their texts. */
-const CODES: Record<string, string> = { status: "status", source: "item.source", state: "item.state" };
+const CODES: Record<string, string> = {
+  status: "status",
+  source: "item.source",
+  state: "item.state",
+  payment_from: "vendor.paymentFrom",
+};
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
 

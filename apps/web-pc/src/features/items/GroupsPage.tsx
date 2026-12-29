@@ -9,12 +9,12 @@ import {
 import { Button, Form, Input, Table } from "antd";
 import { Link } from "react-router";
 
+import { RecordDialog } from "../../components/RecordDialog";
+import { RowActions } from "../../components/RowActions";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import type { Group } from "./fields";
 import { useGroups } from "./queries";
-import { RecordDialog } from "./RecordDialog";
-import { RowActions } from "./RowActions";
 
 type Schemas = components["schemas"];
 interface Values {
@@ -67,8 +67,8 @@ export function GroupsPage() {
                 render: (_, row) => (
                   <RowActions
                     name={row.name}
-                    onEdit={() => open({ kind: "edit", group: row })}
-                    onDelete={() => open({ kind: "delete", group: row })}
+                    onEdit={can("items:update") && (() => open({ kind: "edit", group: row }))}
+                    onDelete={can("items:delete") && (() => open({ kind: "delete", group: row }))}
                   />
                 ),
               },

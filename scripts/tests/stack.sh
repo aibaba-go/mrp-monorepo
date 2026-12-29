@@ -174,14 +174,15 @@ restore() { # <when> [<docker options>]: into a new volume
 }
 dated="-e MAX_BACKUP_AGE_HOURS=1 -e MAX_DATA_AGE_MINUTES"
 restored() { # <query>: the answer of the restored database, started like any other server
-  docker run --rm --detach --name mrp-stack-restored -v mrp-stack-restored:/var/lib/postgresql \
+  docker run --detach --name mrp-stack-restored -v mrp-stack-restored:/var/lib/postgresql \
     postgres:18 >/dev/null
   for _ in $(seq 30); do
     docker exec mrp-stack-restored pg_isready --quiet -U mrp_admin -d mrp && break
     sleep 1
   done
   docker exec mrp-stack-restored psql -XqtA -U mrp_admin -d mrp -c "$1"
-  docker stop mrp-stack-restored >/dev/null
+  # not --rm: that removes it only some time after it has stopped, and the name is used again
+  docker rm --force mrp-stack-restored >/dev/null
 }
 query "CREATE TABLE public.drill (note text)" >/dev/null
 query "INSERT INTO public.drill VALUES ('kept')" >/dev/null

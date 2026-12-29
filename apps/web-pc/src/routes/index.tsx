@@ -49,6 +49,7 @@ const identity = {
   roles: () => import("../features/identity/RolesPages"),
 };
 const items = () => import("../features/items");
+const purchasing = () => import("../features/purchasing");
 
 /** With the same permissions as in layout/menu.ts. */
 const companyPages: RouteObject[] = [
@@ -57,6 +58,9 @@ const companyPages: RouteObject[] = [
   guarded("items/groups", "items:read", async () => (await items()).GroupsPage),
   guarded("items/units", "items:read", async () => (await items()).UnitsPage),
   guarded("items/:itemId", "items:read", async () => (await items()).ItemPage),
+  guarded("vendors", "vendors:read", async () => (await purchasing()).VendorsPage),
+  guarded("vendors/new", "vendors:create", async () => (await purchasing()).NewVendorPage),
+  guarded("vendors/:vendorId", "vendors:read", async () => (await purchasing()).VendorPage),
   guarded("settings/members", "members:read", async () => (await identity.members()).MembersPage),
   guarded("settings/roles", "roles:read", async () => (await identity.roles()).RolesPage),
   guarded("settings/roles/new", "roles:create", async () => (await identity.roles()).NewRolePage),

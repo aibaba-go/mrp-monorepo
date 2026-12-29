@@ -2,7 +2,7 @@
 
 import re
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -56,6 +56,10 @@ DECIMAL_TEXT = (
 )
 # From 0, with 4 decimals: quantities and prices of one unit.
 Quantity = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=4), *DECIMAL_TEXT]
+# Between two units, above 0: 1 l = 1000 ml.
+Factor = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8), *DECIMAL_TEXT]
+# Few on purpose: amounts are rounded to the decimals of their currency (A-12).
+Currency = Literal["THB", "USD", "EUR", "CNY", "JPY", "SGD", "MYR", "HKD", "GBP", "AUD"]
 
 
 class InvitationLink(BaseModel):

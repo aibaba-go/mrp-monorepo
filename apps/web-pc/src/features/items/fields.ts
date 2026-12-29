@@ -3,7 +3,6 @@ import type { components } from "@mrp/api-client";
 import type { TextKey } from "../../i18n";
 
 export type Item = components["schemas"]["ItemDetails"];
-export type ItemChange = components["schemas"]["ItemChange"];
 export type Group = components["schemas"]["Group"];
 export type Unit = components["schemas"]["UnitDetails"];
 
@@ -57,21 +56,18 @@ export function valuesOf(item: Item): Values {
 
 const trimmed = (value: unknown) => (typeof value === "string" ? value.trim() || null : value);
 
-/** The fields that differ from `base`, as the server takes them. Fields that the form does not show
- * are not in `values`, and the server empties them. */
-export function changesOf(values: Partial<Values>, base: Values): ItemChange {
-  return Object.fromEntries(
+/** As the server takes them. The page does not send what the form does not show, and the server
+ * empties it. */
+export const clean = (values: Partial<Values>): Record<string, unknown> =>
+  Object.fromEntries(
     Object.entries(values)
-      .map(([field, value]) => [field, trimmed(value)] as const)
-      .filter(([field, value]) => value !== trimmed(base[field as keyof Values])),
+      .filter(([field]) => field !== "draft")
+      .map(([field, value]) => [field, trimmed(value)]),
   );
-}
 
 /** The filled fields; for the others the server has its defaults. */
 export function newItem({ draft, ...values }: Values): components["schemas"]["NewItem"] {
-  const filled = Object.entries(values)
-    .map(([field, value]) => [field, trimmed(value)] as const)
-    .filter(([, value]) => value != null);
+  const filled = Object.entries(clean(values)).filter(([, value]) => value != null);
   const state = draft ? "draft" : "active";
   return { ...Object.fromEntries(filled), state } as components["schemas"]["NewItem"];
 }

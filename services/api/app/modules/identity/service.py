@@ -33,17 +33,20 @@ type Database = async_sessionmaker[AsyncSession]
 _SEE_MEMBERS = ["members:read", "roles:read"]
 _ITEMS = ["items:create", "items:delete", "items:read", "items:update"]
 _PRICES = ["prices:read", "prices:update"]
+_VENDORS = ["vendors:create", "vendors:delete", "vendors:read", "vendors:update"]
+_COSTS = ["costs:read", "costs:update"]
+_SEE_TERMS = ["vendors:read", "costs:read"]
 # BR-IAM; every module adds the permissions of its data, and gives them to existing companies in
 # its migration.
 PRESET_ROLES: dict[str, list[str]] = {
     "administrator": [],  # has every permission, also future ones
-    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, "settings:read"],
+    "manager": [*_SEE_MEMBERS, *_ITEMS, *_PRICES, *_VENDORS, *_COSTS, "settings:read"],
     "sales": ["items:read", *_PRICES],
-    "engineering": _ITEMS,
-    "planning": _ITEMS,
-    "purchasing": ["items:create", "items:read", "items:update"],
-    "warehouse": ["items:read"],
-    "viewer": [*_SEE_MEMBERS, "items:read"],
+    "engineering": [*_ITEMS, *_SEE_TERMS],
+    "planning": [*_ITEMS, *_SEE_TERMS],
+    "purchasing": ["items:create", "items:read", "items:update", *_VENDORS, *_COSTS],
+    "warehouse": ["items:read", "vendors:read"],
+    "viewer": [*_SEE_MEMBERS, "items:read", "vendors:read"],
 }
 
 create_reset_token = accounts.create_reset_token

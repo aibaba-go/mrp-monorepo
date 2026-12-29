@@ -10,6 +10,7 @@ const PATHS = {
   group: "M3 6h6l2 2h10v11H3z",
   unit: "M3 9h18v7H3zM7 9v3M11 9v4M15 9v3M19 9v0",
   number: "M9 4 7 20M17 4l-2 16M4 9h17M3 15h17",
+  vendor: "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   key: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm3-7 9-9m-4 4 3 3",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-1a8 8 0 0 1 16 0v1",
   menu: "M4 6h16M4 12h16M4 18h16",

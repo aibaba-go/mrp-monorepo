@@ -1,0 +1,21 @@
+.purchase-terms {
+  margin-top: 32px;
+}
+
+.purchase-terms__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.purchase-terms__header > h2.ant-typography {
+  margin: 0;
+  font-size: 18px;
+}
+
+.purchase-terms__unit {
+  opacity: 0.75;
+}

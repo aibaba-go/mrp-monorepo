@@ -30,6 +30,8 @@ from app.modules.items.models import Item, ItemGroup, Unit, UnitConversion
 
 type Database = async_sessionmaker[AsyncSession]
 
+# Other modules may join `Item` and `Unit` in their lists. All else goes through functions here.
+
 FIRST_UNITS = ("pcs", "kg", "l", "m2")
 FIRST_GROUP = ("GEN", "General")  # no number of the series, so that nobody meets it twice
 
@@ -124,6 +126,12 @@ async def get_item(database: Database, item_id: uuid.UUID) -> ItemView:
     """Also a deleted one: its page says so (AC-COM-40)."""
     async with database.begin() as db:
         return await _item(db, item_id)
+
+
+async def find_item(db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False) -> Item | None:
+    """For other modules, in their transaction; also a deleted one."""
+    row = await repository.item_by_id(db, item_id, lock=lock)
+    return row[0] if row else None
 
 
 async def _item(db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False) -> ItemView:
@@ -244,6 +252,8 @@ async def _refusal(
             return wrong("group_id")
         case "fk_item_tenant_id_unit_id":
             return wrong("unit_id")
+        case str(name) if name.endswith("_item_id_unit_id"):  # of whichever table uses the item
+            return AppError(409, "unit_in_use", "error.unit_in_use", ["unit_id"])
         case "uq_unit_tenant_id_name":
             return AppError(409, "name_taken", "error.name_taken", ["name"])
         case _:

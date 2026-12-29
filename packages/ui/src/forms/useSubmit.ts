@@ -38,6 +38,7 @@ export function useFormSubmit<V extends object>(
   form: FormInstance<V>,
   action: (values: V) => Promise<unknown>,
   fieldOf: FieldOf<V> = {},
+  rename: (name: string) => string = (name) => name,
 ) {
   const text = useErrorText();
   return useSubmit(async (values: V) => {
@@ -46,7 +47,7 @@ export function useFormSubmit<V extends object>(
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       const own = fieldOf[error.messageKey];
-      const known = [...error.fields, ...(own ? [own] : [])].filter((name) => name in values);
+      const known = [...error.fields.map(rename), ...(own ? [own] : [])].filter((name) => name in values);
       if (known.length === 0) throw error;
       const errors = [text(error)];
       form.setFields(known.map((name) => ({ name, errors })) as Parameters<typeof form.setFields>[0]);

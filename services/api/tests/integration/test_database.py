@@ -75,20 +75,49 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
         assert roles == [
             ("Own", ["members:read"], 1),
             ("sales", ["items:read", "prices:read", "prices:update"], 2),
-            ("viewer", ["items:read", "members:read", "roles:read"], 2),
+            ("viewer", ["items:read", "members:read", "roles:read", "vendors:read"], 3),
         ]
 
 
-async def test_new_and_existing_companies_have_the_same_rights(migrated):
+async def test_ac_ven_20_companies_from_before_get_the_rights(migrated, clean, admin_engine):
+    alembic(migrated.migrator, "downgrade", "0006")
+    async with admin_engine.begin() as conn:
+        await conn.execute(text("INSERT INTO mrp.tenant (name) VALUES ('A')"))
+        await conn.execute(
+            text(
+                "INSERT INTO mrp.role (tenant_id, preset, permissions) "
+                "SELECT id, 'purchasing', '{items:read}'::text[] FROM mrp.tenant"
+            )
+        )
+    alembic(migrated.migrator, "upgrade", "head")
+    async with admin_engine.connect() as conn:
+        permissions = await conn.scalar(text("SELECT permissions FROM mrp.role"))
+    assert {"vendors:create", "vendors:update", "costs:read", "costs:update"} < set(permissions)
+
+
+def migration(name: str):
+    spec = importlib.util.spec_from_file_location(name, API_ROOT / f"alembic/versions/{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    ("name", "resources"),
+    [
+        ("0006_items", ("items", "prices", "settings")),
+        ("0007_vendors", ("vendors", "costs")),
+    ],
+)
+def test_new_and_existing_companies_have_the_same_rights(name, resources):
     """The migration has its own copy of what the code gives to a new company."""
-    path = API_ROOT / "alembic/versions/0006_items.py"
-    spec = importlib.util.spec_from_file_location("migration_0006", path)
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
-    assert migration.UNITS == FIRST_UNITS
-    new = {
-        preset: {p for p in permissions if p.split(":")[0] in ("items", "prices", "settings")}
+    of_these = {
+        preset: {p for p in permissions if p.split(":")[0] in resources}
         for preset, permissions in PRESET_ROLES.items()
-        if preset != "administrator"
     }
-    assert {preset: set(added) for preset, added in migration.ADDED.items()} == new
+    given = {preset: set(added) for preset, added in migration(name).ADDED.items()}
+    assert given == {preset: added for preset, added in of_these.items() if added}
+
+
+def test_new_and_existing_companies_have_the_same_units():
+    assert migration("0006_items").UNITS == FIRST_UNITS
