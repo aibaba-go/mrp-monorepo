@@ -37,6 +37,7 @@ export function VendorEditor(props: { vendor?: Vendor }) {
     valuesOf,
     clean,
     list: "vendors",
+    dependents: ["purchase-terms"],
     saved: t("vendor.saved"),
     requests: {
       read: (id) =>

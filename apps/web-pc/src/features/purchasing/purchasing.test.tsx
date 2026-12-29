@@ -92,7 +92,7 @@ function setUp(path: string, options: { permissions?: string[]; terms?: Term[]; 
   const sent: [string, Body | undefined, string | null][] = [];
   const asked: string[] = [];
   const note =
-    (name: string, answer: (body: Body) => unknown) =>
+    (name: string, answer: (body: Body) => object | undefined) =>
     ({ body, headers }: { body: Body; headers: Headers }) => {
       sent.push([name, body, headers.get("If-Match")]);
       return answer(body);
@@ -108,9 +108,8 @@ function setUp(path: string, options: { permissions?: string[]; terms?: Term[]; 
       "change",
       (body) => (vendor = { ...vendor, ...body, version: vendor.version + 1 }),
     ),
-    "DELETE /vendors/wood": note("delete", () => {
-      throw refusal(409, "in_use", { details: { users: "A00001 Table top" } });
-    }),
+    "DELETE /vendors/wood": () =>
+      refusal(409, "in_use", { details: { users: "A00001 Table top" } }),
     "GET /vendors/wood/purchase-terms": () => pageOf(terms),
     "GET /items": ({ query }) => {
       asked.push(query.toString());
@@ -220,9 +219,7 @@ it("AC-VEN-06 the list searches on the server", async () => {
 });
 
 it("AC-VEN-07 a vendor with terms stays, and the page says for which items", async () => {
-  const { backend } = setUp("/vendors/wood");
-  backend.handlers["DELETE /vendors/wood"] = () =>
-    refusal(409, "in_use", { details: { users: "A00001 Table top" } });
+  setUp("/vendors/wood");
   await press("Delete vendor");
   const dialog = within(await screen.findByRole("dialog"));
   await userEvent.click(dialog.getByRole("button", { name: "Delete vendor" }));
@@ -298,6 +295,48 @@ it("a term is deleted after a question", async () => {
   const dialog = within(await screen.findByRole("dialog"));
   await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(sent).toEqual([["delete term", undefined, '"4"']]));
+});
+
+it("what depends on the vendor is read again after a save", async () => {
+  const { backend } = setUp("/vendors/wood");
+  await (await terms()).findByRole("row", { name: /Table top/ });
+  await type("Lead time", "5");
+  await press("Save vendor");
+  await waitFor(() => expect(backend.count("GET /vendors/wood/purchase-terms")).toBe(2));
+});
+
+it("AC-COM-07 leaving with a dialog open asks about the form below as well", async () => {
+  setUp("/items/top");
+  await type("Name", "Desk top");
+  await press("New purchase terms");
+  await screen.findByRole("dialog");
+  await userEvent.click(screen.getByText("Units", { selector: "a" }));
+  expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+  expect(screen.getByLabelText("Name")).toHaveValue("Desk top");
+});
+
+it("Enter never chooses from the answer to an earlier search", async () => {
+  const { backend } = setUp("/items/top", { terms: [] });
+  await press("New purchase terms");
+  const field = await screen.findByRole("combobox", { name: "Vendor" });
+  await userEvent.click(field);
+  await screen.findByTitle("V00001 Wood Inc.");
+  backend.handlers["GET /vendors"] = () => refusal(403, "forbidden");
+  await userEvent.type(field, "Acme{Enter}");
+  expect(screen.queryByTitle("V00001 Wood Inc.")).toBeNull();
+  expect(screen.queryByText("Nothing found")).toBeNull();
+  expect(await screen.findByText(/role does not allow this/)).toBeInTheDocument();
+});
+
+it("somebody who may only see prices does not change them by the unit", async () => {
+  const permissions = ["items:read", "vendors:read", "vendors:update", "costs:read"];
+  const { sent } = setUp("/items/top", { permissions });
+  await press("Edit: Wood Inc.");
+  expect(await screen.findByLabelText("Unit of the vendor")).toBeDisabled();
+  expect(screen.getByLabelText("1 box is")).toBeDisabled();
+  await type("Priority", "20");
+  await press("Save terms");
+  await waitFor(() => expect(sent).toEqual([["term", { priority: 20 }, '"4"']]));
 });
 
 it("AC-VEN-11 an item that is made: old terms, but no new ones", async () => {

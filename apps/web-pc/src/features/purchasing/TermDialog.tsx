@@ -40,7 +40,8 @@ function clean(values: Values): Values {
   return {
     ...(values.other_id && { other_id: values.other_id }),
     priority: String(Number(values.priority)),
-    price: values.price?.trim(),
+    // not there for people who may not change it
+    ...(values.price !== undefined && { price: values.price.trim() }),
     vendor_part_no: values.vendor_part_no?.trim() ?? "",
     lead_time_days: String(numberOrNull(values.lead_time_days) ?? ""),
     min_quantity: values.min_quantity?.trim() || "0",
@@ -177,7 +178,7 @@ function TermFields(props: { unit?: string; currency?: string; costs: boolean })
         />
       )}
       <Form.Item name="vendor_unit" label={t("term.unit")} extra={t("term.unit.hint")}>
-        <Input autoComplete="off" maxLength={20} />
+        <Input autoComplete="off" maxLength={20} disabled={!props.costs} />
       </Form.Item>
       {own && (
         <>
@@ -187,6 +188,7 @@ function TermFields(props: { unit?: string; currency?: string; costs: boolean })
             unit={unit}
             decimals={8}
             required="positive"
+            disabled={!props.costs}
           />
           <Form.Item name="whole_units_only" valuePropName="checked">
             <Checkbox>{t("term.whole")}</Checkbox>

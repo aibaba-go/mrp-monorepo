@@ -25,6 +25,7 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain.purchasing import price_per_unit, rank, thai_tax_id_fits
+from app.modules.items import service as items
 from app.modules.items.service import Item
 from app.modules.purchasing import repository
 from app.modules.purchasing.models import PurchaseTerm, Vendor, VendorContact
@@ -205,9 +206,9 @@ async def update_vendor(
 async def delete_vendor(database: Database, vendor_id: uuid.UUID, version: int) -> None:
     async with database.begin() as db:
         vendor = (await _changeable(db, vendor_id, version)).vendor
-        if items := await repository.items_of_vendor(db, vendor_id, limit=11):
-            present = [item for item in items if item.deleted_at is None]
-            raise in_use([_label(i) for i in present or items], only_deleted=not present)
+        if users := await repository.items_of_vendor(db, vendor_id, limit=11):
+            present = [item for item in users if item.deleted_at is None]
+            raise in_use([_label(i) for i in present or users], only_deleted=not present)
         vendor.deleted_at = func.now()
         await record(db, "delete", "vendor", vendor_id, _label(vendor))
 
@@ -251,13 +252,16 @@ async def _terms_of(db: AsyncSession, item: Item) -> list[TermView]:
     return [TermView(*rows[term.id], is_best=term.id == best) for term in ordered]
 
 
-async def terms_of_item(database: Database, item_id: uuid.UUID) -> list[TermView]:
-    """All of them, the best first."""
+async def terms_of_item(database: Database, actor: Access, item_id: uuid.UUID) -> list[TermView]:
+    """All of them, the best first; without costs by vendor, as the order would tell the prices."""
     async with database.begin() as db:
-        item = await repository.item_by_id(db, item_id)
+        item = await items.find_item(db, item_id)
         if item is None:
             raise not_found()
-        return await _terms_of(db, item)
+        views = await _terms_of(db, item)
+    if not may_see_costs(actor):
+        views.sort(key=lambda v: (-v.term.priority, v.vendor.name.lower(), v.term.id))
+    return views
 
 
 async def terms_of_vendor(
@@ -315,7 +319,7 @@ def _settled_term(term: Mapping[str, Any], sent: Mapping[str, Any]) -> dict[str,
 
 
 async def _buyable(db: AsyncSession, item_id: uuid.UUID) -> Item:
-    item = await repository.item_by_id(db, item_id, hold=True)
+    item = await items.find_item(db, item_id, lock=True)
     if item is None or item.deleted_at is not None:
         raise wrong("item_id")
     if item.source != "purchased":
@@ -331,7 +335,7 @@ async def create_term(
     async with database.begin() as db:
         if (earlier := await earlier_result(db, sent)) is not None:
             return await _term(db, earlier)
-        item = await _buyable(db, values["item_id"])
+        item = await _buyable(db, values["item_id"])  # locked: also for the number of its terms
         vendor = await repository.vendor_by_id(db, values["vendor_id"], lock=True)
         if vendor is None or vendor.deleted_at is not None:
             raise wrong("vendor_id")
@@ -366,7 +370,13 @@ async def update_term(
         term, item, _, vendor = await _own_term(db, term_id, version)
         before = _term_state(term)
         present = {name: getattr(term, name) for name in _TERM_FIELDS}
-        for name, value in _settled_term(present | values, values).items():
+        if values.get("vendor_unit") and not term.vendor_unit and not values.get("conversion"):
+            raise wrong("conversion")  # the 1 of a term without a unit is nobody's answer
+        settled = _settled_term(present | values, values)
+        # What the price is for is a part of the price (FR-VEN-09).
+        if any(settled[name] != present[name] for name in ("vendor_unit", "conversion")):
+            _check_costs(actor, {"price": None})
+        for name, value in settled.items():
             setattr(term, name, value)
         await db.flush()
         if differences := changed(before, _term_state(term)):

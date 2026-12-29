@@ -110,7 +110,7 @@ def _term(view: service.TermView, reader: Access) -> schemas.Term:
     response_model_exclude_unset=True,
 )
 async def terms_of_item(item_id: uuid.UUID, reader: Reader, db: Db) -> list[schemas.Term]:
-    return [_term(view, reader) for view in await service.terms_of_item(db, item_id)]
+    return [_term(view, reader) for view in await service.terms_of_item(db, reader, item_id)]
 
 
 @router.get(

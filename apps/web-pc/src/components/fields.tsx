@@ -1,5 +1,5 @@
-import { useLanguage } from "@mrp/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useErrorText, useLanguage } from "@mrp/ui";
+import { useQuery } from "@tanstack/react-query";
 import { Form, Input, Select } from "antd";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -87,9 +87,12 @@ export function RecordField<T extends { id: string; code: string; name: string }
   const found = useQuery({
     queryKey: [...props.queryKey, "choice", q],
     queryFn: () => props.find(q || undefined),
-    placeholderData: keepPreviousData,
   });
-  const options = (found.data ?? []).map(({ id, code, name }) => ({
+  const errorText = useErrorText();
+  // Never the answer to what was typed before: Enter would choose the first of it.
+  const searching = found.isPending || typed.trim() !== q;
+  const records = searching ? [] : (found.data ?? []);
+  const options = records.map(({ id, code, name }) => ({
     value: id,
     label: `${code} ${name}`,
   }));
@@ -107,11 +110,13 @@ export function RecordField<T extends { id: string; code: string; name: string }
         showSearch
         filterOption={false}
         onSearch={setTyped}
-        loading={found.isFetching}
-        notFoundContent={found.isPending ? t("searching") : t("nothingFound")}
+        loading={searching}
+        notFoundContent={
+          searching ? t("searching") : found.error ? errorText(found.error) : t("nothingFound")
+        }
         onSelect={(value: string, option) => {
           setChosen(option);
-          const record = found.data?.find(({ id }) => id === value);
+          const record = records.find(({ id }) => id === value);
           if (record) props.onChosen(record);
         }}
         options={options}

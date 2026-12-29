@@ -38,6 +38,8 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   clean: (values: Partial<V>) => Record<string, unknown>;
   /** The beginning of its query keys and of the addresses of its pages. */
   list: "items" | "vendors";
+  /** The beginnings of other query keys whose answers depend on the record. */
+  dependents?: string[];
   /** Said after a save. */
   saved: string;
   requests: {
@@ -86,6 +88,8 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
     >[0]);
     setChanged(Object.keys(mine).length > 0);
     queryClient.setQueryData(key(list, "one", saved.id), saved);
+    for (const name of options.dependents ?? [])
+      void queryClient.invalidateQueries({ queryKey: key(name) });
     void queryClient.invalidateQueries({ queryKey: key(list, "list") });
   };
   /** Runs a change of an existing record; after a conflict it shows what the others saved. */

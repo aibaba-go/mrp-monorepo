@@ -230,6 +230,8 @@ async def test_ac_ven_13_boxes(office):
     # without the box there is nothing left to convert
     term = (await office.change(term, {"vendor_unit": None}, path=TERMS)).json()
     assert (term["conversion"], term["whole_units_only"]) == ("1", False)
+    refused = await office.change(term, {"vendor_unit": "box"}, path=TERMS)
+    assert code_of(refused) == WRONG and refused.json()["fields"] == ["conversion"]
 
 
 async def test_ac_ven_14_nothing_to_convert(office):
@@ -258,11 +260,13 @@ async def test_ac_ven_15_16_the_best_term(office):
 
 
 async def test_one_item_has_at_most_50_terms(office):
-    vendor, item = await office.vendor(), await office.bought()
-    for n in range(50):
-        await office.term(item, vendor, str(n))
-    body = {"item_id": item["id"], "vendor_id": vendor["id"], "price": "5"}
-    assert code_of(await office.send("POST", TERMS, body)) == (409, "too_many")
+    a, b, item = await office.vendor("A"), await office.vendor("B"), await office.bought()
+    for n in range(49):
+        await office.term(item, a, str(n))
+    bodies = [{"item_id": item["id"], "vendor_id": v["id"], "price": "5"} for v in (a, b)]
+    both = await asyncio.gather(*(office.send("POST", TERMS, body) for body in bodies))
+    assert sorted(answer.status_code for answer in both) == [201, 409]
+    assert "too_many" in [code_of(answer)[1] for answer in both if answer.status_code == 409]
 
 
 async def test_the_same_submission_twice(office):
@@ -310,6 +314,20 @@ async def test_ac_ven_17_no_costs(office):
     assert code_of(refused) == FORBIDDEN
 
 
+async def test_the_order_does_not_tell_the_prices(office):
+    item = await office.bought()
+    for name, price in (("A", "9"), ("B", "5"), ("C", "7")):
+        await office.term(item, await office.vendor(name), price)
+    assert [t["vendor_name"] for t in await office.terms(item)] == ["B", "C", "A"]
+    keeper = await office.member("warehouse")
+    seen = await office.terms(item, keeper)
+    assert [(t["vendor_name"], t["is_best"]) for t in seen] == [
+        ("A", False),
+        ("B", True),
+        ("C", False),
+    ]
+
+
 async def test_changing_terms_without_seeing_prices(office):
     vendor, item = await office.vendor(), await office.bought()
     term = await office.term(item, vendor)
@@ -319,6 +337,9 @@ async def test_changing_terms_without_seeing_prices(office):
     assert code_of(await office.change(term, {"price": "6"}, clerk, path=TERMS)) == FORBIDDEN
     body = {"item_id": item["id"], "vendor_id": vendor["id"], "price": "5"}
     assert code_of(await office.send("POST", TERMS, body, clerk)) == FORBIDDEN
+    # what the price is for is a part of the price
+    box = {"vendor_unit": "box", "conversion": "40"}
+    assert code_of(await office.change(term, box, clerk, path=TERMS)) == FORBIDDEN
     changed = await office.change(term, {"vendor_part_no": "W-2"}, clerk, path=TERMS)
     assert changed.status_code == 200 and "price" not in changed.json()
     assert (await office.terms(item))[0]["price"] == "5"

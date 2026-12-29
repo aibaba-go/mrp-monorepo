@@ -54,6 +54,7 @@ export function ItemEditor(props: {
     valuesOf,
     clean,
     list: "items",
+    dependents: ["purchase-terms"],
     saved: t("item.saved"),
     requests: {
       read: (id) => call(api.GET("/api/v1/items/{item_id}", { params: { path: { item_id: id } } })),

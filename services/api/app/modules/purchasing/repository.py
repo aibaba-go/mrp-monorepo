@@ -120,11 +120,3 @@ async def term_by_id(db: AsyncSession, term_id: uuid.UUID, *, lock: bool = False
     if lock:
         statement = statement.with_for_update(of=PurchaseTerm)
     return (await db.execute(statement)).one_or_none()
-
-
-async def item_by_id(db: AsyncSession, item_id: uuid.UUID, *, hold: bool = False) -> Item | None:
-    """`hold`: nobody changes or deletes it until the end of the transaction."""
-    statement = select(Item).where(Item.id == item_id)
-    if hold:
-        statement = statement.with_for_update(read=True)
-    return (await db.execute(statement)).scalar_one_or_none()

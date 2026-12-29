@@ -186,13 +186,23 @@ function LeaveQuestion(props: { open: boolean; leave: () => void; stay: () => vo
   );
 }
 
+/** What the open forms say about having changes. The router asks only the newest of several
+ * blockers, like that of a dialog above a form, so each of them speaks for all. */
+const openForms = new Set<() => boolean>();
+
 /** Asks before a form with changes is left (FR-COM-07). Render `dialog`; call `saved()` before
  * leaving the page after a successful save. */
 export function useUnsaved(changed: boolean) {
   const done = useRef(false);
+  useEffect(() => {
+    const unsaved = () => changed && !done.current;
+    openForms.add(unsaved);
+    return () => void openForms.delete(unsaved);
+  }, [changed]);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      changed && !done.current && currentLocation.pathname !== nextLocation.pathname,
+      currentLocation.pathname !== nextLocation.pathname &&
+      [...openForms].some((unsaved) => unsaved()),
   );
   useEffect(() => {
     if (!changed) return;
