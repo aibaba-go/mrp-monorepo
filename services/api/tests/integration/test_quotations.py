@@ -202,6 +202,8 @@ async def test_ac_inq_19_costs_and_proposed_prices(offers):
     first, second = (await calculated(offers, line, markup="40"))["lines"][0]["prices"]
     assert (first["unit_cost"], first["cost_complete"]) == ("14.5", True)
     assert (first["margin"], first["suggested"]) == ("28.6", "20.3")
+    # nobody has said how the table is made, nor when the kit comes
+    assert (first["without_routing"], first["lead_time_complete"]) == (True, False)
     assert (second["margin"], second["suggested"]) == (None, "20.3")
     dollars = await calculated(offers, line, markup="40", currency="USD")
     assert dollars["rate_missing"] is True
@@ -250,6 +252,7 @@ async def test_ac_inq_21_costs_of_that_day(offers):
     sent = await offers.done(await offers.draft(line), "send")
     assert sent["lines"][0]["prices"][0]["unit_cost"] == "14.5"
     assert sent["lines"][0]["bom_revision"] == 1
+    assert sent["lines"][0]["prices"][0]["without_routing"] is True
     await offers.change(term, {"price": "18"}, path="/purchase-terms")
     lines = [{"item_id": bom["lines"][0]["item_id"], "quantity": "2"}]
     assert (await offers.change(bom, {"lines": lines}, path="/boms")).status_code == 200
@@ -370,6 +373,23 @@ async def test_a_lost_inquiry_is_won_after_all(offers):
     await offers.done(sent, "accept", {})
     found = await offers.get(f"/inquiries/{inquiry['id']}")
     assert (found["status"], found["lost_reason"]) == ("won", None)
+
+
+async def test_another_accepted_quotation_keeps_the_inquiry_won(offers):
+    inquiry = await offers.inquiry(await offers.customer())
+    accepted = []
+    for _ in range(2):
+        made = await offers.quotation(inquiry_id=inquiry["id"])
+        body = {"lines": [offers.offer()]}
+        draft = (await offers.change(made, body, path=QUOTATIONS)).json()
+        sent = await offers.done(draft, "send")
+        chosen = {"chosen": [sent["lines"][0]["prices"][1]["id"]]}
+        accepted.append(await offers.done(sent, "accept", chosen))
+    [entry, *_] = await offers.log("kind=quotation")
+    assert entry["changes"]["accepted"] == [None, "Oak table: 200 pcs"]
+    for one, status in zip(accepted, ("won", "quoted"), strict=True):
+        await offers.done(one, "reopen")
+        assert (await offers.get(f"/inquiries/{inquiry['id']}"))["status"] == status
 
 
 async def test_ac_inq_27_what_a_quotation_uses_stays(offers):

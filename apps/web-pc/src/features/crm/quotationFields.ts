@@ -129,4 +129,5 @@ export const QUOTATION_LOG_FIELDS = {
   notes: "quotation.notes",
   reject_reason: "quotation.rejectReason",
   lines: "quotation.lines",
+  accepted: "quotation.acceptedQuantities",
 } satisfies Record<string, TextKey>;

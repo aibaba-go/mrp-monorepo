@@ -456,6 +456,17 @@
             "description": "False: some costs are not known, and not in the sum",
             "title": "Cost Complete"
           },
+          "lead_time_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Complete"
+          },
           "lead_time_days": {
             "anyOf": [
               {
@@ -513,6 +524,18 @@
             ],
             "description": "In THB; empty: not known",
             "title": "Unit Cost"
+          },
+          "without_routing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Something is made without a routing, and so costs no work",
+            "title": "Without Routing"
           }
         },
         "required": [
@@ -6785,6 +6808,18 @@
             ],
             "description": "In THB; empty: not known",
             "title": "Unit Cost"
+          },
+          "without_routing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Something is made without a routing, and so costs no work",
+            "title": "Without Routing"
           }
         },
         "required": [

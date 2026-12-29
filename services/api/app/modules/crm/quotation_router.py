@@ -135,6 +135,9 @@ class PriceCosts(BaseModel):
     cost_complete: bool | None = Field(
         default=None, description="False: some costs are not known, and not in the sum"
     )
+    without_routing: bool | None = Field(
+        default=None, description="Something is made without a routing, and so costs no work"
+    )
     margin: Margin | None = Field(default=None, description="Percent of the price")
 
 
@@ -228,6 +231,7 @@ class CalculatedPrice(PriceCosts):
     amount: Amount | None
     suggested: Amount | None = None
     lead_time_days: int | None = None
+    lead_time_complete: bool | None = None
 
 
 class CalculatedLine(BaseModel):
@@ -266,7 +270,12 @@ def _content(view: service.VersionView, actor: Access) -> dict[str, Any]:
         if not _sees_costs(actor) or version.status == "draft":
             return {}
         margin = _margin(view.margin(line, one))
-        return {"unit_cost": one.unit_cost, "cost_complete": one.cost_complete, "margin": margin}
+        return {
+            "unit_cost": one.unit_cost,
+            "cost_complete": one.cost_complete,
+            "without_routing": one.without_routing,
+            "margin": margin,
+        }
 
     lines = [
         QuotationLine(
@@ -412,7 +421,9 @@ async def calculate(body: QuotationToCalculate, actor: Reader, db: Db) -> Quotat
         return {
             "unit_cost": one.cost.per_piece,
             "cost_complete": one.cost.complete,
+            "without_routing": one.cost.without_routing,
             "lead_time_days": one.cost.lead_time_days,
+            "lead_time_complete": one.cost.lead_time_complete,
             "margin": _margin(one.margin),
             "suggested": one.suggested,
         }

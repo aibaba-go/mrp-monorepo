@@ -45,7 +45,7 @@ export function useCalculation(typed: Typed, markup: string) {
     const timer = setTimeout(() => setAsked(text), 300);
     return () => clearTimeout(timer);
   }, [text]);
-  const { data, error } = useQuery({
+  const { data, error, isFetching } = useQuery({
     queryKey: key("quotations", "calculation", asked),
     queryFn: () => {
       const body = JSON.parse(asked) as NonNullable<ReturnType<typeof questionOf>>;
@@ -60,5 +60,7 @@ export function useCalculation(typed: Typed, markup: string) {
     text !== "null" &&
     data?.lines.length === typed.lines?.length &&
     data?.lines.every(({ prices }, n) => prices.length === typed.lines?.[n]?.prices?.length);
-  return { result: fits ? data : undefined, error };
+  /** It answers what is in the form now. */
+  const current = Boolean(fits) && asked === text && !isFetching;
+  return { result: fits ? data : undefined, current, error };
 }

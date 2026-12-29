@@ -184,7 +184,7 @@ export function CustomerEditor(props: { customer?: Customer }) {
         </Form.Item>
       </RecordPage>
       {base && can("inquiries:read") && <InquiriesOfCustomer customer={base} />}
-      {base && can("quotations:read") && <QuotationsOf customer={base} />}
+      {base && can("quotations:read") && <QuotationsOf customer={base} unsaved={editor.changed} />}
       {base && (
         <Interactions
           customer={base}

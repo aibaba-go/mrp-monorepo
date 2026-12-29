@@ -173,7 +173,7 @@ export function QuotationContent({ content }: { content: Content }) {
                   render: (_: unknown, { price }: Row) =>
                     price.unit_cost == null
                       ? "–"
-                      : `${price.cost_complete ? "" : "≥ "}${decimal(price.unit_cost, 2)}`,
+                      : `${price.cost_complete && !price.without_routing ? "" : "≥ "}${decimal(price.unit_cost, 2)}`,
                 },
                 {
                   title: t("quotation.marginName"),

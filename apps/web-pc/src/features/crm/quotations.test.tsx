@@ -77,7 +77,9 @@ const answer = (body: { markup: string | null; lines: { prices: Body[] }[] }): C
       amount: price ? "1234.5" : null,
       unit_cost: "14.5",
       cost_complete: true,
+      without_routing: false,
       lead_time_days: 9,
+      lead_time_complete: true,
       margin: price ? "28.6" : null,
       suggested: body.markup ? "20.3" : null,
     })),
@@ -86,7 +88,10 @@ const answer = (body: { markup: string | null; lines: { prices: Body[] }[] }): C
   rate_missing: false,
 });
 
-function setUp(path: string, options: { permissions?: string[]; quotation?: Partial<Quotation> } = {}) {
+function setUp(
+  path: string,
+  options: { permissions?: string[]; quotation?: Partial<Quotation> } = {},
+) {
   let quotation: Quotation = { ...DRAFT, ...options.quotation };
   const sent: [string, Body | undefined, string | null][] = [];
   const asked: Record<string, string>[] = [];
@@ -179,7 +184,12 @@ it("asks nothing while there is something that is no number", async () => {
   await type("Quantity 1", "1,5");
   await waitFor(() => expect(screen.queryByText("101.65 THB")).toBeNull());
   await new Promise((done) => setTimeout(done, 400));
-  expect(calculated.slice(before).map((one) => JSON.stringify(one)).join()).not.toContain("1,5");
+  expect(
+    calculated
+      .slice(before)
+      .map((one) => JSON.stringify(one))
+      .join(),
+  ).not.toContain("1,5");
   await press("Save quotation");
   expect(await screen.findByText(/^Enter a number above 0/)).toBeInTheDocument();
 });
@@ -217,13 +227,27 @@ it("AC-INQ-19 proposed prices are taken over, and count as a change", async () =
   expect(screen.getByRole("button", { name: "Use proposed prices" })).toBeDisabled();
   await type("Markup on costs", "40");
   expect((await screen.findAllByText(/proposed 20.30/)).length).toBe(2);
-  await press("Use proposed prices");
+  const use = screen.getByRole("button", { name: "Use proposed prices" });
+  await waitFor(() => expect(use).toBeEnabled());
+  await userEvent.click(use);
   expect(screen.getByLabelText("Price 1")).toHaveValue("20.3");
   expect(screen.getByRole("button", { name: "Mark as sent" })).toBeDisabled();
   await press("Save quotation");
   await waitFor(() => expect(sent).toHaveLength(1));
   const [line] = sent[0]![1]!.lines as { prices: Body[] }[];
   expect(line!.prices.map(({ price }) => price)).toEqual(["20.3", "20.3"]);
+});
+
+it("AC-INQ-19 an answer to an earlier question is not taken over", async () => {
+  const { backend } = setUp("/quotations/q");
+  await type("Markup on costs", "40");
+  await screen.findAllByText(/proposed 20.30/);
+  const use = screen.getByRole("button", { name: "Use proposed prices" });
+  await waitFor(() => expect(use).toBeEnabled());
+  backend.handlers["POST /quotations/calculate"] = () => new Promise(() => undefined);
+  await type("Markup on costs", "60");
+  expect(screen.getAllByText(/proposed 20.30/).length).toBe(2);
+  expect(use).toBeDisabled();
 });
 
 it("AC-INQ-20 without the right to see costs nothing is said about them", async () => {
@@ -306,6 +330,16 @@ it("a state that somebody else has changed shows as a conflict", async () => {
     refusal(409, "version_conflict", { details });
   await press("New version");
   expect(await screen.findByText(/Bob/)).toBeInTheDocument();
+});
+
+it("a conflict takes the place of the question that led to it", async () => {
+  const { backend } = setUp("/quotations/q");
+  const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
+  backend.handlers["POST /quotations/q/send"] = () => refusal(409, "version_conflict", { details });
+  await press("Mark as sent");
+  await userEvent.click((await dialog()).getByRole("button", { name: "Mark as sent" }));
+  expect(await screen.findByText(/Bob/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
 });
 
 it("AC-INQ-25 the list shows what is expired, and begins a quotation", async () => {

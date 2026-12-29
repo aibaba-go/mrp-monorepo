@@ -18,6 +18,7 @@ import {
 } from "@mrp/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Form, Input, Select, Space, Table, Typography } from "antd";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { RecordField, RecordSelect } from "../../components/fields";
@@ -31,20 +32,30 @@ import { QUOTATION_STATUSES, type QuotationInList } from "./quotationFields";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SORTS = ["code", "valid_until"];
-const FILTERS = ["q", "status", "manager", "customer", "state"] as const;
+// `inquiry` only comes with an address, from the page of an inquiry
+const FILTERS = ["q", "status", "manager", "customer", "inquiry", "state"] as const;
 const uuid = (text?: string) => (UUID.test(text ?? "") ? text : undefined);
 
-/** Begins a quotation and opens it. */
-function useBegin() {
+type Beginning = { inquiry_id?: string; customer_id?: string; title?: string };
+
+/** Makes a quotation and opens it, after its dialog is closed: until then the dialog would ask
+ * about what was typed. */
+function useBegin(close?: () => void) {
   const { api, key, path } = useCompany();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const submissionKey = useSubmissionKey();
-  return async (body: { inquiry_id?: string; customer_id?: string; title?: string }) => {
+  const [made, setMade] = useState<string>();
+  useEffect(() => {
+    if (made) void navigate(path(`/quotations/${made}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as soon as it is made
+  }, [made]);
+  return async (body: Beginning) => {
     const params = { header: { "idempotency-key": submissionKey(body) } };
-    const made = await call(api.POST("/api/v1/quotations", { params, body }));
+    const { id } = await call(api.POST("/api/v1/quotations", { params, body }));
     void queryClient.invalidateQueries({ queryKey: key("quotations", "list") });
-    void navigate(path(`/quotations/${made.id}`));
+    close?.();
+    setMade(id);
   };
 }
 
@@ -62,6 +73,7 @@ export function QuotationsPage() {
   const managers = useManagers();
   const findCustomers = useFindCustomers();
   const { dialog, open, close } = useDialog<true>();
+  const begin = useBegin(close);
   const state = useListState(FILTERS);
   const { filters, filter } = state;
   const [manager_id, customer_id] = [uuid(filters.manager), uuid(filters.customer)];
@@ -73,6 +85,7 @@ export function QuotationsPage() {
   });
   const query = {
     ...{ page: state.page, q: filters.q, manager_id, customer_id },
+    inquiry_id: uuid(filters.inquiry),
     sort: SORTS.includes(state.sort?.replace(/^-/, "") ?? "") ? state.sort : undefined,
     status: known(QUOTATION_STATUSES, filters.status),
     deleted: filters.state === "deleted" || undefined,
@@ -173,29 +186,26 @@ export function QuotationsPage() {
           { title: t("customer.manager"), render: (_, one) => one.manager_name ?? "–" },
         ]}
       />
-      {dialog && <NewQuotationDialog onClose={close} />}
+      {dialog && <NewQuotationDialog begin={begin} onClose={close} />}
     </>
   );
 }
 
 function NewQuotationDialog(props: {
   customer?: { id: string; code: string; name: string };
+  begin: (body: Beginning) => Promise<void>;
   onClose: () => void;
 }) {
-  const { customer, onClose } = props;
+  const { customer, begin, onClose } = props;
   const t = useT();
   const { key } = useCompany();
-  const begin = useBegin();
   const findCustomers = useFindCustomers();
   return (
     <FormDialog<{ customer_id: string; title: string }>
       title={t("quotation.new")}
       action={t("quotation.begin")}
       initialValues={{ customer_id: customer?.id }}
-      submit={async ({ customer_id, title }) => {
-        await begin({ customer_id, title: title.trim() });
-        onClose();
-      }}
+      submit={({ customer_id, title }) => begin({ customer_id, title: title.trim() })}
       onClose={onClose}
     >
       <RecordField
@@ -252,9 +262,9 @@ export function QuotationsOf(props: {
   const t = useT();
   const { api, can, key, path } = useCompany();
   const gross = useGross();
-  const begin = useBegin();
-  const start = useSubmit((id: string) => begin({ inquiry_id: id }));
   const { dialog, open, close } = useDialog<true>();
+  const begin = useBegin(close);
+  const start = useSubmit((id: string) => begin({ inquiry_id: id }));
   const query = { customer_id: customer?.id, inquiry_id: inquiry?.id, page_size: SHOWN };
   const quotations = useQuery({
     queryKey: key("quotations", "list", "of", customer?.id ?? inquiry!.id),
@@ -301,15 +311,21 @@ export function QuotationsOf(props: {
                 { title: t("quotation.validUntil"), render: (_, one) => one.valid_until ?? "–" },
               ]}
             />
-            {customer && total > SHOWN && (
-              <Link to={path(`/quotations?customer=${customer.id}`)}>
+            {total > SHOWN && (
+              <Link
+                to={path(
+                  `/quotations?${customer ? `customer=${customer.id}` : `inquiry=${inquiry!.id}`}`,
+                )}
+              >
                 {t("quotations.all", { n: total })}
               </Link>
             )}
           </>
         )}
       </QueryView>
-      {dialog && customer && <NewQuotationDialog customer={customer} onClose={close} />}
+      {dialog && customer && (
+        <NewQuotationDialog customer={customer} begin={begin} onClose={close} />
+      )}
     </section>
   );
 }

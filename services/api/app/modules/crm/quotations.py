@@ -160,10 +160,6 @@ async def users_of_customer(db: AsyncSession, customer_id: uuid.UUID) -> list[st
     return await users_of(db, Quotation.customer_id == customer_id)
 
 
-async def users_of_inquiry(db: AsyncSession, inquiry_id: uuid.UUID) -> list[str]:
-    return await users_of(db, Quotation.inquiry_id == inquiry_id)
-
-
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     return await users_of(db, repository.offers(QuotationLine.item_id == item_id))
 
@@ -262,6 +258,13 @@ def _in_words(view: QuotationView) -> dict[str, Any]:
         "reject_reason": version.reject_reason,
         **terms,
         "lines": "; ".join(words(line) for line in view.current.lines) or None,
+        "accepted": "; ".join(
+            f"{line.line.description}: {plain(one.quantity)} {line.unit_name}"
+            for line in view.current.lines
+            for one in line.prices
+            if one.chosen
+        )
+        or None,
     }
 
 
@@ -409,9 +412,9 @@ async def _open(
     db: AsyncSession, quotation_id: uuid.UUID, version: int, *statuses: str
 ) -> QuotationView:
     """Locked, not deleted, and in one of these states."""
-    before = await _view(db, quotation_id)
-    if before.inquiry is not None:
-        await inquiries.hold(db, before.inquiry.id)
+    row = await repository.quotation_by_id(db, quotation_id)
+    if row is not None and row[2] is not None:
+        await inquiries.hold(db, row[2].id)
     view = await _view(db, quotation_id, lock=True)
     if view.quotation.deleted_at is not None:
         raise AppError(409, "record_deleted", "error.record_deleted")
@@ -447,7 +450,7 @@ async def update(
                 await record(
                     db, "update", "quotation", quotation_id, _label(quotation), differences
                 )
-            return await _view(db, quotation_id)
+            return view
     except IntegrityError as error:
         raise _refusal(error) from None
 
@@ -475,7 +478,7 @@ async def _moved(
     repository.touch(quotation)
     differences = changed(before, _in_words(view))
     await record(db, "update", "quotation", quotation.id, _label(quotation), differences)
-    return await _view(db, quotation.id)
+    return view
 
 
 async def send(database: Database, quotation_id: uuid.UUID, version: int) -> QuotationView:
@@ -488,6 +491,7 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
         if draft.valid_until is not None and draft.valid_until < local_today():
             raise wrong("valid_until", "in_past")
         before = _in_words(view)
+        rates = await settings.rates(db)
         costs = await costing.unit_costs(
             db,
             {
@@ -496,14 +500,16 @@ async def send(database: Database, quotation_id: uuid.UUID, version: int) -> Quo
                 if line.item
                 for price in line.prices
             },
+            rates,
         )
         for line in lines:
             for price in line.prices:
                 cost = costs.get((line.item.id, price.quantity)) if line.item else None
                 if cost is not None:
                     price.unit_cost, price.cost_complete = cost.per_piece, cost.complete
+                    price.without_routing = cost.without_routing
                     line.line.bom_id, line.line.bom_revision = cost.bom_id, cost.bom_revision
-        draft.exchange_rate = (await settings.rates(db)).get(draft.currency)
+        draft.exchange_rate = rates.get(draft.currency)
         draft.status, draft.sent_at = "sent", func.now()
         for one in view.versions[1:]:
             if one.status == "sent":
@@ -554,7 +560,11 @@ async def reopen(database: Database, quotation_id: uuid.UUID, version: int) -> Q
     async with database.begin() as db:
         view = await _open(db, quotation_id, version, "accepted", "rejected")
         before = _in_words(view)
-        if view.current.version.status == "accepted" and view.inquiry:
+        if (
+            view.current.version.status == "accepted"
+            and view.inquiry
+            and not await repository.is_accepted(db, view.inquiry.id, but=quotation_id)
+        ):
             await inquiries.follow(db, view.inquiry.id, ("won",), "quoted")
         view.current.version.status = "sent"
         view.current.version.reject_reason = None
@@ -666,8 +676,9 @@ async def calculate(
                 if line["item_id"]
                 for one in line["prices"]
             }
-            costs = await costing.unit_costs(db, wanted)
-            rate = (await settings.rates(db)).get(currency)
+            rates = await settings.rates(db)
+            costs = await costing.unit_costs(db, wanted, rates)
+            rate = rates.get(currency)
 
     def one_price(line: Mapping[str, Any], one: Mapping[str, Any]) -> CalculatedPrice:
         price, off = one["price"], line["discount"]

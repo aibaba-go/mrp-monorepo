@@ -9,7 +9,7 @@ import {
   useMoment,
   useSubmit,
 } from "@mrp/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
   AutoComplete,
@@ -59,8 +59,7 @@ const itemsBy = (items: LineItem[]) => new Map(items.map((item) => [item.id, ite
 /** PG-INQ-04: the current version of a quotation, to change while it is a draft (FR-INQ-08 to 14). */
 export function QuotationEditor(props: { quotation: Quotation }) {
   const t = useT();
-  const { api, can, key, path } = useCompany();
-  const queryClient = useQueryClient();
+  const { api, can, path } = useCompany();
   const managers = useManagers();
   const units = useUnits();
   const moment = useMoment();
@@ -94,12 +93,10 @@ export function QuotationEditor(props: { quotation: Quotation }) {
   const mayChange = can("quotations:update") && !base.deleted;
 
   /** Another state of the quotation; a conflict shows as for any other change. */
-  const move = (change: () => Promise<Quotation>) =>
-    editor.orConflict({}, async () => {
-      editor.show(await change());
-      void queryClient.invalidateQueries({ queryKey: key("customers") });
-      close();
-    });
+  const move = async (change: () => Promise<Quotation>) => {
+    await editor.orConflict({}, async () => editor.show(await change()));
+    close(); // also after a conflict, which has a dialog of its own
+  };
   const again = useSubmit((action: "versions" | "reopen") =>
     move(() =>
       call(api.POST(`/api/v1/quotations/{quotation_id}/${action}`, { params: params(base) })),
@@ -334,7 +331,7 @@ function DraftFields(props: {
   const [markup, setMarkup] = useState("");
   const typed =
     (Form.useWatch([], form) as Partial<QuotationValues> | undefined) ?? quotationValues(quotation);
-  const { result, error } = useCalculation(typed, markup);
+  const { result, current, error } = useCalculation(typed, markup);
   const currency = typed.currency ?? quotation.currency;
   const customer = useQuery({
     queryKey: key("customers", "people", quotation.customer_id),
@@ -426,7 +423,7 @@ function DraftFields(props: {
             value={markup}
             onChange={(event) => setMarkup(event.target.value)}
           />
-          <Button disabled={!proposed} onClick={propose}>
+          <Button disabled={!proposed || !current} onClick={propose}>
             {t("quotation.propose")}
           </Button>
           {result?.rate_missing && (

@@ -329,3 +329,4 @@ class QuotationPrice(TenantMixin, Base):
     # When it was sent, in the currency of the company.
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric)
     cost_complete: Mapped[bool | None]
+    without_routing: Mapped[bool | None]

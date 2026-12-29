@@ -176,6 +176,7 @@ function CalculatedPrice(props: {
   const decimal = useDecimal();
   if (!price) return <div className="offer-price__sums" />;
   const { amount, unit_cost, cost_complete, margin, suggested, lead_time_days } = price;
+  const days = { days: lead_time_days ?? 0 };
   return (
     <div className="offer-price__sums" role="status">
       <strong>{amount == null ? "–" : `${decimal(amount, 2)} ${currency}`}</strong>
@@ -188,7 +189,9 @@ function CalculatedPrice(props: {
               })}
           {margin != null && ` · ${t("quotation.margin", { margin })}`}
           {suggested != null && ` · ${t("quotation.suggested", { price: decimal(suggested, 2) })}`}
-          {lead_time_days != null && ` · ${t("quotation.leadTime", { days: lead_time_days })}`}
+          {lead_time_days != null &&
+            ` · ${t(price.lead_time_complete ? "quotation.leadTime" : "quotation.leadTime.least", days)}`}
+          {price.without_routing && ` · ${t("quotation.withoutWork")}`}
         </Typography.Text>
       )}
     </div>

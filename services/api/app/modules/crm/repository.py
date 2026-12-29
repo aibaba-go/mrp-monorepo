@@ -346,6 +346,25 @@ async def quotations_where(
     return (await db.execute(statement)).scalars().all()
 
 
+async def is_accepted(db: AsyncSession, inquiry_id: uuid.UUID, *, but: uuid.UUID) -> bool:
+    """Whether the customer has accepted another quotation of the inquiry."""
+    statement = (
+        select(Quotation.id)
+        .join(
+            QuotationVersion,
+            (QuotationVersion.tenant_id == Quotation.tenant_id)
+            & (QuotationVersion.quotation_id == Quotation.id),
+        )
+        .where(
+            Quotation.inquiry_id == inquiry_id,
+            Quotation.id != but,
+            Quotation.deleted_at.is_(None),
+            QuotationVersion.status == "accepted",
+        )
+    )
+    return (await db.execute(statement.limit(1))).first() is not None
+
+
 async def items_of_quotation(db: AsyncSession, quotation_id: uuid.UUID) -> set[uuid.UUID]:
     """In any of its versions."""
     statement = (

@@ -186,6 +186,7 @@ def upgrade() -> None:
         sa.Column("chosen", sa.Boolean(), nullable=False),
         sa.Column("unit_cost", sa.Numeric(), nullable=True),
         sa.Column("cost_complete", sa.Boolean(), nullable=True),
+        sa.Column("without_routing", sa.Boolean(), nullable=True),
         _to("quotation_price", "line_id", of="quotation_line", ondelete="CASCADE", line_id="id"),
         _check("quotation_price", "quantity", "quantity > 0"),
         _check("quotation_price", "price", "price >= 0"),

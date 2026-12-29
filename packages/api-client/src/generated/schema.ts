@@ -1651,6 +1651,8 @@ export interface components {
              * @description False: some costs are not known, and not in the sum
              */
             cost_complete?: boolean | null;
+            /** Lead Time Complete */
+            lead_time_complete?: boolean | null;
             /** Lead Time Days */
             lead_time_days?: number | null;
             /**
@@ -1665,6 +1667,11 @@ export interface components {
              * @description In THB; empty: not known
              */
             unit_cost?: string | null;
+            /**
+             * Without Routing
+             * @description Something is made without a routing, and so costs no work
+             */
+            without_routing?: boolean | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -3902,6 +3909,11 @@ export interface components {
              * @description In THB; empty: not known
              */
             unit_cost?: string | null;
+            /**
+             * Without Routing
+             * @description Something is made without a routing, and so costs no work
+             */
+            without_routing?: boolean | null;
         };
         /** QuotationPriceIn */
         QuotationPriceIn: {
