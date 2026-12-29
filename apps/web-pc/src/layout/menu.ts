@@ -1,5 +1,6 @@
 import type { MenuEntry } from "@mrp/ui";
 
+import { IMPORTS } from "../components/ImportButton";
 import { useT } from "../i18n";
 import { useCompany } from "./company";
 
@@ -35,7 +36,13 @@ export function useMenu(): MenuEntry[] {
       group: master,
       needs: "items:read",
     },
-    { path: path("/items/units"), label: t("units"), icon: "unit", group: master, needs: "items:read" },
+    {
+      path: path("/items/units"),
+      label: t("units"),
+      icon: "unit",
+      group: master,
+      needs: "items:read",
+    },
     { path: path("/boms"), label: t("boms"), icon: "bom", group: production, needs: "boms:read" },
     {
       path: path("/routings"),
@@ -101,5 +108,12 @@ export function useMenu(): MenuEntry[] {
       needs: "members:read",
     },
   ];
-  return pages.filter(({ needs }) => !needs || can(needs));
+  return pages
+    .filter(({ needs }) => !needs || can(needs))
+    .map((page) => ({
+      ...page,
+      also: Object.entries(IMPORTS)
+        .filter(([, { list }]) => path(list) === page.path)
+        .map(([kind]) => path(`/import/${kind}`)),
+    }));
 }

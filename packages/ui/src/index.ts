@@ -10,7 +10,7 @@ export {
   PageCrashed,
   QueryView,
 } from "./errors/ErrorPanel";
-export { useErrorText } from "./errors/messages";
+export { useErrorReasons, useErrorText } from "./errors/messages";
 export { ConfirmDialog, FormDialog, LinkDialog, useDialog, useUnsaved } from "./forms/dialogs";
 export {
   conflictIn,

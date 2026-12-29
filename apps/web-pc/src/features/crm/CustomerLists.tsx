@@ -17,6 +17,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Button, Select, Space, Typography } from "antd";
 import { Link, useNavigate } from "react-router";
 
+import { ImportButton } from "../../components/ImportButton";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import "./crm.css";
@@ -70,11 +71,14 @@ export function CustomersPage() {
       <PageHeader
         title={t("customers")}
         actions={
-          can("customers:create") && (
-            <Button type="primary" onClick={() => void navigate(path("/customers/new"))}>
-              {t("customer.new")}
-            </Button>
-          )
+          <Space wrap>
+            <ImportButton kind="customers" />
+            {can("customers:create") && (
+              <Button type="primary" onClick={() => void navigate(path("/customers/new"))}>
+                {t("customer.new")}
+              </Button>
+            )}
+          </Space>
         }
       />
       <ListFilters state={state}>

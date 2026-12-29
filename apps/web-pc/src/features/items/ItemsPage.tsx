@@ -13,6 +13,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, Select, Space, type TableProps } from "antd";
 import { Link, useNavigate } from "react-router";
 
+import { ImportButton } from "../../components/ImportButton";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { CURRENCY } from "./fields";
@@ -61,7 +62,11 @@ export function ItemsPage() {
   });
   const groups = useGroups();
 
-  const choice = (name: (typeof FILTERS)[number], label: TextKey, texts: Record<string, TextKey>) => (
+  const choice = (
+    name: (typeof FILTERS)[number],
+    label: TextKey,
+    texts: Record<string, TextKey>,
+  ) => (
     <Select
       allowClear
       aria-label={t(label)}
@@ -80,9 +85,7 @@ export function ItemsPage() {
       render: (_, item) => (
         <Space size={8} wrap>
           <Link to={path(`/items/${item.id}`)}>{item.name}</Link>
-          {item.state === "draft" && (
-            <StatusTag tone="warning">{t("item.state.draft")}</StatusTag>
-          )}
+          {item.state === "draft" && <StatusTag tone="warning">{t("item.state.draft")}</StatusTag>}
           {item.deleted && <StatusTag tone="neutral">{t("item.state.deleted")}</StatusTag>}
         </Space>
       ),
@@ -110,11 +113,14 @@ export function ItemsPage() {
       <PageHeader
         title={t("items")}
         actions={
-          can("items:create") && (
-            <Button type="primary" onClick={() => void navigate(path("/items/new"))}>
-              {t("item.new")}
-            </Button>
-          )
+          <Space wrap>
+            <ImportButton kind="items" />
+            {can("items:create") && (
+              <Button type="primary" onClick={() => void navigate(path("/items/new"))}>
+                {t("item.new")}
+              </Button>
+            )}
+          </Space>
         }
       />
       <ListFilters state={state}>

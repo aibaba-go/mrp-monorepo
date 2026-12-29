@@ -13,6 +13,7 @@ import { Button, Select, Space } from "antd";
 import { Link, useNavigate } from "react-router";
 
 import { RecordSelect } from "../../components/fields";
+import { ImportButton } from "../../components/ImportButton";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { nameOf, type RecipeInList } from "./fields";
@@ -59,6 +60,7 @@ function RecipeList({ kind }: { kind: "boms" | "routings" }) {
         title={t(kind)}
         actions={
           <Space wrap>
+            {isBom && <ImportButton kind="boms" />}
             {isBom && can("boms:update") && (
               <Button onClick={() => open("replace")}>{t("bom.replace")}</Button>
             )}

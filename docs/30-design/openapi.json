@@ -564,6 +564,37 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "CheckRequest": {
+        "properties": {
+          "create_missing": {
+            "default": false,
+            "description": "Groups and units of items",
+            "title": "Create Missing",
+            "type": "boolean"
+          },
+          "mapping": {
+            "items": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 60,
+            "title": "Mapping",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mapping"
+        ],
+        "title": "CheckRequest",
+        "type": "object"
+      },
       "Company": {
         "properties": {
           "administrator_joined": {
@@ -2010,6 +2041,251 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImportColumn": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "As in the template, in English",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "required"
+        ],
+        "title": "ImportColumn",
+        "type": "object"
+      },
+      "ImportJob": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Rows by status; `open`: not done yet",
+            "title": "Counts",
+            "type": "object"
+          },
+          "create_missing": {
+            "title": "Create Missing",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "first_rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "First Rows",
+            "type": "array"
+          },
+          "groups": {
+            "description": "Rows that belong together count once",
+            "title": "Groups",
+            "type": "integer"
+          },
+          "header": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Header",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "mapping": {
+            "description": "For each column of the file: what it is",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mapping",
+            "type": "array"
+          },
+          "phase": {
+            "enum": [
+              "new",
+              "checking",
+              "checked",
+              "running",
+              "done"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "position": {
+            "description": "How many of them are done in this phase",
+            "title": "Position",
+            "type": "integer"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That was read, of an Excel file",
+            "title": "Sheet"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "file_name",
+          "sheet",
+          "header",
+          "first_rows",
+          "mapping",
+          "create_missing",
+          "phase",
+          "groups",
+          "position",
+          "counts",
+          "warnings",
+          "created_at"
+        ],
+        "title": "ImportJob",
+        "type": "object"
+      },
+      "ImportKindInfo": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ImportColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "identifies": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With this column assigned, the required ones may be missing",
+            "title": "Identifies"
+          }
+        },
+        "required": [
+          "columns",
+          "identifies"
+        ],
+        "title": "ImportKindInfo",
+        "type": "object"
+      },
+      "ImportRow": {
+        "properties": {
+          "cells": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/RowProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "record_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Code"
+          },
+          "record_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Name"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "created",
+                  "changed",
+                  "unchanged",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "line",
+          "cells",
+          "status",
+          "record_code",
+          "record_name",
+          "problems"
+        ],
+        "title": "ImportRow",
         "type": "object"
       },
       "InquiryChange": {
@@ -3953,6 +4229,34 @@
         "title": "NewGroup",
         "type": "object"
       },
+      "NewImport": {
+        "properties": {
+          "content": {
+            "description": "Base64",
+            "maxLength": 7000000,
+            "title": "Content",
+            "type": "string"
+          },
+          "file_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "File Name",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "file_name",
+          "content"
+        ],
+        "title": "NewImport",
+        "type": "object"
+      },
       "NewInquiry": {
         "properties": {
           "code": {
@@ -5354,6 +5658,42 @@
           "more"
         ],
         "title": "Page[CustomerInList]",
+        "type": "object"
+      },
+      "Page_ImportRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "more"
+        ],
+        "title": "Page[ImportRow]",
         "type": "object"
       },
       "Page_InquirySummary_": {
@@ -7483,6 +7823,59 @@
         "title": "ResetRequest",
         "type": "object"
       },
+      "ResultWords": {
+        "description": "The texts of the file, in the language of the page.",
+        "properties": {
+          "messages": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "maxProperties": 300,
+            "propertyNames": {
+              "maxLength": 100
+            },
+            "title": "Messages",
+            "type": "object"
+          },
+          "number": {
+            "maxLength": 100,
+            "title": "Number",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 100,
+            "title": "Reason",
+            "type": "string"
+          },
+          "result": {
+            "maxLength": 100,
+            "title": "Result",
+            "type": "string"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "maxProperties": 300,
+            "propertyNames": {
+              "maxLength": 100
+            },
+            "title": "Statuses",
+            "type": "object"
+          }
+        },
+        "required": [
+          "number",
+          "result",
+          "reason",
+          "statuses",
+          "messages"
+        ],
+        "title": "ResultWords",
+        "type": "object"
+      },
       "RoleDetails": {
         "properties": {
           "id": {
@@ -7808,6 +8201,52 @@
           "operations"
         ],
         "title": "RoutingVersion",
+        "type": "object"
+      },
+      "RowProblem": {
+        "properties": {
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "details": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "message_key": {
+            "title": "Message Key",
+            "type": "string"
+          },
+          "warning": {
+            "description": "It does not keep the row out",
+            "title": "Warning",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "column",
+          "message_key",
+          "details",
+          "warning"
+        ],
+        "title": "RowProblem",
         "type": "object"
       },
       "SignInRequest": {
@@ -12093,6 +12532,640 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/imports": {
+      "post": {
+        "description": "Reads the file. Nothing but the table itself is kept, and that for 30 days.",
+        "operationId": "createImport",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/kinds/{kind}": {
+      "get": {
+        "operationId": "getImportKind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportKindInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Kind",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/kinds/{kind}/template": {
+      "get": {
+        "operationId": "getImportTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "A table"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Template",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}": {
+      "get": {
+        "operationId": "getImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/check": {
+      "post": {
+        "description": "Begins to check all rows, without writing anything; `step` does it.",
+        "operationId": "checkImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/result": {
+      "post": {
+        "description": "The table again, with the numbers of the records and what was wrong.",
+        "operationId": "getImportResult",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "A table"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Result",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/rows": {
+      "get": {
+        "operationId": "listImportRows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "created",
+                    "changed",
+                    "unchanged",
+                    "refused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "warning",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "-name: descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "-name: descending",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "BR-GEN-012",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "BR-GEN-012",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ImportRow_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rows",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/run": {
+      "post": {
+        "description": "Begins to write the rows that the check has found nothing wrong with.",
+        "operationId": "runImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/step": {
+      "post": {
+        "description": "The next rows, for about a second. Again and again until the phase is over.",
+        "operationId": "stepImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Step",
+        "tags": [
+          "imports"
         ]
       }
     },
@@ -17908,14 +18981,21 @@
     "error.barcode_check_digit",
     "error.barcode_taken",
     "error.bom_loop",
+    "error.bom_replaced",
+    "error.cell_required",
     "error.choose_quantity",
+    "error.columns_missing",
     "error.company_required",
     "error.conflict",
+    "error.contradiction",
     "error.conversion_in_use",
     "error.conversion_twice",
     "error.cross_site",
     "error.currency_in_use",
     "error.email_unavailable",
+    "error.file_empty",
+    "error.file_too_large",
+    "error.file_unreadable",
     "error.forbidden",
     "error.http",
     "error.in_future",
@@ -17926,18 +19006,22 @@
     "error.invalid_credentials",
     "error.item_not_draft",
     "error.last_administrator",
+    "error.line_twice",
     "error.link_invalid",
     "error.method_not_allowed",
     "error.more_rights_than_own",
     "error.name_taken",
+    "error.not_a_number",
     "error.not_a_picture",
     "error.not_applicable",
     "error.not_found",
     "error.not_signed_in",
+    "error.not_there",
     "error.number_taken",
     "error.number_used",
     "error.one_default",
     "error.other_account",
+    "error.other_product",
     "error.other_unit",
     "error.own_role",
     "error.password.common",
@@ -17949,14 +19033,20 @@
     "error.reason_required",
     "error.record_deleted",
     "error.role_in_use",
+    "error.same_name",
+    "error.several",
     "error.sign_in_first",
     "error.submission_required",
     "error.submission_reused",
     "error.tax_id_check_digit",
+    "error.too_long",
     "error.too_many",
     "error.too_many_attempts",
+    "error.too_many_columns",
+    "error.too_many_rows",
     "error.too_small",
     "error.unit_in_use",
+    "error.unknown_choice",
     "error.unknown_unit",
     "error.uses_deleted",
     "error.validation",

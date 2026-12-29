@@ -193,7 +193,10 @@ async def test_ac_plat_60_without_a_key(api):
 
 
 # Creating without a key, and why.
-WITHOUT_KEY = {"invite": "its link is shown once; a repeat answers already_invited"}
+WITHOUT_KEY = {
+    "invite": "its link is shown once; a repeat answers already_invited",
+    "createImport": "only keeps a table for 30 days; what it leads to is saved with keys",
+}
 
 
 def creates_without_key(app) -> set[str]:
