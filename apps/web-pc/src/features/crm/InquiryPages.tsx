@@ -15,6 +15,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, Select, Space, Table, Typography } from "antd";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { RecordSelect } from "../../components/fields";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
@@ -22,11 +23,12 @@ import "./crm.css";
 import type { Customer } from "./fields";
 import { InquiryEditor } from "./InquiryEditor";
 import { INQUIRY_STATUSES, type InquiryInList } from "./inquiryFields";
-import { readCustomer, useManagers } from "./queries";
+import { pieces } from "./InquiryLines";
+import { readCustomer, useFindCustomers, useManagers } from "./queries";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SORTS = ["code", "received_on", "wanted_on"];
-const FILTERS = ["q", "status", "manager", "state"] as const;
+const FILTERS = ["q", "status", "manager", "customer", "state"] as const;
 
 /** Red when the day is over and the customer still waits. */
 function Wanted({ inquiry }: { inquiry: InquiryInList }) {
@@ -49,8 +51,17 @@ export function InquiriesPage() {
   const state = useListState(FILTERS);
   const { filters, filter } = state;
   const manager_id = UUID.test(filters.manager ?? "") ? filters.manager : undefined;
+  const findCustomers = useFindCustomers();
+  const customer_id = UUID.test(filters.customer ?? "") ? filters.customer : undefined;
+  // its name, when the address has named it
+  const customer = useQuery({
+    queryKey: key("customers", "people", customer_id ?? ""),
+    queryFn: () => readCustomer(api, customer_id!),
+    enabled: customer_id !== undefined && can("customers:read"),
+  });
   const query = {
     page: state.page,
+    customer_id,
     q: filters.q,
     sort: SORTS.includes(state.sort?.replace(/^-/, "") ?? "") ? state.sort : undefined,
     status: known(INQUIRY_STATUSES, filters.status),
@@ -101,6 +112,18 @@ export function InquiriesPage() {
           onChange={(manager?: string) => filter({ manager })}
           options={(managers.data ?? []).map(({ id, name }) => ({ value: id, label: name }))}
         />
+        {can("customers:read") && (
+          <RecordSelect
+            allowClear
+            label={t("customer")}
+            placeholder={t("customer")}
+            queryKey={key("customers")}
+            find={findCustomers}
+            record={customer.data}
+            value={customer_id}
+            onChange={(id) => filter({ customer: id })}
+          />
+        )}
         <Select
           allowClear
           aria-label={t("item.state")}
@@ -156,7 +179,7 @@ export function NewInquiryPage() {
   const editor = (chosen?: Customer) => (
     <QueryView query={units}>
       {(all) => (
-        <InquiryEditor key={customerId} customer={chosen} unitId={all[0]?.id} />
+        <InquiryEditor key={customerId} customer={chosen} unitId={pieces(all)} />
       )}
     </QueryView>
   );
@@ -230,7 +253,7 @@ export function InquiriesOfCustomer({ customer }: { customer: Customer }) {
               ]}
             />
             {total > SHOWN && (
-              <Link to={path(`/inquiries?q=${encodeURIComponent(customer.name)}`)}>
+              <Link to={path(`/inquiries?customer=${customer.id}`)}>
                 {t("inquiries.all", { n: total })}
               </Link>
             )}

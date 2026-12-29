@@ -190,6 +190,7 @@ const en = {
   "inquiry.new": "New inquiry",
   "inquiry.quantities": "Quantities",
   "inquiry.quantities.hint": "Up to 5, like 100, 200, 500",
+  "inquiry.quantities.twice": "One of these quantities is there twice.",
   "inquiry.received": "Received",
   "inquiry.reference": "Reference of the customer",
   "inquiry.requirement": "Description",

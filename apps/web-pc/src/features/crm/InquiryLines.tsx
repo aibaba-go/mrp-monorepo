@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { RecordSelect } from "../../components/fields";
-import { areQuantities, MOST_QUANTITIES } from "../../components/quantities";
+import { areQuantities, isRepeated, MOST_QUANTITIES } from "../../components/quantities";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useGroups, useUnits } from "../items";
@@ -37,24 +37,26 @@ export const itemsOf = (lines: InquiryLine[]): LineItem[] =>
       : [],
   );
 
+/** The unit that most products have; without it somebody has to choose. */
+export const pieces = (units?: { id: string; name: string }[]) =>
+  units?.find(({ name }) => name === "pcs")?.id;
+
 /** What the customer wants, and the items that engineering has made of it (FR-INQ-02, 03). */
 export function InquiryLineFields(props: {
   editable: boolean;
-  /** Those that are known at the beginning. */
-  items: LineItem[];
+  /** Those that the lines have, or had before. */
+  known: Map<string, LineItem>;
+  onItem: (item: LineItem) => void;
   /** A field was filled by the page, not by typing. */
   onFilled: () => void;
 }) {
-  const { editable, onFilled } = props;
+  const { editable } = props;
   const t = useT();
   const units = useUnits();
-  const [chosen, setChosen] = useState<LineItem[]>([]);
-  const known = new Map([...props.items, ...chosen].map((item) => [item.id, item]));
-  const pieces = units.data?.[0]?.id;
   return (
     <Form.Item label={t("inquiry.lines")}>
       <Form.List name="lines">
-        {(fields, { add, remove }) => (
+        {(fields, { add, remove }, { errors }) => (
           <>
             {fields.map(({ key, name: index }) => (
               <fieldset key={key} className="address">
@@ -62,10 +64,10 @@ export function InquiryLineFields(props: {
                 <OneLine
                   index={index}
                   editable={editable}
-                  known={known}
+                  known={props.known}
                   units={units.data ?? []}
-                  onItem={(item) => setChosen((before) => [...before, item])}
-                  onFilled={onFilled}
+                  onItem={props.onItem}
+                  onFilled={props.onFilled}
                 />
                 {editable && fields.length > 1 && (
                   <Button size="small" onClick={() => remove(index)}>
@@ -74,10 +76,11 @@ export function InquiryLineFields(props: {
                 )}
               </fieldset>
             ))}
+            <Form.ErrorList errors={errors} />
             {editable && fields.length < 100 && (
               <Button
                 type="dashed"
-                onClick={() => add({ requirement: "", unit_id: pieces, quantities: "" })}
+                onClick={() => add({ requirement: "", unit_id: pieces(units.data), quantities: "" })}
               >
                 {t("inquiry.line.add")}
               </Button>
@@ -132,10 +135,13 @@ function OneLine(props: {
           validateTrigger="onSubmit"
           rules={[
             {
-              validator: (_, text?: string) =>
-                areQuantities(text)
-                  ? Promise.resolve()
-                  : Promise.reject(new Error(t("cost.pieces.wrong", { most: MOST_QUANTITIES }))),
+              validator: (_, text?: string) => {
+                if (!areQuantities(text))
+                  return Promise.reject(new Error(t("cost.pieces.wrong", { most: MOST_QUANTITIES })));
+                return isRepeated(text)
+                  ? Promise.reject(new Error(t("inquiry.quantities.twice")))
+                  : Promise.resolve();
+              },
             },
           ]}
         >

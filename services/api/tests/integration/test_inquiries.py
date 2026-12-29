@@ -120,10 +120,42 @@ async def test_no_line_of_another_inquiry(desk):
     world = await desk.customer()
     one, other = await desk.inquiry(world), await desk.inquiry(world)
     [line] = other["lines"]
-    refused = await desk.edit(one, lines=[desk.line("Mine", id=line["id"])])
-    assert code_of(refused) == WRONG
-    twice = desk.line(id=one["lines"][0]["id"])
-    assert code_of(await desk.edit(one, lines=[twice, twice])) == WRONG
+    changed = (await desk.edit(one, lines=[desk.line("Mine", id=line["id"])])).json()
+    assert changed["lines"][0]["id"] not in (line["id"], one["lines"][0]["id"])
+    assert (await desk.get(f"/inquiries/{other['id']}"))["lines"] == [line]
+    twice = desk.line(id=changed["lines"][0]["id"])
+    assert code_of(await desk.edit(changed, lines=[twice, twice])) == WRONG
+
+
+async def test_keeping_a_line_that_somebody_has_removed(desk):
+    inquiry = await desk.inquiry(await desk.customer(), desk.line("Table"), desk.line("Chair"))
+    table, chair = inquiry["lines"]
+    theirs = (await desk.edit(inquiry, lines=[desk.line("Table", id=table["id"])])).json()
+    mine = [desk.line("Table", id=table["id"]), desk.line("Chair, red", id=chair["id"])]
+    kept = (await desk.edit(theirs, lines=mine)).json()
+    assert [line["requirement"] for line in kept["lines"]] == ["Table", "Chair, red"]
+
+
+async def test_the_same_content_again_is_no_change(desk):
+    inquiry = await desk.inquiry(await desk.customer(), desk.line(), desk.line())
+    first, second = inquiry["lines"]
+    for ids in ((None, None), (second["id"], first["id"])):
+        lines = [desk.line(id=line_id) for line_id in ids]
+        same = await desk.edit(inquiry, lines=lines)
+        assert same.status_code == 200 and same.json() == inquiry
+
+
+async def test_a_unit_that_only_an_inquiry_uses(desk):
+    unit = (await desk.send("POST", "/units", {"name": "set"})).json()
+    line = desk.line(unit_id=unit["id"])
+    inquiry = await desk.inquiry(await desk.customer(), line)
+    refused = await desk.delete(unit, path="/units")
+    assert code_of(refused) == (409, "in_use")
+    assert refused.json()["details"]["users"] == "IQ00001 200 oak tables"
+    assert (await desk.delete(inquiry, path=INQUIRIES)).status_code == 204
+    refused = await desk.delete(unit, path="/units")
+    assert code_of(refused) == (409, "in_use_by_deleted")
+    assert "IQ00001" in refused.json()["details"]["users"]
 
 
 async def test_ac_inq_05_ac_inq_06_a_draft_item(desk):

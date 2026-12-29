@@ -10,6 +10,7 @@ import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
+import { useUnits } from "../items";
 import "./crm.css";
 import {
   cleanInquiry,
@@ -18,11 +19,10 @@ import {
   INQUIRY_STATUSES,
   inquiryValues,
   type Inquiry,
-  type InquiryLine,
   type InquiryValues,
 } from "./inquiryFields";
-import { InquiryLineFields, itemsOf } from "./InquiryLines";
-import { readCustomer, useManagers } from "./queries";
+import { InquiryLineFields, itemsOf, type LineItem } from "./InquiryLines";
+import { readCustomer, useFindCustomers, useManagers } from "./queries";
 
 type Schemas = components["schemas"];
 interface ShownCustomer {
@@ -46,7 +46,10 @@ export function InquiryEditor(props: {
   const t = useT();
   const { api, can, key, path } = useCompany();
   const managers = useManagers();
+  const units = useUnits();
+  const findCustomers = useFindCustomers();
   const [chosen, setChosen] = useState<ShownCustomer | undefined>(props.customer);
+  const [chosenItems, setItems] = useState<LineItem[]>([]);
   const editor = useRecordEditor<Inquiry, InquiryValues>({
     record: props.inquiry,
     initial: () => ({
@@ -89,17 +92,16 @@ export function InquiryEditor(props: {
   if (base?.manager_id && !people.some(({ value }) => value === base.manager_id))
     people.push({ value: base.manager_id, label: base.manager_name ?? "–" });
 
-  const findCustomers = async (q?: string) => {
-    const query = { q, sort: "name", page_size: 50 };
-    return (await call(api.GET("/api/v1/customers", { params: { query } }))).items;
-  };
+  // the saved ones last: they say whether one is still a draft
+  const known = itemsBy([...chosenItems, ...itemsOf(base?.lines ?? [])]);
   const words = (field: string, value: unknown, theirs: Inquiry) => {
     if (value == null || value === "") return "–";
     if (field === "lines")
       return (
         <Lines
           lines={value as Wanted[]}
-          known={[...(base?.lines ?? []), ...theirs.lines]}
+          known={itemsBy([...known.values(), ...itemsOf(theirs.lines)])}
+          units={units.data ?? []}
         />
       );
     if (field === "status") return t(INQUIRY_STATUSES[value as Inquiry["status"]]);
@@ -212,7 +214,8 @@ export function InquiryEditor(props: {
       </div>
       <InquiryLineFields
         editable={editable}
-        items={itemsOf(base?.lines ?? [])}
+        known={known}
+        onItem={(item) => setItems((before) => [...before, item])}
         onFilled={editor.noticeChange}
       />
       <Form.Item name="notes" label={t("vendor.notes")}>
@@ -222,14 +225,21 @@ export function InquiryEditor(props: {
   );
 }
 
+const itemsBy = (items: LineItem[]) => new Map(items.map((item) => [item.id, item]));
+
 interface Wanted {
   requirement: string;
   item_id?: string | null;
+  unit_id?: string | null;
   quantities: string | string[];
 }
 
 /** To read, for when somebody else has saved the inquiry meanwhile. */
-function Lines({ lines, known }: { lines: Wanted[]; known: InquiryLine[] }) {
+function Lines(props: {
+  lines: Wanted[];
+  known: Map<string, LineItem>;
+  units: { id: string; name: string }[];
+}) {
   const decimal = useDecimal();
   const text = ({ quantities }: Wanted) =>
     typeof quantities === "string"
@@ -237,12 +247,13 @@ function Lines({ lines, known }: { lines: Wanted[]; known: InquiryLine[] }) {
       : quantities.map((quantity) => decimal(quantity)).join(", ");
   return (
     <ol className="inquiry-lines">
-      {lines.map((line, index) => {
-        const code = known.find(({ item_id }) => item_id && item_id === line.item_id)?.item_code;
+      {props.lines.map((line, index) => {
+        const code = props.known.get(line.item_id ?? "")?.code;
+        const unit = props.units.find(({ id }) => id === line.unit_id)?.name;
         return (
           <li key={index}>
             {line.requirement}
-            {code && ` (${code})`}: {text(line)}
+            {code && ` (${code})`}: {text(line)} {unit}
           </li>
         );
       })}

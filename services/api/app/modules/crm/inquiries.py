@@ -43,7 +43,7 @@ _FIELDS = (
     "manager_id",
     "notes",
 )
-_LINE_FIELDS = ("id", "item_id", "unit_id", "requirement", "quantities")
+_LINE_FIELDS = ("item_id", "unit_id", "requirement", "quantities")
 
 
 @dataclass(frozen=True)
@@ -82,6 +82,13 @@ async def _users(db: AsyncSession, condition: ColumnElement[bool]) -> list[str]:
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """The inquiries that keep an item from being deleted (FR-INQ-06)."""
     return await _users(db, repository.asks_for(item_id))
+
+
+async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
+    """(present, deleted) ones: a deleted inquiry keeps its unit as well."""
+    uses = repository.counts_in(unit_id)
+    deleted = await repository.inquiries_where(db, uses, limit=11, deleted=True)
+    return await _users(db, uses), [_label(inquiry) for inquiry in deleted]
 
 
 async def users_of_customer(db: AsyncSession, customer_id: uuid.UUID) -> list[str]:
@@ -160,8 +167,9 @@ async def _settled_lines(
 ) -> list[dict[str, Any]]:
     """As they are stored; nobody deletes the items until the end."""
     ids = [line["id"] for line in lines if line["id"] is not None]
-    if len(set(ids)) < len(ids) or not {line.id for line in present}.issuperset(ids):
+    if len(set(ids)) < len(ids):
         raise wrong("lines")
+    own = {line.id for line in present}
     wanted = {line["item_id"] for line in lines if line["item_id"] is not None}
     held = await items.hold_items(db, wanted) if wanted else {}
     if len(held) < len(wanted):
@@ -177,8 +185,14 @@ async def _settled_lines(
         unit_id = item.unit_id if item else line["unit_id"]
         if unit_id is None:
             raise wrong("lines", "unknown_unit")
-        settled.append({**line, "quantities": quantities, "unit_id": unit_id})
+        # somebody may keep a line that somebody else has removed meanwhile
+        line_id = line["id"] if line["id"] in own else None
+        settled.append({**line, "id": line_id, "quantities": quantities, "unit_id": unit_id})
     return settled
+
+
+def _contents(lines: Sequence[Mapping[str, Any]]) -> list[list[Any]]:
+    return [[line[name] for name in _LINE_FIELDS] for line in lines]
 
 
 async def _hold_customer(db: AsyncSession, customer_id: uuid.UUID) -> Customer:
@@ -244,8 +258,9 @@ async def update(
             if lines is not None:
                 own = [one.line for one in view.lines]
                 stored = await _settled_lines(db, lines, own)
-                if stored != [{name: getattr(one, name) for name in _LINE_FIELDS} for one in own]:
-                    await repository.save_lines(db, inquiry_id, stored)
+                # the same content is no change, whichever IDs came with it
+                if _contents(stored) != _contents([vars(one) for one in own]):
+                    await repository.save_lines(db, inquiry_id, stored, own)
                     repository.touch(inquiry)  # they belong to it
             await db.flush()
             view = await _view(db, inquiry_id)

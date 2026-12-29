@@ -33,11 +33,18 @@ type Database = async_sessionmaker[AsyncSession]
 # Of every module that uses items: names the records that keep one from being deleted.
 type UsersOf = Callable[[AsyncSession, uuid.UUID], Awaitable[list[str]]]
 _users_of: dict[str, UsersOf] = {}
+# The same for units that are used without an item: (records, deleted records).
+type UsersOfUnit = Callable[[AsyncSession, uuid.UUID], Awaitable[tuple[list[str], list[str]]]]
+_users_of_unit: dict[str, UsersOfUnit] = {}
 
 
-def ask_before_deleting(module: str, users_of: UsersOf) -> None:
+def ask_before_deleting(
+    module: str, users_of: UsersOf, users_of_unit: UsersOfUnit | None = None
+) -> None:
     """Later modules are not known here; `main.py` introduces them (DES-001 §3.2)."""
     _users_of[module] = users_of
+    if users_of_unit is not None:
+        _users_of_unit[module] = users_of_unit
 
 
 # Other modules may join `Item` and `Unit` in their lists. All else goes through functions here.
@@ -290,14 +297,21 @@ async def _refusal(
             return error
 
 
-async def _still_used(database: Database, condition: ColumnElement[bool]) -> AppError:
+async def _still_used(
+    database: Database, condition: ColumnElement[bool], unit_id: uuid.UUID | None = None
+) -> AppError:
     """A deleted item counts as well: without its group and unit it could not be restored."""
     async with database.begin() as db:
         users = await repository.items_where(db, condition, limit=11)
-    if not users:  # not any more
+        present = [_label(item) for item in users if item.deleted_at is None]
+        deleted = [_label(item) for item in users if item.deleted_at is not None]
+        if unit_id is not None:
+            for users_of in _users_of_unit.values():
+                more, more_deleted = await users_of(db, unit_id)
+                present, deleted = present + more, deleted + more_deleted
+    if not present and not deleted:  # not any more
         return AppError(409, "conflict", "error.conflict")
-    present = [item for item in users if item.deleted_at is None]
-    return in_use([_label(item) for item in present or users], only_deleted=not present)
+    return in_use(present or deleted, only_deleted=not present)
 
 
 # ---- groups
@@ -469,4 +483,4 @@ async def delete_unit(database: Database, unit_id: uuid.UUID, version: int) -> N
             await db.delete(unit)
             await record(db, "delete", "unit", unit_id, unit.name)
     except IntegrityError:
-        raise await _still_used(database, Item.unit_id == unit_id) from None
+        raise await _still_used(database, Item.unit_id == unit_id, unit_id) from None

@@ -64,7 +64,6 @@ const FIELDS: Record<string, TextKey> = {
   ...TERM_FIELDS,
   ...RECIPE_FIELDS,
   ...CRM_LOG_FIELDS,
-  ...INQUIRY_LOG_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -78,6 +77,14 @@ const FIELDS: Record<string, TextKey> = {
   conversions: "units.conversions",
   rate: "rates.rate",
 };
+/** Those that have another name in records of these kinds. */
+const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
+  inquiry: INQUIRY_LOG_FIELDS,
+};
+function nameOf(t: ReturnType<typeof useT>, kind: Kind, field: string): string {
+  const name = FIELDS_OF[kind]?.[field] ?? FIELDS[field];
+  return name ? t(name) : field;
+}
 /** Fields whose values are codes, with the beginning of their texts. */
 const CODES: Record<string, string> = {
   status: "status",
@@ -192,7 +199,7 @@ export function LogPage() {
             render: (_, { record_kind, changes }) =>
               Object.entries(changes ?? {}).map(([field, change]) => (
                 <div key={field}>
-                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(record_kind, field, change)}
+                  {nameOf(t, record_kind, field)}: {text(record_kind, field, change)}
                 </div>
               )),
           },

@@ -92,7 +92,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.set_up_company = items.set_up_company
     items.ask_before_deleting("recipes", recipes.users_of_item)
     items.ask_before_deleting("purchasing", purchasing.users_of_item)
-    items.ask_before_deleting("crm", crm.users_of_item)
+    items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)

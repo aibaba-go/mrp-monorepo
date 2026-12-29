@@ -203,11 +203,15 @@ def asks_for(item_id: uuid.UUID) -> ColumnElement[bool]:
     return Inquiry.id.in_(select(InquiryLine.inquiry_id).where(InquiryLine.item_id == item_id))
 
 
+def counts_in(unit_id: uuid.UUID) -> ColumnElement[bool]:
+    return Inquiry.id.in_(select(InquiryLine.inquiry_id).where(InquiryLine.unit_id == unit_id))
+
+
 async def inquiries_where(
-    db: AsyncSession, condition: ColumnElement[bool], *, limit: int
+    db: AsyncSession, condition: ColumnElement[bool], *, limit: int, deleted: bool = False
 ) -> Sequence[Inquiry]:
-    """Those that are not deleted."""
-    statement = select(Inquiry).where(condition, Inquiry.deleted_at.is_(None))
+    state = Inquiry.deleted_at.is_not(None) if deleted else Inquiry.deleted_at.is_(None)
+    statement = select(Inquiry).where(condition, state)
     return (await db.execute(statement.order_by(Inquiry.code).limit(limit))).scalars().all()
 
 
@@ -229,20 +233,28 @@ async def lines_of(
 
 
 async def save_lines(
-    db: AsyncSession, inquiry_id: uuid.UUID, lines: Sequence[Mapping[str, Any]]
+    db: AsyncSession,
+    inquiry_id: uuid.UUID,
+    lines: Sequence[Mapping[str, Any]],
+    present: Sequence[InquiryLine] = (),
 ) -> None:
     """Those with an ID stay the same lines; those that are left out go."""
-    kept = [line["id"] for line in lines if line["id"] is not None]
-    own = InquiryLine.inquiry_id == inquiry_id
-    await db.execute(delete(InquiryLine).where(own, InquiryLine.id.not_in(kept)))
-    for place, line in enumerate(lines):
-        values = {name: value for name, value in line.items() if name != "id"} | {"place": place}
-        if line["id"] is None:
-            await db.execute(insert(InquiryLine).values(**values, inquiry_id=inquiry_id))
-        else:
-            await db.execute(
-                update(InquiryLine).where(own, InquiryLine.id == line["id"]).values(**values)
-            )
+    placed = [{**line, "place": place} for place, line in enumerate(lines)]
+    kept = {line["id"]: line for line in placed if line["id"] is not None}
+    if gone := [line.id for line in present if line.id not in kept]:
+        await db.execute(delete(InquiryLine).where(InquiryLine.id.in_(gone)))
+    for line in present:
+        for name, value in kept.get(line.id, {}).items():
+            if getattr(line, name) != value:  # writes nothing for those that stay as they are
+                setattr(line, name, value)
+    await db.flush()
+    new = [
+        {name: value for name, value in line.items() if name != "id"} | {"inquiry_id": inquiry_id}
+        for line in placed
+        if line["id"] is None
+    ]
+    if new:
+        await db.execute(insert(InquiryLine), new)
 
 
 def touch(inquiry: Inquiry) -> None:

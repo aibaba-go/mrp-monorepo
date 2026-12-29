@@ -102,11 +102,13 @@ export const INQUIRY_FIELDS = {
   notes: "vendor.notes",
   lines: "inquiry.lines",
 } satisfies Record<keyof InquiryValues, TextKey>;
-/** Those of which the action log has no other name. */
+/** Those that the action log names in another way for other kinds of records, or not at all. */
 export const INQUIRY_LOG_FIELDS = {
   title: "inquiry.title",
   customer: "customer",
   lost_reason: "inquiry.lostReason",
+  contact_name: "inquiry.contact",
+  lines: "inquiry.lines",
   customer_reference: "inquiry.reference",
   received_on: "inquiry.received",
   wanted_on: "inquiry.wanted",

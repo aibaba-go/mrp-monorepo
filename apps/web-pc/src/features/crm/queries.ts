@@ -15,3 +15,12 @@ export function useManagers() {
 
 export const readCustomer = (api: ReturnType<typeof useCompany>["api"], id: string) =>
   call(api.GET("/api/v1/customers/{customer_id}", { params: { path: { customer_id: id } } }));
+
+/** For `RecordField`: the first customers by name. */
+export function useFindCustomers() {
+  const { api } = useCompany();
+  return async (q?: string) => {
+    const query = { q, sort: "name", page_size: 50 };
+    return (await call(api.GET("/api/v1/customers", { params: { query } }))).items;
+  };
+}

@@ -100,8 +100,8 @@ function setUp(
     "GET /customers/world": () => WORLD,
     "GET /customer-managers": () => [{ id: "m-ann", name: "Ann", active: true }],
     "GET /units": () => [
-      { id: "pcs", name: "pcs", conversions: [], version: 1 },
       { id: "kg", name: "kg", conversions: [], version: 1 },
+      { id: "pcs", name: "pcs", conversions: [], version: 1 },
     ],
     "GET /item-groups": () => [{ id: "gen", code: "GEN", name: "General", version: 1 }],
     "GET /items": () => pageOf([ITEM]),
@@ -163,7 +163,10 @@ it("AC-INQ-03, 04 quantities in any order, each once", async () => {
     expect(await screen.findByText(/^Enter 1 to 5/)).toBeInTheDocument();
   }
   expect(sent).toEqual([]);
-  await type("Quantities", "500, 100.0 200; 100");
+  await type("Quantities", "100, 100.0");
+  await press("Save inquiry");
+  expect(await screen.findByText(/is there twice/)).toBeInTheDocument();
+  await type("Quantities", "500, 100.0 200");
   await press("Save inquiry");
   await waitFor(() => expect(sent).toHaveLength(1));
   const [line] = sent[0]![1]!.lines as Body[];
@@ -244,6 +247,7 @@ it("lines are added and removed", async () => {
 it("somebody else has changed the lines meanwhile: both are shown", async () => {
   const { backend } = setUp("/inquiries/tables");
   await type("Quantities", "300");
+  await choose("Item", "A00009 Oak table");
   const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
   backend.handlers["PATCH /inquiries/tables"] = () =>
     refusal(409, "version_conflict", { details });
@@ -251,8 +255,26 @@ it("somebody else has changed the lines meanwhile: both are shown", async () => 
   backend.handlers["GET /inquiries/tables"] = () => ({ ...TABLES, lines, version: 9 });
   await press("Save inquiry");
   const row = await screen.findByRole("row", { name: /What is wanted/ });
-  expect(row).toHaveTextContent("Oak table (A00009): 100, 200");
-  expect(row).toHaveTextContent("like last year: 300");
+  expect(row).toHaveTextContent("Oak table (A00009): 100, 200 pcs");
+  expect(row).toHaveTextContent("like last year (A00009): 300 kg");
+});
+
+it("a refusal of the server about the lines is shown", async () => {
+  const { backend } = setUp("/inquiries/tables");
+  backend.handlers["PATCH /inquiries/tables"] = () =>
+    refusal(422, "unknown_unit", { fields: ["lines"] });
+  await type("Quantities", "300");
+  await press("Save inquiry");
+  expect(await screen.findByText(/unit/i, { selector: ".ant-form-item-explain-error" })).toBeVisible();
+});
+
+it("AC-INQ-08 the list filters by customer", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const { asked } = setUp(`/inquiries?customer=${id}`);
+  await screen.findByRole("link", { name: "Oak tables" });
+  expect(asked.at(-1)).toMatchObject({ customer_id: id });
+  await choose("Customer", "CU00001 Furniture World");
+  await waitFor(() => expect(asked.at(-1)).not.toHaveProperty("customer_id"));
 });
 
 it("AC-INQ-08 the list filters on the server; what is late is red", async () => {

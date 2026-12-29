@@ -8,16 +8,17 @@ const plain = (text: string) =>
     ? text.replace(/^0+(?=\d)/, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")
     : text;
 
+const all = (text = "") =>
+  text
+    // 1,500 is one number, which is refused, and not 1 and 500
+    .split(/[\s;]+|,(?=\s|$)/)
+    .filter(Boolean)
+    .map(plain);
+
 /** Each once, in the order in which they were typed. */
-export const splitQuantities = (text = "") => [
-  ...new Set(
-    text
-      // 1,500 is one number, which is refused, and not 1 and 500
-      .split(/[\s;]+|,(?=\s|$)/)
-      .filter(Boolean)
-      .map(plain),
-  ),
-];
+export const splitQuantities = (text?: string) => [...new Set(all(text))];
+/** One of them is there twice, which may be a slip: 100, 100 for 100, 1000. */
+export const isRepeated = (text?: string) => all(text).length > splitQuantities(text).length;
 
 export function areQuantities(text?: string): boolean {
   const wanted = splitQuantities(text);

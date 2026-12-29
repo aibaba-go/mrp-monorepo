@@ -445,3 +445,8 @@ async def delete_interaction(
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """For the items, which must not disappear below us."""
     return await inquiries.users_of_item(db, item_id)
+
+
+async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
+    """(present, deleted) inquiries for something that is no item yet."""
+    return await inquiries.users_of_unit(db, unit_id)
