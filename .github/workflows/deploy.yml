@@ -94,7 +94,7 @@ jobs:
       - name: copy the stack files
         run: |
           cd scripts/deploy
-          scp compose.yaml compose.behind-proxy.yaml Caddyfile db-roles.sql replace-api.sh \
+          scp compose.yaml compose.behind-proxy.yaml Caddyfile db-roles.sql pg_hba.conf replace-api.sh \
             remote-deploy.sh restore-check.sh vps:/opt/mrp/
 
       - name: back up, migrate and replace on the server

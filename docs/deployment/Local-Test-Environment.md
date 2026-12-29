@@ -3,7 +3,7 @@ doc_id: DEP-001
 title: "本机测试环境"
 type: guide
 status: active
-version: 1.3.0
+version: 1.3.1
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -62,15 +62,16 @@ docker compose -p mrp-test exec mrp-be-api-1 python -m app.cli operator create <
 ## 与正式测试服务器的差别
 
 - 手动部署，不会在合并后自动更新。
-- 没有 HTTPS，也不上传备份到 OSS。
+- 没有 HTTPS，默认不上传备份到 OSS（`.env` 中 `BACKUP_LOCAL_ONLY=1`）。
 - 不验证外网访问、服务器初始化和每日定时备份。
 
-因此 AC-PLAT-21、26、32 仍要等有服务器和 OSS 时验证。
+因此 AC-PLAT-21、26、32 只能在服务器上验证。
 
 ## 版本记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.3.1 | 2026-12-29 | 备份可以上传到 OSS |
 | 1.3.0 | 2026-12-29 | 说明如何进入客户公司 |
 | 1.2.0 | 2026-12-29 | 说明如何开通公司 |
 | 1.1.0 | 2026-12-28 | 增加平台运营账号 |

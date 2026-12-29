@@ -31,6 +31,5 @@ services:
     mem_limit: 64m
   mrp-backup:
     mem_limit: 384m
-    environment:
-      # 1 while the server has no OSS bucket; then backups exist on this server only
-      BACKUP_LOCAL_ONLY: ${BACKUP_LOCAL_ONLY:-0}
+  mrp-wal-upload:
+    mem_limit: 128m

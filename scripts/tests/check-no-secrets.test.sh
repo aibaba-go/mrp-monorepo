@@ -40,4 +40,12 @@ check "private key exits 1" test "$code" -eq 1
 check "private key file named" grep -q 'id_deploy' <<<"$out"
 rm -rf "$repo"
 
+new_repo
+echo "OSS_ACCESS_KEY_ID=LT""AI0000000000000000" >"$repo/oss.env"
+git -C "$repo" add oss.env && git -C "$repo" commit -qm oss
+out="$(cd "$repo" && bash "$script" 2>&1)"; code=$?
+check "Alibaba Cloud key exits 1" test "$code" -eq 1
+check "Alibaba Cloud key file named" grep -q 'oss.env' <<<"$out"
+rm -rf "$repo"
+
 finish

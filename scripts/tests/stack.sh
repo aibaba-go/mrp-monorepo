@@ -3,6 +3,8 @@
 #   IMAGE_TAG=ci bash scripts/tests/stack.sh up     start it like a server, then check it
 #   IMAGE_TAG=ci bash scripts/tests/stack.sh down   remove it with its data
 # Needs docker, curl and Python. Uses a Compose project of its own (mrp-stack).
+# OSS_ENV_FILE names a file like oss-backup.env.example to use a real bucket instead of a
+# directory; OSS_READER_ENV_FILE holds the account that restores, if it is another one.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/tests/lib.sh
@@ -14,29 +16,42 @@ export HTTP_PORT="${HTTP_PORT:-18080}" HTTPS_PORT="${HTTPS_PORT:-18443}"
 version="${EXPECTED_VERSION:-$IMAGE_TAG}"
 
 if [ "${1:-}" = "down" ]; then
+  docker volume rm --force mrp-stack-restored >/dev/null
   cd "$stack" && docker compose --profile tools down --volumes --remove-orphans
   exit
 fi
 [ "${1:-}" = "up" ] || { echo "usage: stack.sh up|down" >&2; exit 2; }
 
-mkdir -p "$stack/backups"
-cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,replace-api.sh,remote-deploy.sh} "$here/fakes/ossutil" "$stack/"
+mkdir -p "$stack/backups" "$stack/bucket" "$stack/secrets"
+cp "$deploy"/{compose.yaml,Caddyfile,db-roles.sql,pg_hba.conf,replace-api.sh,remote-deploy.sh} \
+  "$here/fakes/ossutil" "$stack/"
 touch "$stack/.env"
 for name in POSTGRES_PASSWORD DB_PASSWORD DB_MIGRATE_PASSWORD DB_DISPATCHER_PASSWORD DB_AUTH_PASSWORD; do
   grep -q "^$name=" "$stack/.env" || echo "$name=$(openssl rand -hex 24)" >>"$stack/.env"
 done
 grep -q "^APP_HOST=" "$stack/.env" ||
   printf 'APP_HOST=app.localhost\nADMIN_HOST=admin.localhost\n' >>"$stack/.env"
-# Uploads go to a stand-in: no OSS account exists here.
-cat >"$stack/compose.override.yaml" <<'YAML'
+# Uploads go to a directory, unless a real account is given.
+if [ -n "${OSS_ENV_FILE:-}" ]; then
+  cp "$OSS_ENV_FILE" "$stack/secrets/oss-backup.env"
+  cp "${OSS_READER_ENV_FILE:-$OSS_ENV_FILE}" "$stack/secrets/reader.env"
+  rm -f "$stack/compose.override.yaml"
+else
+  cat >"$stack/secrets/oss-backup.env" <<'ENV'
+BACKUP_BUCKET=stack-test
+BACKUP_PREFIX=mrp/stack
+FAKE_BUCKET=/bucket
+ENV
+  cp "$stack/secrets/oss-backup.env" "$stack/secrets/reader.env"
+  cat >"$stack/compose.override.yaml" <<'YAML'
 services:
-  mrp-backup:
-    environment:
-      BACKUP_BUCKET: stack-test
-      FAKE_UPLOAD_FAIL: ${FAKE_UPLOAD_FAIL:-0}
+  mrp-backup: &fake
     volumes:
       - ./ossutil:/usr/local/bin/ossutil:ro
+      - ./bucket:/bucket
+  mrp-wal-upload: *fake
 YAML
+fi
 cd "$stack"
 
 bash remote-deploy.sh "$IMAGE_TAG"
@@ -138,7 +153,67 @@ docker compose run --rm mrp-backup
 dump="$(find backups -name 'mrp-*.dump')"
 check "AC-PLAT-27 the backup can be restored" \
   bash "$deploy/restore-check.sh" "$dump" "$(query 'SELECT version_num FROM mrp.alembic_version')"
-code=0; FAKE_UPLOAD_FAIL=1 docker compose run --rm mrp-backup || code=$?
-check "AC-PLAT-28 failed upload is reported by the container" test "$code" -ne 0
-check "AC-PLAT-28 both local dumps are there" test "$(find backups -name 'mrp-*.dump' | wc -l)" -eq 2
+
+echo "== point-in-time recovery"
+wal_waiting() { docker compose exec -T mrp-wal-upload find /wal -type f | wc -l; }
+until_uploaded() { # everything committed so far is in the bucket
+  query "SELECT pg_switch_wal()" >/dev/null
+  sleep 2
+  for _ in $(seq 60); do [ "$(wal_waiting)" -gt 0 ] || return 0; sleep 2; done
+  return 1
+}
+restore() { # <when> [<docker options>]: into a new volume
+  local when="$1"; shift
+  local fake=()
+  [ -n "${OSS_ENV_FILE:-}" ] || fake=(-v "$PWD/ossutil:/usr/local/bin/ossutil:ro" -v "$PWD/bucket:/bucket")
+  docker volume rm --force mrp-stack-restored >/dev/null
+  docker run --rm --env-file secrets/reader.env "${fake[@]}" "$@" \
+    -v mrp-stack-restored:/var/lib/postgresql --entrypoint restore.sh \
+    "ghcr.io/aibaba-go/mrp-backup:$IMAGE_TAG" "$when"
+}
+restored() { # <query>: the answer of the restored database, started like any other server
+  docker run --rm --detach --name mrp-stack-restored -v mrp-stack-restored:/var/lib/postgresql \
+    postgres:18 >/dev/null
+  for _ in $(seq 30); do
+    docker exec mrp-stack-restored pg_isready --quiet -U mrp_admin -d mrp && break
+    sleep 1
+  done
+  docker exec mrp-stack-restored psql -XqtA -U mrp_admin -d mrp -c "$1"
+  docker stop mrp-stack-restored >/dev/null
+}
+query "CREATE TABLE public.drill (note text)" >/dev/null
+query "INSERT INTO public.drill VALUES ('kept')" >/dev/null
+sleep 2
+before="$(query "SELECT to_char(now() AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD HH24:MI:SS+07')")"
+sleep 2
+if [ -z "${OSS_ENV_FILE:-}" ]; then
+  touch bucket/.down
+  code=0; docker compose run --rm mrp-backup || code=$?
+  check "AC-PLAT-28 failed upload is reported by the container" test "$code" -ne 0
+  check "AC-PLAT-28 both local dumps are there" test "$(find backups -name 'mrp-*.dump' | wc -l)" -eq 2
+fi
+query "DELETE FROM public.drill; INSERT INTO public.drill VALUES ('later')" >/dev/null
+query "SELECT pg_switch_wal()" >/dev/null
+sleep 12
+if [ -z "${OSS_ENV_FILE:-}" ]; then
+  check "AC-PLAT-65 the WAL waits while the bucket is down" test "$(wal_waiting)" -gt 0
+  check "AC-PLAT-65 the database works meanwhile" test "$(query 'SELECT note FROM public.drill')" = "later"
+  rm bucket/.down
+fi
+check "AC-PLAT-65 all WAL is uploaded afterwards" until_uploaded
+check "AC-PLAT-66 a restore to the minute before the mistake succeeds" restore "$before"
+check "AC-PLAT-66 the deleted row is there" test "$(restored 'SELECT note FROM public.drill')" = "kept"
+check "AC-PLAT-64 the newest state can be restored" restore latest -e MAX_BACKUP_AGE_HOURS=1
+check "AC-PLAT-64 the last commit is there" test "$(restored 'SELECT note FROM public.drill')" = "later"
+check "a restored database keeps no recovery settings" \
+  test "$(restored "SELECT current_setting('restore_command') || current_setting('archive_command')")" = "(disabled)"
+query "INSERT INTO public.drill VALUES ('on its own')" >/dev/null
+echo "waiting for archive_timeout"
+sleep 180
+check "AC-PLAT-64 a commit reaches the bucket within minutes without help" restore latest
+check "AC-PLAT-64 and is there" grep -q 'on its own' <<<"$(restored 'SELECT note FROM public.drill')"
+code=0; restore "$(date -u -d '+1 hour' +%Y-%m-%dT%H:%MZ)" >restore.log 2>&1 || code=$?
+check "a time after the archive is refused" test "$code" -ne 0
+check "and the reason is given" grep -q 'the archive ends before' restore.log
+query "DROP TABLE public.drill" >/dev/null
 finish

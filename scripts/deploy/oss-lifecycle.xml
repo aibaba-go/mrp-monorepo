@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Retention of the backup bucket (FR-PLAT-10), only for our directory mrp/. The bucket also has
+     versioning on: an account that may only upload could otherwise overwrite a backup. How to
+     apply it: docs/deployment/Server-Deployment.md. -->
+<LifecycleConfiguration>
+  <Rule>
+    <ID>mrp-backups-35-days</ID>
+    <Prefix>mrp/</Prefix>
+    <Status>Enabled</Status>
+    <Expiration>
+      <Days>35</Days>
+    </Expiration>
+    <NoncurrentVersionExpiration>
+      <NoncurrentDays>35</NoncurrentDays>
+    </NoncurrentVersionExpiration>
+    <AbortMultipartUpload>
+      <Days>7</Days>
+    </AbortMultipartUpload>
+  </Rule>
+</LifecycleConfiguration>

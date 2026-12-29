@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake zstd: passes on the file that is named last, otherwise its input.
+if [ -f "${!#}" ]; then cat "${!#}"; else cat; fi

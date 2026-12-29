@@ -49,6 +49,13 @@ step "database and its accounts"
 docker compose up --detach --wait postgres
 docker compose exec -T postgres psql -qtX -U mrp_admin -d mrp <"$here/db-roles.sql"
 
+# Not healthy unless it could upload just now.
+step "WAL archive"
+if ! docker compose up --detach --wait mrp-wal-upload; then
+  echo "remote-deploy: the WAL archive does not work; nothing was migrated" >&2
+  docker compose logs --no-color --tail 20 mrp-wal-upload >&2 || true
+  exit 1
+fi
 step "backup"
 docker compose run --rm mrp-backup
 step "migrations"
