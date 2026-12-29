@@ -142,6 +142,13 @@ it("translates codes only where they are codes", async () => {
   expect(screen.getByText("Name: inactive → active")).toBeInTheDocument();
 });
 
+it("names the fields of an inquiry in its own way", async () => {
+  const changes = { lines: [null, "Oak table: 100 pcs"], contact_name: [null, "Mali"] };
+  setUp("", [entry(1, { record_kind: "inquiry", record_name: "IQ00001 Tables", changes })]);
+  expect(await screen.findByText("What is wanted: Oak table: 100 pcs")).toBeInTheDocument();
+  expect(screen.getByText("Contact person: Mali")).toBeInTheDocument();
+});
+
 it("AC-CRM-19 shows customers and contacts with them in their own words", async () => {
   const changes = { status: ["no_contact", "regular"], language: ["th", "en"] };
   setUp("", [

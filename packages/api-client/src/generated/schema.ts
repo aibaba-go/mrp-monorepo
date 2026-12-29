@@ -624,6 +624,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Inquiries */
+        get: operations["listInquiries"];
+        put?: never;
+        /** Create Inquiry */
+        post: operations["createInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inquiries/{inquiry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inquiry */
+        get: operations["getInquiry"];
+        put?: never;
+        post?: never;
+        /** Delete Inquiry */
+        delete: operations["deleteInquiry"];
+        options?: never;
+        head?: never;
+        /** Update Inquiry */
+        patch: operations["updateInquiry"];
+        trace?: never;
+    };
+    "/api/v1/inquiries/{inquiry_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Inquiry */
+        post: operations["restoreInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interactions/{interaction_id}": {
         parameters: {
             query?: never;
@@ -1739,6 +1793,187 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * InquiryChange
+         * @description Only the fields that change; `lines` are all of them.
+         */
+        InquiryChange: {
+            /** Code */
+            code?: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Customer Reference */
+            customer_reference?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["InquiryLineIn"][];
+            /**
+             * Lost Reason
+             * @description Needed when it is lost
+             */
+            lost_reason?: string | null;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on?: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status?: "new" | "evaluating" | "quoted" | "won" | "lost";
+            /** Title */
+            title?: string;
+            /** Wanted On */
+            wanted_on?: string | null;
+        };
+        /** InquiryDetails */
+        InquiryDetails: {
+            /** Code */
+            code: string;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Reference */
+            customer_reference: string | null;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["InquiryLine"][];
+            /** Lost Reason */
+            lost_reason: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "evaluating" | "quoted" | "won" | "lost";
+            /** Title */
+            title: string;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+            /** Wanted On */
+            wanted_on: string | null;
+        };
+        /** InquiryLine */
+        InquiryLine: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Item Name */
+            item_name: string | null;
+            /** Item Source */
+            item_source: ("made" | "purchased") | null;
+            /** Item State */
+            item_state: ("draft" | "active") | null;
+            /**
+             * Quantities
+             * @description From the smallest to the largest
+             */
+            quantities: string[];
+            /** Requirement */
+            requirement: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** InquiryLineIn */
+        InquiryLineIn: {
+            /**
+             * Id
+             * @description Of a line that is there already
+             */
+            id?: string | null;
+            /** Item Id */
+            item_id?: string | null;
+            /** Quantities */
+            quantities: string[];
+            /** Requirement */
+            requirement: string;
+            /**
+             * Unit Id
+             * @description Needed without an item, which has its own
+             */
+            unit_id?: string | null;
+        };
+        /** InquirySummary */
+        InquirySummary: {
+            /** Code */
+            code: string;
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "evaluating" | "quoted" | "won" | "lost";
+            /** Title */
+            title: string;
+            /** Wanted On */
+            wanted_on: string | null;
+        };
         /** Interaction */
         Interaction: {
             author_kind: components["schemas"]["ActorKind"];
@@ -2271,6 +2506,52 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NewInquiry */
+        NewInquiry: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Reference */
+            customer_reference?: string | null;
+            /** Lines */
+            lines: components["schemas"]["InquiryLineIn"][];
+            /**
+             * Lost Reason
+             * @description Needed when it is lost
+             */
+            lost_reason?: string | null;
+            /**
+             * Manager Id
+             * @description Left out: the one who creates it
+             */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Received On
+             * @description Empty: today
+             */
+            received_on?: string | null;
+            /**
+             * Status
+             * @default new
+             * @enum {string}
+             */
+            status: "new" | "evaluating" | "quoted" | "won" | "lost";
+            /** Title */
+            title: string;
+            /** Wanted On */
+            wanted_on?: string | null;
+        };
         /** NewInteraction */
         NewInteraction: {
             /** Contact Name */
@@ -2722,6 +3003,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[InquirySummary] */
+        Page_InquirySummary_: {
+            /** Items */
+            items: components["schemas"]["InquirySummary"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[Interaction] */
         Page_Interaction_: {
             /** Items */
@@ -2983,7 +3277,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "customer" | "exchange_rate" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        RecordKind: "account" | "bom" | "company" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
         /** Replaced */
         Replaced: {
             /**
@@ -5002,6 +5296,221 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+        };
+    };
+    listInquiries: {
+        parameters: {
+            query?: {
+                status?: ("new" | "evaluating" | "quoted" | "won" | "lost") | null;
+                manager_id?: string | null;
+                customer_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_InquirySummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createInquiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInquiry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getInquiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                inquiry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteInquiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                inquiry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateInquiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                inquiry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InquiryChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreInquiry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                inquiry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

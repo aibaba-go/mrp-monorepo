@@ -18,6 +18,7 @@ from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
 from app.modules.costing.router import router as costing_router
+from app.modules.crm import service as crm
 from app.modules.crm.router import router as crm_router
 from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
@@ -91,6 +92,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.set_up_company = items.set_up_company
     items.ask_before_deleting("recipes", recipes.users_of_item)
     items.ask_before_deleting("purchasing", purchasing.users_of_item)
+    items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)

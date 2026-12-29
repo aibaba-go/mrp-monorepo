@@ -36,6 +36,7 @@ _PRICES = ["prices:read", "prices:update"]
 _VENDORS = ["vendors:create", "vendors:delete", "vendors:read", "vendors:update"]
 _COSTS = ["costs:read", "costs:update"]
 _CUSTOMERS = ["customers:create", "customers:delete", "customers:read", "customers:update"]
+_INQUIRIES = ["inquiries:create", "inquiries:delete", "inquiries:read", "inquiries:update"]
 _RECIPES = [
     f"{resource}:{action}"
     for resource in ("boms", "routings", "work_centers")
@@ -50,14 +51,23 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_ITEMS,
         *_PRICES,
         *_CUSTOMERS,
+        *_INQUIRIES,
         *_RECIPES,
         *_VENDORS,
         *_COSTS,
         "settings:read",
     ],
-    "sales": ["items:read", *_PRICES, *_CUSTOMERS, "boms:read"],
-    "engineering": [*_ITEMS, *_RECIPES, "customers:read", "vendors:read", *_COSTS],
-    "planning": [*_ITEMS, *_RECIPES, "customers:read", "vendors:read", *_COSTS],
+    "sales": ["items:read", *_PRICES, *_CUSTOMERS, *_INQUIRIES, "boms:read"],
+    "engineering": [
+        *_ITEMS,
+        *_RECIPES,
+        "customers:read",
+        "inquiries:read",
+        "inquiries:update",
+        "vendors:read",
+        *_COSTS,
+    ],
+    "planning": [*_ITEMS, *_RECIPES, "customers:read", "inquiries:read", "vendors:read", *_COSTS],
     "purchasing": ["items:create", "items:read", "items:update", "boms:read", *_VENDORS, *_COSTS],
     "warehouse": ["items:read", "boms:read", "customers:read", "vendors:read"],
     "viewer": [
@@ -67,6 +77,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "routings:read",
         "work_centers:read",
         "customers:read",
+        "inquiries:read",
         "vendors:read",
     ],
 }

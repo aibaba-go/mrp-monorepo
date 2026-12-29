@@ -115,11 +115,6 @@ async def restore(db: AsyncSession, recipe: Recipe, item: Item) -> None:
     await record(db, "restore", kind_of(recipe), recipe.id, label(recipe, item))
 
 
-def uses_deleted(names: list[str]) -> AppError:
-    details = {"names": ", ".join(names)}
-    return AppError(409, "uses_deleted", "error.uses_deleted", details=details)
-
-
 async def versions(
     database: Database, kind: type[Recipe], recipe_id: uuid.UUID
 ) -> Sequence[Row[int, datetime, str, str | None]]:

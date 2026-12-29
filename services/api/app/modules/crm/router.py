@@ -1,7 +1,7 @@
 """Endpoints for customers, their contacts and interactions (FR-CRM)."""
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ from app.core.lists import Listing, Page
 from app.core.once import Submission, submission
 from app.core.parties import Contact
 from app.core.versions import based_on
-from app.modules.crm import schemas, service
+from app.modules.crm import inquiries, schemas, service
 
 router = APIRouter(prefix="/api/v1", tags=["crm"])
 Db = Annotated[Any, Depends(database)]
@@ -21,6 +21,10 @@ Reader = Annotated[Access, Depends(requires("customers", "read"))]
 Creator = Annotated[Access, Depends(requires("customers", "create"))]
 Editor = Annotated[Access, Depends(requires("customers", "update"))]
 Remover = Annotated[Access, Depends(requires("customers", "delete"))]
+InquiryReader = Annotated[Access, Depends(requires("inquiries", "read"))]
+InquiryCreator = Annotated[Access, Depends(requires("inquiries", "create"))]
+InquiryEditor = Annotated[Access, Depends(requires("inquiries", "update"))]
+InquiryRemover = Annotated[Access, Depends(requires("inquiries", "delete"))]
 
 
 def _sent(body: BaseModel) -> dict[str, Any]:
@@ -30,7 +34,7 @@ def _sent(body: BaseModel) -> dict[str, Any]:
 
 
 def _with_parts(values: dict[str, Any]) -> dict[str, Any]:
-    for name in ("addresses", "contacts"):
+    for name in ("addresses", "contacts", "lines"):
         if name in values:
             values[name] = [dict(part) for part in values[name]]
     return values
@@ -194,3 +198,103 @@ async def delete_interaction(
     interaction_id: uuid.UUID, actor: Editor, version: BasedOn, db: Db
 ) -> schemas.CustomerDetails:
     return _customer(await service.delete_interaction(db, interaction_id, version))
+
+
+# ---- inquiries
+
+
+def _inquiry_summary(view: inquiries.InquiryView) -> dict[str, Any]:
+    inquiry = view.inquiry
+    own = {
+        name: getattr(inquiry, name)
+        for name in schemas.InquiryDetails.model_fields
+        if hasattr(inquiry, name)
+    }
+    return own | {
+        "customer_code": view.customer.code,
+        "customer_name": view.customer.name,
+        "manager_name": view.manager_name,
+        "deleted": inquiry.deleted_at is not None,
+    }
+
+
+def _inquiry(view: inquiries.InquiryView) -> schemas.InquiryDetails:
+    lines = [
+        schemas.InquiryLine(
+            id=one.line.id,
+            requirement=one.line.requirement,
+            item_id=one.line.item_id,
+            item_code=one.item.code if one.item else None,
+            item_name=one.item.name if one.item else None,
+            item_state=cast(Any, one.item.state) if one.item else None,
+            item_source=cast(Any, one.item.source) if one.item else None,
+            unit_id=one.line.unit_id,
+            unit_name=one.unit_name,
+            quantities=one.line.quantities,
+        )
+        for one in view.lines
+    ]
+    return schemas.InquiryDetails(**_inquiry_summary(view), lines=lines)
+
+
+@router.get("/inquiries", operation_id="listInquiries")
+async def list_inquiries(
+    reader: InquiryReader,
+    db: Db,
+    listing: Listing,
+    status: schemas.InquiryStatus | None = None,
+    manager_id: uuid.UUID | None = None,
+    customer_id: uuid.UUID | None = None,
+    deleted: bool = False,
+) -> Page[schemas.InquirySummary]:
+    wanted = inquiries.InquiryFilter(status, manager_id, customer_id, deleted)
+    rows, total, more = await inquiries.list_page(db, listing, wanted)
+    return Page(
+        items=[schemas.InquirySummary(**_inquiry_summary(view)) for view in rows],
+        page=listing.page,
+        page_size=listing.page_size,
+        total=total,
+        more=more,
+    )
+
+
+@router.post("/inquiries", operation_id="createInquiry", status_code=201)
+async def create_inquiry(
+    body: schemas.NewInquiry, actor: InquiryCreator, sent: Sent, db: Db
+) -> schemas.InquiryDetails:
+    values = _with_parts(dict(body))
+    if "manager_id" not in body.model_fields_set:
+        values["manager_id"] = actor.membership_id
+    return _inquiry(await inquiries.create(db, sent, values))
+
+
+@router.get("/inquiries/{inquiry_id}", operation_id="getInquiry")
+async def get_inquiry(
+    inquiry_id: uuid.UUID, reader: InquiryReader, db: Db
+) -> schemas.InquiryDetails:
+    return _inquiry(await inquiries.get(db, inquiry_id))
+
+
+@router.patch("/inquiries/{inquiry_id}", operation_id="updateInquiry")
+async def update_inquiry(
+    inquiry_id: uuid.UUID,
+    body: schemas.InquiryChange,
+    actor: InquiryEditor,
+    version: BasedOn,
+    db: Db,
+) -> schemas.InquiryDetails:
+    return _inquiry(await inquiries.update(db, inquiry_id, version, _sent(body)))
+
+
+@router.delete("/inquiries/{inquiry_id}", operation_id="deleteInquiry", status_code=204)
+async def delete_inquiry(
+    inquiry_id: uuid.UUID, actor: InquiryRemover, version: BasedOn, db: Db
+) -> None:
+    await inquiries.delete(db, inquiry_id, version)
+
+
+@router.post("/inquiries/{inquiry_id}/restore", operation_id="restoreInquiry")
+async def restore_inquiry(
+    inquiry_id: uuid.UUID, actor: InquiryRemover, version: BasedOn, db: Db
+) -> schemas.InquiryDetails:
+    return _inquiry(await inquiries.restore(db, inquiry_id, version))

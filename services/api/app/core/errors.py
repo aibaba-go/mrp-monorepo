@@ -69,6 +69,8 @@ MESSAGE_KEYS = frozenset(
         "password.common",
         "password.length",
         "password.same_as_name",
+        "quantity_twice",
+        "reason_required",
         "record_deleted",
         "role_in_use",
         "sign_in_first",
@@ -112,6 +114,11 @@ def wrong(field: str, reason: str = "validation_error") -> AppError:
     """A value that cannot be accepted, for what the types of a request do not find."""
     key = "validation" if reason == "validation_error" else reason
     return AppError(422, reason, f"error.{key}", [field])
+
+
+def uses_deleted(names: list[str]) -> AppError:
+    details = {"names": ", ".join(names)}
+    return AppError(409, "uses_deleted", "error.uses_deleted", details=details)
 
 
 def in_use(users: Sequence[str], *, only_deleted: bool = False) -> AppError:

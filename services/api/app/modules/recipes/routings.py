@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.access import Access
-from app.core.errors import AppError, in_use, wrong
+from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -200,6 +200,6 @@ async def restore(database: Database, routing_id: uuid.UUID, version: int) -> Ro
         if routing.deleted_at is not None:
             await items.hold_items(db, [item.id])
             if item.deleted_at is not None:
-                raise common.uses_deleted([f"{item.code} {item.name}"])
+                raise uses_deleted([f"{item.code} {item.name}"])
             await common.restore(db, routing, item)
         return await _view(db, routing, item)

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 
 /** A filter with fixed choices, or nothing: somebody can write anything into an address. */
@@ -15,15 +16,21 @@ export function useListState<N extends string>(names: readonly N[]) {
     if (value) filters[name] = value;
   }
 
-  const change = (values: Record<string, string | undefined>) =>
-    setParams((before) => {
-      const after = new URLSearchParams(before);
-      for (const [name, value] of Object.entries(values)) {
-        if (value) after.set(name, value);
-        else after.delete(name);
-      }
-      return after;
-    });
+  // The router gives the parameters of the last render: a press before the next one would bring
+  // back what the press before has just cleared.
+  const latest = useRef(params);
+  useLayoutEffect(() => {
+    latest.current = params;
+  }, [params]);
+  const change = (values: Record<string, string | undefined>) => {
+    const after = new URLSearchParams(latest.current);
+    for (const [name, value] of Object.entries(values)) {
+      if (value) after.set(name, value);
+      else after.delete(name);
+    }
+    latest.current = after;
+    setParams(after);
+  };
 
   return {
     page,

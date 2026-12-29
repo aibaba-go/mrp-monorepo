@@ -19,6 +19,7 @@ from app.core.fields import (
     Line200,
     Line300,
     Notes,
+    Positive,
 )
 from app.core.parties import (
     Contact,
@@ -190,3 +191,93 @@ class InteractionChange(BaseModel):
     text: Said = LEFT_OUT
     happened_at: AwareDatetime = LEFT_OUT
     contact_name: Line100 | None = None
+
+
+# ---- inquiries
+
+InquiryStatus = Literal["new", "evaluating", "quoted", "won", "lost"]
+Requirement = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]*$"),
+]
+
+
+class InquiryLineIn(BaseModel):
+    id: uuid.UUID | None = Field(default=None, description="Of a line that is there already")
+    requirement: Requirement
+    item_id: uuid.UUID | None = None
+    unit_id: uuid.UUID | None = Field(
+        default=None, description="Needed without an item, which has its own"
+    )
+    quantities: Annotated[list[Positive], Field(min_length=1, max_length=5)]
+
+
+class InquiryLine(BaseModel):
+    id: uuid.UUID
+    requirement: str
+    item_id: uuid.UUID | None
+    item_code: str | None
+    item_name: str | None
+    item_state: Literal["draft", "active"] | None
+    item_source: Literal["made", "purchased"] | None
+    unit_id: uuid.UUID
+    unit_name: str
+    quantities: list[Positive] = Field(description="From the smallest to the largest")
+
+
+class InquirySummary(BaseModel):
+    id: uuid.UUID
+    code: str
+    title: str
+    customer_id: uuid.UUID
+    customer_code: str
+    customer_name: str
+    status: InquiryStatus
+    received_on: date
+    wanted_on: date | None
+    manager_id: uuid.UUID | None
+    manager_name: str | None
+    deleted: bool
+
+
+class InquiryDetails(InquirySummary):
+    lost_reason: str | None
+    contact_name: str | None
+    customer_reference: str | None
+    notes: str | None
+    lines: list[InquiryLine]
+    version: int = Field(description="Send it back as If-Match with a change")
+
+
+InquiryLines = Annotated[list[InquiryLineIn], Field(min_length=1, max_length=100)]
+
+
+class _InquiryMayBeEmpty(BaseModel):
+    lost_reason: Line200 | None = Field(default=None, description="Needed when it is lost")
+    contact_name: Line100 | None = None
+    customer_reference: Line100 | None = None
+    wanted_on: date | None = None
+    notes: Notes | None = None
+
+
+class NewInquiry(_InquiryMayBeEmpty):
+    code: Code | None = Field(default=None, description="Empty: the next number")
+    customer_id: uuid.UUID
+    title: RequiredLine
+    status: InquiryStatus = "new"
+    received_on: date | None = Field(default=None, description="Empty: today")
+    manager_id: uuid.UUID | None = Field(
+        default=None, description="Left out: the one who creates it"
+    )
+    lines: InquiryLines
+
+
+class InquiryChange(_InquiryMayBeEmpty):
+    """Only the fields that change; `lines` are all of them."""
+
+    code: Code = LEFT_OUT
+    title: RequiredLine = LEFT_OUT
+    status: InquiryStatus = LEFT_OUT
+    received_on: date = LEFT_OUT
+    manager_id: uuid.UUID | None = None
+    lines: InquiryLines = LEFT_OUT

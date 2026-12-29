@@ -11,6 +11,7 @@ const PATHS = {
   unit: "M3 9h18v7H3zM7 9v3M11 9v4M15 9v3M19 9v0",
   number: "M9 4 7 20M17 4l-2 16M4 9h17M3 15h17",
   customer: "M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h1M15 11h1",
+  inquiry: "M4 5h16v11H9l-5 4zM12 13h.01M10.2 8.6a1.9 1.9 0 1 1 1.8 2.4",
   today: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
   contact: "M5 4h14v16H5zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8.5 17a3.5 3.5 0 0 1 7 0M3 8h2M3 12h2M3 16h2",
   bom: "M4 5h7M8 5v14M8 11h5M8 18h5M16 9h5v4h-5zM16 16h5v4h-5z",
