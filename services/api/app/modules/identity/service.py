@@ -37,6 +37,12 @@ _VENDORS = ["vendors:create", "vendors:delete", "vendors:read", "vendors:update"
 _COSTS = ["costs:read", "costs:update"]
 _CUSTOMERS = ["customers:create", "customers:delete", "customers:read", "customers:update"]
 _INQUIRIES = ["inquiries:create", "inquiries:delete", "inquiries:read", "inquiries:update"]
+_QUOTATIONS = [
+    "quotations:create",
+    "quotations:delete",
+    "quotations:read",
+    "quotations:update",
+]
 _RECIPES = [
     f"{resource}:{action}"
     for resource in ("boms", "routings", "work_centers")
@@ -52,12 +58,13 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_PRICES,
         *_CUSTOMERS,
         *_INQUIRIES,
+        *_QUOTATIONS,
         *_RECIPES,
         *_VENDORS,
         *_COSTS,
         "settings:read",
     ],
-    "sales": ["items:read", *_PRICES, *_CUSTOMERS, *_INQUIRIES, "boms:read"],
+    "sales": ["items:read", *_PRICES, *_CUSTOMERS, *_INQUIRIES, *_QUOTATIONS, "boms:read"],
     "engineering": [
         *_ITEMS,
         *_RECIPES,

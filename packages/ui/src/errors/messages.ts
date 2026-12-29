@@ -16,6 +16,7 @@ export const errorCatalog: Catalog<MessageKey> = {
       "The last digit of this barcode does not fit the others. Check the number.",
     "error.barcode_taken": "{item} has this barcode already.",
     "error.bom_loop": "A product cannot contain itself: {path}.",
+    "error.choose_quantity": "Choose one quantity of each product.",
     "error.company_required": "No company is chosen. Open the start page and choose one.",
     "error.conflict": "Somebody else changed this at the same moment. Try again.",
     "error.conversion_in_use":
@@ -28,6 +29,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.forbidden": "Your role does not allow this.",
     "error.http": "The server did not accept this request.",
     "error.in_future": "This is in the future.",
+    "error.in_past": "This is over already.",
     "error.in_use": "This is still in use: {users}.",
     "error.in_use_by_deleted":
       "Deleted items still have this, and could not be restored without it: {users}.",
@@ -55,6 +57,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",
     "error.password.same_as_name": "The password must differ from your email and company name.",
+    "error.prices_missing": "Something has no price yet, or there is nothing to offer.",
     "error.quantity_twice": "Each quantity can only be there once.",
     "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
@@ -78,6 +81,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.version_required": "This page is out of date. Reload it, then try again.",
     "error.visit_link_invalid":
       "This link has been used already or is too old. Enter the company again from the platform administration.",
+    "error.wrong_status": "This is not possible any more, or not yet. Reload the page to see the present state.",
     "error.wrong_password": "This is not your current password.",
   },
   th: {},

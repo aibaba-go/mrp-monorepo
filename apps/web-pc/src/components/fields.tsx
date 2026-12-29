@@ -4,19 +4,21 @@ import { Form, Input, Select } from "antd";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useT } from "../i18n";
+import { isPercent } from "./quantities";
 
 /** A whole number from 0, like a number of days. */
 export function WholeField(props: {
   name: string;
   label: string;
+  least?: number;
   most: number;
   unit?: string;
   extra?: ReactNode;
   required?: boolean;
 }) {
-  const { name, label, most, unit, extra, required } = props;
+  const { name, label, least = 0, most, unit, extra, required } = props;
   const t = useT();
-  const message = t("wholeNumber", { most });
+  const message = t("wholeNumber", { least, most });
   return (
     <Form.Item
       name={name}
@@ -29,11 +31,40 @@ export function WholeField(props: {
         { pattern: /^\s*[0-9]*\s*$/, message },
         {
           validator: (_, value?: string) =>
-            Number(value ?? "") <= most ? Promise.resolve() : Promise.reject(new Error(message)),
+            !value?.trim() || (Number(value) >= least && Number(value) <= most)
+              ? Promise.resolve()
+              : Promise.reject(new Error(message)),
         },
       ]}
     >
       <Input autoComplete="off" inputMode="numeric" suffix={unit} />
+    </Form.Item>
+  );
+}
+
+/** 0 to 100 with at most two decimals; empty counts as none. */
+export function PercentField(props: {
+  name: string | (string | number)[];
+  label: string;
+  extra?: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <Form.Item
+      name={props.name}
+      label={props.label}
+      extra={props.extra}
+      validateTrigger="onSubmit"
+      rules={[
+        {
+          validator: (_, value?: string) =>
+            !value?.trim() || isPercent(value)
+              ? Promise.resolve()
+              : Promise.reject(new Error(t("percent.wrong"))),
+        },
+      ]}
+    >
+      <Input autoComplete="off" inputMode="decimal" suffix="%" />
     </Form.Item>
   );
 }

@@ -1,11 +1,5 @@
 import type { ApiError } from "@mrp/api-client";
-import {
-  conflictIn,
-  ConflictDialog,
-  FormDialog,
-  useSubmissionKey,
-  type Difference,
-} from "@mrp/ui";
+import { conflictIn, ConflictDialog, FormDialog, useSubmissionKey, type Difference } from "@mrp/ui";
 import { useState, type ReactNode } from "react";
 
 interface Versioned {

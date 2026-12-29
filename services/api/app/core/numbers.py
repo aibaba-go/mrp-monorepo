@@ -25,6 +25,7 @@ PREFIXES: dict[str, str] = {
     "item_group": "AG",
     "customer": "CU",
     "inquiry": "IQ",
+    "quotation": "QT",
     "bom": "BO",
     "routing": "R",
     "work_center": "WCT",

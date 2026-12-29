@@ -17,6 +17,10 @@ from app.modules.crm.models import (
     Inquiry,
     InquiryLine,
     Interaction,
+    Quotation,
+    QuotationLine,
+    QuotationPrice,
+    QuotationVersion,
 )
 from app.modules.items.service import Item, Unit
 
@@ -257,6 +261,159 @@ async def save_lines(
         await db.execute(insert(InquiryLine), new)
 
 
-def touch(inquiry: Inquiry) -> None:
+def touch(inquiry: Inquiry | Quotation) -> None:
     """Raises the version although no field of its own has changed."""
     flag_modified(inquiry, "title")
+
+
+# ---- quotations
+
+
+async def list_quotations(
+    db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery
+) -> tuple[Sequence[Row[Quotation, Customer, QuotationVersion]], int, bool]:
+    """With the current version of each."""
+    return await read_page(
+        db,
+        select(Quotation, Customer, QuotationVersion)
+        .join(
+            Customer,
+            (Customer.tenant_id == Quotation.tenant_id) & (Customer.id == Quotation.customer_id),
+        )
+        .join(
+            QuotationVersion,
+            (QuotationVersion.tenant_id == Quotation.tenant_id)
+            & (QuotationVersion.quotation_id == Quotation.id)
+            & (QuotationVersion.number == Quotation.number),
+        )
+        .where(*conditions),
+        query,
+        sortable={
+            "code": Quotation.code,
+            "valid_until": func.coalesce(QuotationVersion.valid_until, literal(date.max, Date)),
+        },
+        default_sort="-code",
+        searched=[Quotation.code, Quotation.title, Customer.name, Customer.other_name],
+        row_id=Quotation.id,
+    )
+
+
+async def quotation_by_id(
+    db: AsyncSession, quotation_id: uuid.UUID, *, lock: bool = False
+) -> tuple[Quotation, Customer, Inquiry | None] | None:
+    statement = (
+        select(Quotation, Customer, Inquiry)
+        .join(
+            Customer,
+            (Customer.tenant_id == Quotation.tenant_id) & (Customer.id == Quotation.customer_id),
+        )
+        .outerjoin(
+            Inquiry,
+            (Inquiry.tenant_id == Quotation.tenant_id) & (Inquiry.id == Quotation.inquiry_id),
+        )
+        .where(Quotation.id == quotation_id)
+    )
+    if lock:
+        statement = statement.with_for_update(of=Quotation)
+        statement = statement.execution_options(populate_existing=True)
+    row = (await db.execute(statement)).one_or_none()
+    return (row[0], row[1], row[2]) if row else None
+
+
+async def quotation_has_code(db: AsyncSession, code: str) -> bool:
+    found = await db.execute(select(Quotation.id).where(Quotation.code == code))
+    return found.first() is not None
+
+
+def offers(condition: ColumnElement[bool]) -> ColumnElement[bool]:
+    """The quotations with such a line in any version."""
+    return Quotation.id.in_(
+        select(QuotationVersion.quotation_id)
+        .join(
+            QuotationLine,
+            (QuotationLine.tenant_id == QuotationVersion.tenant_id)
+            & (QuotationLine.version_id == QuotationVersion.id),
+        )
+        .where(condition)
+    )
+
+
+async def quotations_where(
+    db: AsyncSession, condition: ColumnElement[bool], *, limit: int, deleted: bool = False
+) -> Sequence[Quotation]:
+    state = Quotation.deleted_at.is_not(None) if deleted else Quotation.deleted_at.is_(None)
+    statement = select(Quotation).where(condition, state).order_by(Quotation.code).limit(limit)
+    return (await db.execute(statement)).scalars().all()
+
+
+async def items_of_quotation(db: AsyncSession, quotation_id: uuid.UUID) -> set[uuid.UUID]:
+    """In any of its versions."""
+    statement = (
+        select(QuotationLine.item_id)
+        .join(
+            QuotationVersion,
+            (QuotationVersion.tenant_id == QuotationLine.tenant_id)
+            & (QuotationVersion.id == QuotationLine.version_id),
+        )
+        .where(QuotationVersion.quotation_id == quotation_id, QuotationLine.item_id.is_not(None))
+    )
+    return {item_id for item_id in (await db.execute(statement)).scalars() if item_id}
+
+
+async def versions_of(db: AsyncSession, quotation_id: uuid.UUID) -> Sequence[QuotationVersion]:
+    """The newest first."""
+    statement = (
+        select(QuotationVersion)
+        .where(QuotationVersion.quotation_id == quotation_id)
+        .order_by(QuotationVersion.number.desc())
+        .execution_options(populate_existing=True)
+    )
+    return (await db.execute(statement)).scalars().all()
+
+
+async def quotation_lines(
+    db: AsyncSession, version_id: uuid.UUID
+) -> list[tuple[QuotationLine, Item | None, str]]:
+    statement = (
+        select(QuotationLine, Item, Unit.name)
+        .join(
+            Unit, (Unit.tenant_id == QuotationLine.tenant_id) & (Unit.id == QuotationLine.unit_id)
+        )
+        .outerjoin(
+            Item, (Item.tenant_id == QuotationLine.tenant_id) & (Item.id == QuotationLine.item_id)
+        )
+        .where(QuotationLine.version_id == version_id)
+        .order_by(QuotationLine.place)
+    )
+    rows = (await db.execute(statement)).all()
+    return [(line, item, unit_name) for line, item, unit_name in rows]
+
+
+async def prices_of(
+    db: AsyncSession, line_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, list[QuotationPrice]]:
+    found: dict[uuid.UUID, list[QuotationPrice]] = {line_id: [] for line_id in line_ids}
+    statement = select(QuotationPrice).where(QuotationPrice.line_id.in_(line_ids))
+    for price in (await db.execute(statement.order_by(QuotationPrice.place))).scalars():
+        found[price.line_id].append(price)
+    return found
+
+
+async def replace_quotation_lines(
+    db: AsyncSession, version_id: uuid.UUID, lines: Sequence[Mapping[str, Any]]
+) -> None:
+    """Of a draft: nothing refers to its lines yet."""
+    await db.execute(delete(QuotationLine).where(QuotationLine.version_id == version_id))
+    new_lines: list[dict[str, Any]] = []
+    prices: list[dict[str, Any]] = []
+    for place, line in enumerate(lines):
+        line_id = uuid.uuid4()
+        own = {name: value for name, value in line.items() if name != "prices"}
+        new_lines.append({**own, "id": line_id, "version_id": version_id, "place": place})
+        prices += [
+            {**price, "line_id": line_id, "place": n, "chosen": False}
+            for n, price in enumerate(line["prices"])
+        ]
+    if new_lines:
+        await db.execute(insert(QuotationLine), new_lines)
+        await db.execute(insert(QuotationPrice), prices)

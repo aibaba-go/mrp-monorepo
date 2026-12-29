@@ -16,7 +16,7 @@ from app.core.access import not_found
 from app.core.action_log import changed, record
 from app.core.clock import local_today
 from app.core.db import broken_constraint
-from app.core.errors import AppError, uses_deleted, wrong
+from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -24,7 +24,7 @@ from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.modules.crm import repository
 from app.modules.crm.managers import check_manager
-from app.modules.crm.models import Customer, Inquiry, InquiryLine
+from app.modules.crm.models import Customer, Inquiry, InquiryLine, Quotation
 from app.modules.identity import service as identity
 from app.modules.items import service as items
 from app.modules.items.service import Item
@@ -195,7 +195,7 @@ def _contents(lines: Sequence[Mapping[str, Any]]) -> list[list[Any]]:
     return [[line[name] for name in _LINE_FIELDS] for line in lines]
 
 
-async def _hold_customer(db: AsyncSession, customer_id: uuid.UUID) -> Customer:
+async def hold_customer(db: AsyncSession, customer_id: uuid.UUID) -> Customer:
     """Nobody deletes it until the end of the transaction."""
     customer = await repository.customer_by_id(db, customer_id, lock=True)
     if customer is None:
@@ -215,7 +215,7 @@ async def create(database: Database, sent: Submission, values: dict[str, Any]) -
         async with database.begin() as db:
             if (earlier := await earlier_result(db, sent)) is not None:
                 return await _view(db, earlier)
-            if (await _hold_customer(db, inquiry.customer_id)).deleted_at is not None:
+            if (await hold_customer(db, inquiry.customer_id)).deleted_at is not None:
                 raise wrong("customer_id")
             await check_manager(db, inquiry.manager_id)
             stored = await _settled_lines(db, lines)
@@ -274,6 +274,9 @@ async def update(
 async def delete(database: Database, inquiry_id: uuid.UUID, version: int) -> None:
     async with database.begin() as db:
         inquiry = (await _changeable(db, inquiry_id, version)).inquiry
+        used = Quotation.inquiry_id == inquiry_id
+        if users := await repository.quotations_where(db, used, limit=11):
+            raise in_use([f"{one.code} {one.title}" for one in users])
         inquiry.deleted_at = func.now()
         await record(db, "delete", "inquiry", inquiry_id, _label(inquiry))
 
@@ -281,7 +284,7 @@ async def delete(database: Database, inquiry_id: uuid.UUID, version: int) -> Non
 async def restore(database: Database, inquiry_id: uuid.UUID, version: int) -> InquiryView:
     async with database.begin() as db:
         view = await _view(db, inquiry_id)
-        customer = await _hold_customer(db, view.customer.id)
+        customer = await hold_customer(db, view.customer.id)
         used = {one.item.id for one in view.lines if one.item}
         held = await items.hold_items(db, used) if used else {}
         view = await _view(db, inquiry_id, lock=True)
@@ -308,3 +311,29 @@ def _refusal(error: IntegrityError) -> Exception:
             return wrong("lines", "unknown_unit")
         case _:
             return error
+
+
+# ---- for quotations, in their transaction
+
+
+async def view(db: AsyncSession, inquiry_id: uuid.UUID) -> InquiryView:
+    return await _view(db, inquiry_id)
+
+
+async def hold(db: AsyncSession, inquiry_id: uuid.UUID) -> Inquiry:
+    """Also a deleted one; nobody changes it until the end of the transaction."""
+    return (await _view(db, inquiry_id, lock=True)).inquiry
+
+
+async def follow(
+    db: AsyncSession, inquiry_id: uuid.UUID, statuses: Collection[str], status: str
+) -> None:
+    """The status of its quotation decides, if it has one of `statuses` (FR-INQ-14)."""
+    inquiry = await hold(db, inquiry_id)
+    if inquiry.status not in statuses:
+        return
+    changes = {"status": (inquiry.status, status)}
+    if inquiry.lost_reason is not None:
+        changes["lost_reason"] = (inquiry.lost_reason, "")
+    inquiry.status, inquiry.lost_reason = status, None
+    await record(db, "update", "inquiry", inquiry_id, _label(inquiry), changes)

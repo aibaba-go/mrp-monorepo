@@ -18,6 +18,7 @@ export function useMenu(): MenuEntry[] {
         ["/customers", "customers", "customer", "customers"],
         ["/customers/contacts", "contacts", "contact", "customers"],
         ["/inquiries", "inquiries", "inquiry", "inquiries"],
+        ["/quotations", "quotations", "quotation", "quotations"],
       ] as const
     ).map(([address, label, icon, resource]) => ({
       path: path(address),
@@ -77,6 +78,13 @@ export function useMenu(): MenuEntry[] {
       icon: "roles",
       group,
       needs: "roles:read",
+    },
+    {
+      path: path("/settings/company"),
+      label: t("companySettings"),
+      icon: "company",
+      group,
+      needs: "settings:read",
     },
     {
       path: path("/settings/numbers"),

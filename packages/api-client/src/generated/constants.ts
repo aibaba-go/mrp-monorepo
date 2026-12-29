@@ -7,6 +7,7 @@ export const MESSAGE_KEYS = [
   "error.barcode_check_digit",
   "error.barcode_taken",
   "error.bom_loop",
+  "error.choose_quantity",
   "error.company_required",
   "error.conflict",
   "error.conversion_in_use",
@@ -17,6 +18,7 @@ export const MESSAGE_KEYS = [
   "error.forbidden",
   "error.http",
   "error.in_future",
+  "error.in_past",
   "error.in_use",
   "error.in_use_by_deleted",
   "error.internal",
@@ -39,6 +41,7 @@ export const MESSAGE_KEYS = [
   "error.password.common",
   "error.password.length",
   "error.password.same_as_name",
+  "error.prices_missing",
   "error.quantity_twice",
   "error.reason_required",
   "error.record_deleted",
@@ -57,7 +60,8 @@ export const MESSAGE_KEYS = [
   "error.version_conflict",
   "error.version_required",
   "error.visit_link_invalid",
-  "error.wrong_password"
+  "error.wrong_password",
+  "error.wrong_status"
 ] as const;
 export const RESOURCES = {
   "boms": [
@@ -97,6 +101,12 @@ export const RESOURCES = {
   "prices": [
     "read",
     "update"
+  ],
+  "quotations": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ],
   "roles": [
     "read",

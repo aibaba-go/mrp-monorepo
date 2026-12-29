@@ -152,7 +152,12 @@ export function InquiriesPage() {
           },
           { title: t("customer"), dataIndex: "customer_name" },
           { title: t("customer.status"), render: (_, { status }) => t(INQUIRY_STATUSES[status]) },
-          { key: "received_on", title: t("inquiry.received"), dataIndex: "received_on", sorter: true },
+          {
+            key: "received_on",
+            title: t("inquiry.received"),
+            dataIndex: "received_on",
+            sorter: true,
+          },
           {
             key: "wanted_on",
             title: t("inquiry.wanted"),
@@ -178,9 +183,7 @@ export function NewInquiryPage() {
   });
   const editor = (chosen?: Customer) => (
     <QueryView query={units}>
-      {(all) => (
-        <InquiryEditor key={customerId} customer={chosen} unitId={pieces(all)} />
-      )}
+      {(all) => <InquiryEditor key={customerId} customer={chosen} unitId={pieces(all)} />}
     </QueryView>
   );
   return customerId ? <QueryView query={customer}>{editor}</QueryView> : editor();
