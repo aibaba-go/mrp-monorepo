@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     DateTime,
     ForeignKeyConstraint,
@@ -130,3 +131,70 @@ class Interaction(VersionMixin, TenantMixin, Base):
     author_kind: Mapped[str] = mapped_column(Text)
     author_name: Mapped[str | None] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text)
+
+
+class Inquiry(VersionMixin, TenantMixin, Base):
+    """What a customer asks for (FR-INQ-01)."""
+
+    __tablename__ = "inquiry"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code"),
+        ForeignKeyConstraint(
+            ["tenant_id", "customer_id"], ["mrp.customer.tenant_id", "mrp.customer.id"]
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "manager_id"],
+            ["mrp.membership.tenant_id", "mrp.membership.id"],
+            ondelete="SET NULL (manager_id)",
+        ),
+        Index("ix_inquiry_customer_id", "tenant_id", "customer_id"),
+        Index("ix_inquiry_manager_id", "tenant_id", "manager_id"),
+        Index("ix_inquiry_received_on", "tenant_id", "received_on"),
+        CheckConstraint("status IN ('new', 'evaluating', 'quoted', 'won', 'lost')", name="status"),
+        CheckConstraint("(status = 'lost') = (lost_reason IS NOT NULL)", name="lost_reason"),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    customer_id: Mapped[uuid.UUID]  # stays for ever
+    title: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    lost_reason: Mapped[str | None] = mapped_column(Text)
+    contact_name: Mapped[str | None] = mapped_column(Text)
+    customer_reference: Mapped[str | None] = mapped_column(Text)
+    received_on: Mapped[date]
+    wanted_on: Mapped[date | None]
+    manager_id: Mapped[uuid.UUID | None]  # a membership
+    notes: Mapped[str | None] = mapped_column(Text)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InquiryLine(TenantMixin, Base):
+    """Keeps its ID while the inquiry changes: quotations refer to it."""
+
+    __tablename__ = "inquiry_line"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "inquiry_id"],
+            ["mrp.inquiry.tenant_id", "mrp.inquiry.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["mrp.unit.tenant_id", "mrp.unit.id"]),
+        # The item keeps its unit as long as somebody has asked for so many of it.
+        ForeignKeyConstraint(
+            ["tenant_id", "item_id", "unit_id"],
+            ["mrp.item.tenant_id", "mrp.item.id", "mrp.item.unit_id"],
+        ),
+        Index("ix_inquiry_line_inquiry_id", "tenant_id", "inquiry_id"),
+        Index("ix_inquiry_line_item_id", "tenant_id", "item_id"),
+        Index("ix_inquiry_line_unit_id", "tenant_id", "unit_id"),
+        CheckConstraint(
+            "cardinality(quantities) BETWEEN 1 AND 5 AND 0 < ALL (quantities)", name="quantities"
+        ),
+    )
+
+    inquiry_id: Mapped[uuid.UUID]
+    place: Mapped[int]
+    requirement: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[uuid.UUID | None]
+    unit_id: Mapped[uuid.UUID]
+    quantities: Mapped[list[Decimal]] = mapped_column(ARRAY(Numeric(18, 4)))

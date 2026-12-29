@@ -42,7 +42,7 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   valuesOf: (record: R) => V;
   clean: (values: Partial<V>) => Record<string, unknown>;
   /** The beginning of its query keys and of the addresses of its pages. */
-  list: "items" | "customers" | "vendors" | "boms" | "routings";
+  list: "items" | "customers" | "inquiries" | "vendors" | "boms" | "routings";
   /** The beginnings of other query keys whose answers depend on the record. */
   dependents?: string[];
   /** Said after a save. */

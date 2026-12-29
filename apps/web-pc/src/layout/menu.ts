@@ -14,16 +14,17 @@ export function useMenu(): MenuEntry[] {
     { path: path(""), label: t("home"), icon: "home" },
     ...(
       [
-        ["/customers/today", "today", "today"],
-        ["/customers", "customers", "customer"],
-        ["/customers/contacts", "contacts", "contact"],
+        ["/customers/today", "today", "today", "customers"],
+        ["/customers", "customers", "customer", "customers"],
+        ["/customers/contacts", "contacts", "contact", "customers"],
+        ["/inquiries", "inquiries", "inquiry", "inquiries"],
       ] as const
-    ).map(([address, label, icon]) => ({
+    ).map(([address, label, icon, resource]) => ({
       path: path(address),
       label: t(label),
       icon,
       group: t("sales"),
-      needs: "customers:read",
+      needs: `${resource}:read`,
     })),
     { path: path("/items"), label: t("items"), icon: "item", group: master, needs: "items:read" },
     {

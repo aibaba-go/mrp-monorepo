@@ -82,17 +82,22 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "customers:delete",
                     "customers:read",
                     "customers:update",
+                    "inquiries:create",
+                    "inquiries:delete",
+                    "inquiries:read",
+                    "inquiries:update",
                     "items:read",
                     "prices:read",
                     "prices:update",
                 ],
-                4,
+                5,
             ),
             (
                 "viewer",
                 [
                     "boms:read",
                     "customers:read",
+                    "inquiries:read",
                     "items:read",
                     "members:read",
                     "roles:read",
@@ -100,7 +105,7 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "vendors:read",
                     "work_centers:read",
                 ],
-                5,
+                6,
             ),
         ]
 
@@ -133,9 +138,10 @@ def migration(name: str):
     [
         ("0006_items", ("items", "prices", "settings")),
         ("0010_customers", ("customers",)),
+        ("0011_inquiries", ("inquiries",)),
     ],
 )
-def test_ac_crm_21_new_and_existing_companies_have_the_same_rights(name, resources):
+def test_ac_crm_21_ac_inq_12_new_and_existing_companies_have_the_same_rights(name, resources):
     """The migration has its own copy of what the code gives to a new company."""
     of_these = {
         preset: {p for p in permissions if p.split(":")[0] in resources}

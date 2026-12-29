@@ -110,6 +110,11 @@ function setUp(
       ]);
     },
     "GET /customers/world/interactions": () => pageOf([TALK]),
+    "GET /inquiries": ({ query }) => {
+      asked.push(Object.fromEntries(query));
+      const more = { customer_name: "Furniture World", status: "new", received_on: "2026-12-01" };
+      return pageOf([{ id: "tables", code: "IQ00001", title: "Oak tables", ...more }]);
+    },
     "POST /customers/world/interactions": note("talk", ({ next_contact_on, status }) =>
       change({
         next_contact_on,
@@ -193,6 +198,15 @@ it("AC-CRM-12 a second default takes the first one's place", async () => {
     { ...ROAD, line1: "Gate 2" },
   ];
   await waitFor(() => expect(sent).toEqual([["change", { addresses }, '"1"']]));
+});
+
+it("AC-INQ-09 shows the inquiries of the customer, and begins another", async () => {
+  const { asked } = setUp("/customers/world");
+  const section = within(await screen.findByRole("region", { name: "Inquiries" }));
+  const link = await section.findByRole("link", { name: "Oak tables" });
+  expect(link).toHaveAttribute("href", expect.stringContaining("/inquiries/tables"));
+  expect(asked).toContainEqual({ customer_id: "world", page_size: "10" });
+  expect(section.getByRole("button", { name: "New inquiry" })).toBeInTheDocument();
 });
 
 it("a discount is a percentage with at most two decimals", async () => {

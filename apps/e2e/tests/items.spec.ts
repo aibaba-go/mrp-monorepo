@@ -53,6 +53,12 @@ test("AC-ITM-02, 09, 14, 16, 19 a new company builds up its items", async ({ bro
   await expect(page.getByRole("link", { name: "Table top" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByRole("columnheader", { name: "Name" }).click();
+  await expect(page).toHaveURL(/sort=name/);
+  // the header turns what it shows
+  await expect(page.getByRole("columnheader", { name: "Name" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
   await page.getByRole("columnheader", { name: "Name" }).click();
   await expect(page).toHaveURL(/sort=-name/);
   await expect(page.getByRole("row").nth(1)).toContainText("Wooden table");

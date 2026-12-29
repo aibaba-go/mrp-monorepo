@@ -3,7 +3,7 @@ doc_id: BR-IAM
 title: "业务规则：登录与成员"
 type: requirement
 status: active
-version: 1.5.0
+version: 1.6.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -36,6 +36,7 @@ doc_source: manual
 | 物料、分组与单位 | RCUD | R | RCUD | RCUD | RCU | R | R |
 | 售价 | RU | RU | – | – | – | – | – |
 | 客户、联系人与跟进记录 | RCUD | RCUD | R | R | – | R | R |
+| 询价 | RCUD | RCUD | RU | R | – | – | R |
 | BOM | RCUD | R | RCUD | RCUD | R | R | R |
 | 工艺路线、工作中心 | RCUD | – | RCUD | RCUD | – | – | R |
 | 供应商与采购条款 | RCUD | – | R | R | RCUD | R | R |
@@ -46,6 +47,7 @@ doc_source: manual
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.6.0 | 2026-12-29 | 增加询价的权限（FR-INQ-07） |
 | 1.5.0 | 2026-12-29 | 增加客户的权限（FR-CRM-13） |
 | 1.4.0 | 2026-12-29 | 增加 BOM、工艺路线与工作中心的权限；工程与计划可以修改成本（FR-MFD-18） |
 | 1.3.0 | 2026-12-29 | 增加供应商与进价的权限（FR-VEN-09） |

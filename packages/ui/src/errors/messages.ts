@@ -55,6 +55,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",
     "error.password.same_as_name": "The password must differ from your email and company name.",
+    "error.quantity_twice": "Each quantity can only be there once.",
+    "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
     "error.role_in_use":
       "Members or open invitations still use this role. Give them another role first.",

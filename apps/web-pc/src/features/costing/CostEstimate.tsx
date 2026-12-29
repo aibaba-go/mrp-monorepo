@@ -5,27 +5,13 @@ import { Alert, Button, Form, Input, Radio, Table, Typography } from "antd";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { areQuantities, MOST_QUANTITIES, splitQuantities } from "../../components/quantities";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import "./costing.css";
 
 type Schemas = components["schemas"];
 type Estimate = Schemas["Estimate"];
-
-const MOST = 5;
-const NUMBER = /^(?=.*[1-9])[0-9]{1,14}(\.[0-9]{1,4})?$/;
-/** As the server writes numbers: 10, not 010 or 10.0. */
-const plain = (text: string) =>
-  NUMBER.test(text) ? text.replace(/^0+(?=\d)/, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : text;
-const split = (text = "") => [
-  ...new Set(
-    text
-      // 1,500 is one number, which is refused, and not 1 and 500
-      .split(/[\s;]+|,(?=\s|$)/)
-      .filter(Boolean)
-      .map(plain),
-  ),
-];
 
 /** What the product of a BOM costs in several quantities (FR-CST-01). */
 export function CostEstimate(props: {
@@ -55,7 +41,7 @@ export function CostEstimate(props: {
         requiredMark={false}
         initialValues={{ pieces: quantities.join(", ") }}
         onFinish={({ pieces }) => {
-          const wanted = split(pieces);
+          const wanted = splitQuantities(pieces);
           setQuantities(wanted);
           if (!wanted.includes(chosen)) setChosen(wanted[0]!);
         }}
@@ -66,13 +52,10 @@ export function CostEstimate(props: {
           validateTrigger="onSubmit"
           rules={[
             {
-              validator: (_, text?: string) => {
-                const wanted = split(text);
-                const fine = wanted.length > 0 && wanted.length <= MOST;
-                return fine && wanted.every((one) => NUMBER.test(one))
+              validator: (_, text?: string) =>
+                areQuantities(text)
                   ? Promise.resolve()
-                  : Promise.reject(new Error(t("cost.pieces.wrong", { most: MOST })));
-              },
+                  : Promise.reject(new Error(t("cost.pieces.wrong", { most: MOST_QUANTITIES }))),
             },
           ]}
         >

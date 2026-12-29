@@ -15,7 +15,7 @@ import { useState } from "react";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
-import { CRM_LOG_FIELDS } from "../crm";
+import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS } from "../crm";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
@@ -43,6 +43,7 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   item_group: { label: "log.kind.item_group", needs: "items:read" },
   unit: { label: "log.kind.unit", needs: "items:read" },
   customer: { label: "customer", needs: "customers:read" },
+  inquiry: { label: "inquiry", needs: "inquiries:read" },
   interaction: { label: "interactions", needs: "customers:read" },
   bom: { label: "log.kind.bom", needs: "boms:read" },
   routing: { label: "log.kind.routing", needs: "routings:read" },
@@ -63,6 +64,7 @@ const FIELDS: Record<string, TextKey> = {
   ...TERM_FIELDS,
   ...RECIPE_FIELDS,
   ...CRM_LOG_FIELDS,
+  ...INQUIRY_LOG_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -87,6 +89,7 @@ const CODES: Record<string, string> = {
 /** Those that mean something else in records of these kinds. */
 const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   customer: { status: "customer.status", language: "customer.language" },
+  inquiry: { status: "inquiry.status" },
   interaction: { kind: "interaction.kind" },
 };
 const MOMENTS = ["last_action", "happened_at"];

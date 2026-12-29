@@ -14,7 +14,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, wrong
+from app.core.errors import AppError, uses_deleted, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -103,7 +103,7 @@ async def _settled(db: AsyncSession, lines: Sequence[Mapping[str, Any]]) -> list
     if any(line["item_id"] not in parts for line in lines):
         raise wrong("lines")
     if gone := [p for p in parts.values() if p.deleted_at is not None]:
-        raise common.uses_deleted([f"{part.code} {part.name}" for part in gone])
+        raise uses_deleted([f"{part.code} {part.name}" for part in gone])
     units = await items.names_of_units(db, {part.unit_id for part in parts.values()})
     settled: list[dict[str, Any]] = []
     for line in lines:
@@ -160,7 +160,7 @@ async def _routings(db: AsyncSession, item: Item, ids: Collection[uuid.UUID]) ->
         # an old version may name one that was deleted since
         rows = await repository.lock_recipes(db, Routing, missing)
         gone = [common.label(r, i) for r, i in rows if i.id == item.id]
-        raise common.uses_deleted(gone) if gone else wrong("routing_ids")
+        raise uses_deleted(gone) if gone else wrong("routing_ids")
     return held
 
 
@@ -256,7 +256,7 @@ async def restore(database: Database, bom_id: uuid.UUID, version: int) -> BomVie
         held = await repository.hold_routings(db, item.id, [r.id for r in view.routings])
         gone += [common.label(r, item) for r in view.routings if r.id not in held]
         if gone:
-            raise common.uses_deleted(gone)
+            raise uses_deleted(gone)
         await common.restore(db, bom, item)
         await _check_loop(db, item.id)
         return view

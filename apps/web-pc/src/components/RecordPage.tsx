@@ -16,12 +16,12 @@ import type { EditedRecord, RecordEditor } from "./useRecordEditor";
 
 /** The page around the fields of `useRecordEditor`: title, buttons, the form, and the dialogs. */
 export function RecordPage<
-  R extends EditedRecord & { code: string; name: string | null },
+  R extends EditedRecord & { code: string; name?: string | null },
   V extends object,
 >(props: {
   editor: RecordEditor<R, V>;
   /** The beginning of its texts: "item.new", "item.save" … */
-  texts: "item" | "customer" | "vendor" | "bom" | "routing";
+  texts: "item" | "customer" | "inquiry" | "vendor" | "bom" | "routing";
   /** Where it may have no name of its own. */
   nameOf?: (record: R) => string;
   tag?: ReactNode;

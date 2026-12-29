@@ -39,6 +39,8 @@ export const MESSAGE_KEYS = [
   "error.password.common",
   "error.password.length",
   "error.password.same_as_name",
+  "error.quantity_twice",
+  "error.reason_required",
   "error.record_deleted",
   "error.role_in_use",
   "error.sign_in_first",
@@ -69,6 +71,12 @@ export const RESOURCES = {
     "update"
   ],
   "customers": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
+  "inquiries": [
     "read",
     "create",
     "update",

@@ -24,6 +24,7 @@ import {
   type Customer,
   type Values,
 } from "./fields";
+import { InquiriesOfCustomer } from "./InquiryPages";
 import { Interactions } from "./Interactions";
 import { readCustomer, useManagers } from "./queries";
 
@@ -37,7 +38,7 @@ const params = ({ id, version }: EditedRecord) => ({
 /** PG-CRM-02, a customer or a new one (FR-CRM-01, 02, 11). */
 export function CustomerEditor(props: { customer?: Customer }) {
   const t = useT();
-  const { api } = useCompany();
+  const { api, can } = useCompany();
   const countryName = useCountryName();
   const managers = useManagers();
   const editor = useRecordEditor<Customer, Values>({
@@ -190,6 +191,7 @@ export function CustomerEditor(props: { customer?: Customer }) {
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 12 }} maxLength={5000} />
         </Form.Item>
       </RecordPage>
+      {base && can("inquiries:read") && <InquiriesOfCustomer customer={base} />}
       {base && (
         <Interactions
           customer={base}
