@@ -18,6 +18,7 @@ from app.core.fields import (
     Line200,
     Line500,
     Notes,
+    Positive,
     Quantity,
 )
 
@@ -27,7 +28,6 @@ CenterName = Annotated[
 Description = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=PRINTABLE)
 ]
-Positive = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=4), *DECIMAL_TEXT]
 CenterKind = Literal["work", "wait"]
 _COST = "Left out for people who may not see costs"
 

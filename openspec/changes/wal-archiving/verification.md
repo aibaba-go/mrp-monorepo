@@ -9,7 +9,7 @@
 | AC-PLAT-27、28、64～66、71、72 | `scripts/tests/stack.sh`：真实数据库与容器，CI 每次运行 |
 | AC-PLAT-28、65、67、68、70 | `scripts/tests/backup.test.sh`、`wal-archive.test.sh` |
 | AC-PLAT-29、69 | `scripts/tests/remote-deploy.test.sh` |
-| AC-PLAT-32 服务器不能删除云端备份 | **未完成**，等负责人限制账号，见下 |
+| AC-PLAT-32 服务器不能删除云端备份 | 用真实账号人工验证，见下 |
 
 ## 用真实存储桶验证（本机，`database-backup-erp`，目录 `mrp/stack-local`）
 
@@ -38,6 +38,18 @@
 
 - 本次之前的镜像中没有 `wal-upload.sh`，因此**首次部署后不能用 `remote-deploy.sh` 退回上一版**。需要时撤销提交后重新部署。之后的版本不受影响。
 
-- **AC-PLAT-32 未通过**：负责人提供的账号 `backup-operator` 可以列出、读取和删除备份（用测试对象确认）。因此没有把它放到服务器上，测试服务器仍是 `BACKUP_LOCAL_ONLY=1`。处理步骤见 [DEP-003](../../../docs/deployment/Backup-And-Restore.md)。
 - 每日演练 `backup-check.yml` 在 GitHub 填入只读账号后才会真正检查，在此之前只显示警告。
-- 以上两项完成之前，仍**不得录入真实客户数据**。
+
+## AC-PLAT-32：两个账号的实际权限（2026-12-29）
+
+| 操作 | `mrp-backup-writer`（服务器） | `backup-operator`（恢复） |
+|---|---|---|
+| 上传 | 可以 | 拒绝 |
+| 读取 | 拒绝 | 可以 |
+| 列出 | 拒绝 | 可以 |
+| 删除 | 拒绝 | 拒绝 |
+| 读取或修改存储桶设置 | 拒绝 | 拒绝（只测了读取） |
+
+开发环境当天改为上传到 OSS：积压的 37 个日志和两份备份全部到达；从 OSS 恢复成功，迁移版本与数据和服务器一致。
+
+恢复时发现并修正：备份刚完成、还没有后续事务时，每日检查误报“归档已停止”。

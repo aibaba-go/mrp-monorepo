@@ -324,23 +324,31 @@ class TreeRow:
     bom: Bom | None  # that it is made with
 
 
+async def below(
+    db: AsyncSession, bom_id: uuid.UUID
+) -> tuple[dict[uuid.UUID, list[LineView]], dict[uuid.UUID, Bom]]:
+    """(lines by BOM, BOM by the made item that it is used for), over all levels"""
+    lines: dict[uuid.UUID, list[LineView]] = {}
+    made_with: dict[uuid.UUID, Bom] = {}
+    looked_up: set[uuid.UUID] = set()
+    new = await _lines(db, [bom_id])
+    while new:  # level by level, every item once
+        lines |= new
+        parts = {v.item.id for views in new.values() for v in views if v.item.source == "made"}
+        found = await repository.first_boms(db, parts - looked_up)
+        looked_up |= parts
+        made_with |= found
+        new = await _lines(db, [b.id for b in found.values()])
+    return lines, made_with
+
+
 async def tree(
     database: Database, bom_id: uuid.UUID, pieces: Decimal
 ) -> tuple[list[TreeRow], bool]:
     """(rows from the top to the bottom, whether some are left out) (FR-MFD-10)"""
     async with database.begin() as db:
-        bom, _ = await common.find(db, Bom, bom_id)
-        lines: dict[uuid.UUID, list[LineView]] = {}
-        made_with: dict[uuid.UUID, Bom] = {}
-        looked_up: set[uuid.UUID] = set()
-        new = await _lines(db, [bom.id])
-        while new:  # level by level, every item once
-            lines |= new
-            parts = {v.item.id for views in new.values() for v in views if v.item.source == "made"}
-            found = await repository.first_boms(db, parts - looked_up)
-            looked_up |= parts
-            made_with |= found
-            new = await _lines(db, [b.id for b in found.values()])
+        await common.find(db, Bom, bom_id)
+        lines, made_with = await below(db, bom_id)
     rows: list[TreeRow] = []
 
     def add(owner: uuid.UUID, count: Decimal, above: str, depth: int) -> bool:

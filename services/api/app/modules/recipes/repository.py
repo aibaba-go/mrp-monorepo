@@ -134,7 +134,7 @@ async def lock_recipes(
 
 
 async def operations_of(
-    db: AsyncSession, routing_id: uuid.UUID
+    db: AsyncSession, *routing_ids: uuid.UUID
 ) -> Sequence[Row[Operation, WorkCenter]]:
     statement = (
         select(Operation, WorkCenter)
@@ -143,11 +143,28 @@ async def operations_of(
             (WorkCenter.tenant_id == Operation.tenant_id)
             & (WorkCenter.id == Operation.work_center_id),
         )
-        .where(Operation.routing_id == routing_id)
-        .order_by(Operation.place)
+        .where(Operation.routing_id.in_(routing_ids))
+        .order_by(Operation.routing_id, Operation.place)
         .execution_options(populate_existing=True)  # they may just have been replaced
     )
     return (await db.execute(statement)).all()
+
+
+async def first_routings(
+    db: AsyncSession, bom_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, Routing]:
+    """By BOM: the first by number of those that it can use (BR-CST-003)."""
+    statement = (
+        select(BomRouting.bom_id, Routing)
+        .join(
+            Routing,
+            (Routing.tenant_id == BomRouting.tenant_id) & (Routing.id == BomRouting.routing_id),
+        )
+        .where(BomRouting.bom_id.in_(bom_ids), Routing.deleted_at.is_(None))
+        .ext(distinct_on(BomRouting.bom_id))
+        .order_by(BomRouting.bom_id, Routing.code)
+    )
+    return {row[0]: row[1] for row in await db.execute(statement)}
 
 
 async def replace_operations(

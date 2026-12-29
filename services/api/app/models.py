@@ -11,3 +11,4 @@ import app.modules.items.models  # noqa: F401
 import app.modules.platform.models  # noqa: F401
 import app.modules.purchasing.models  # noqa: F401
 import app.modules.recipes.models  # noqa: F401
+import app.modules.settings.models  # noqa: F401

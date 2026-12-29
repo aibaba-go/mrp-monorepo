@@ -38,7 +38,7 @@ doc_source: manual
 | BOM | RCUD | R | RCUD | RCUD | R | R | R |
 | 工艺路线、工作中心 | RCUD | – | RCUD | RCUD | – | – | R |
 | 供应商与采购条款 | RCUD | – | R | R | RCUD | R | R |
-| 进价与成本 | RU | – | RU | RU | RU | – | – |
+| 进价与成本，含汇率与成本估算 | RU | – | RU | RU | RU | – | – |
 | 设置 | R | – | – | – | – | – | – |
 
 ## 版本记录

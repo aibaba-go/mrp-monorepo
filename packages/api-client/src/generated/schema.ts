@@ -365,6 +365,23 @@ export interface paths {
         patch: operations["updateBom"];
         trace?: never;
     };
+    "/api/v1/boms/{bom_id}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estimate Cost */
+        get: operations["estimateCost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boms/{bom_id}/restore": {
         parameters: {
             query?: never;
@@ -426,6 +443,40 @@ export interface paths {
         /** Get Bom Version */
         get: operations["getBomVersion"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rates */
+        get: operations["listExchangeRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Rate */
+        put: operations["setExchangeRate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1228,6 +1279,76 @@ export interface components {
             id: string;
             invitation: components["schemas"]["InvitationLink"];
         };
+        /**
+         * Estimate
+         * @description In the currency of the company.
+         */
+        Estimate: {
+            /**
+             * Complete
+             * @description False: some costs are not known, and not in the sums
+             */
+            complete: boolean;
+            /** Lead Time Complete */
+            lead_time_complete: boolean;
+            /**
+             * Lead Time Days
+             * @description The longest of all that is bought
+             */
+            lead_time_days: number | null;
+            /**
+             * Materials
+             * @example 12.5
+             */
+            materials: string;
+            /** Operation Costs */
+            operation_costs: components["schemas"]["OperationCost"][];
+            /**
+             * Operations
+             * @example 12.5
+             */
+            operations: string;
+            /** Part Costs */
+            part_costs: components["schemas"]["PartCost"][];
+            /**
+             * Per Piece
+             * @example 12.5
+             */
+            per_piece: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Total
+             * @example 12.5
+             */
+            total: string;
+            /**
+             * Without Routing
+             * @description Products and parts that are made without one
+             */
+            without_routing: string[];
+        };
+        /** ExchangeRate */
+        ExchangeRate: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Rate
+             * @description What 1 of it is worth in THB; empty: not known
+             */
+            rate: string | null;
+        };
+        /** ExchangeRateChange */
+        ExchangeRateChange: {
+            /** Rate */
+            rate: string | null;
+        };
         /** Group */
         Group: {
             /** Code */
@@ -1957,6 +2078,39 @@ export interface components {
             /** Work Center Name */
             work_center_name: string;
         };
+        /** OperationCost */
+        OperationCost: {
+            /**
+             * Cost
+             * @example 12.5
+             */
+            cost: string;
+            /** Description */
+            description: string;
+            /** Item Code */
+            item_code: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Minutes
+             * @example 12.5
+             */
+            minutes: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Routing Code */
+            routing_code: string;
+            /**
+             * Routing Id
+             * Format: uuid
+             */
+            routing_id: string;
+            /** Work Center Name */
+            work_center_name: string;
+        };
         /** OperationIn */
         OperationIn: {
             /**
@@ -2078,6 +2232,50 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /**
+         * PartCost
+         * @description What is bought, over all levels.
+         */
+        PartCost: {
+            /**
+             * Cost
+             * @description Empty when it is not known, see `problem`
+             */
+            cost: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Lead Time Days */
+            lead_time_days: number | null;
+            /**
+             * Price
+             * @description Of the purchase terms, in their currency and unit
+             */
+            price: string | null;
+            /** Price Unit */
+            price_unit: string | null;
+            /** Problem */
+            problem: ("no_terms" | "no_rate" | "no_bom") | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Unit Name */
+            unit_name: string;
+            /** Vendor Id */
+            vendor_id: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
         };
         /** PartReplacement */
         PartReplacement: {
@@ -2218,7 +2416,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        RecordKind: "account" | "bom" | "company" | "exchange_rate" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
         /** Replaced */
         Replaced: {
             /**
@@ -3586,6 +3784,41 @@ export interface operations {
             };
         };
     };
+    estimateCost: {
+        parameters: {
+            query: {
+                quantity: string[];
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restoreBom: {
         parameters: {
             query?: never;
@@ -3709,6 +3942,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BomVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExchangeRates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setExchangeRate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExchangeRateChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRate"][];
                 };
             };
             /** @description Validation Error */

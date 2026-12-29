@@ -123,3 +123,29 @@
 - **GIVEN** 售价为 70 的物料
 - **WHEN** 销售把它改为 75，管理员打开操作日志
 - **THEN** 显示售价“已修改”，看不到 70 和 75
+
+### Requirement: FR-ITM-04 使用后不能修改单位
+物料已有采购条款时，单位 SHALL NOT 能修改，因为已有的价格和数量以该单位计。以后的 BOM、批次和单据 SHALL 同样锁定单位。
+
+#### Scenario: AC-ITM-24 有采购条款的物料
+- **GIVEN** 单位为 `kg` 的物料有一条采购条款
+- **WHEN** 把单位改为 `pcs` 并保存
+- **THEN** 保存被拒绝，原因显示在单位处；删除该条款后可以修改
+
+### Requirement: FR-ITM-06 使用中的物料不能删除
+被未删除的 BOM 使用、有未删除的 BOM 或工艺路线、有采购条款的物料 SHALL NOT 能删除，并 SHALL 说明正在使用它的记录。以后的批次和单据 SHALL 同样检查。
+
+#### Scenario: AC-ITM-25 被 BOM 使用
+- **GIVEN** Table leg 用于 BO00001
+- **WHEN** 删除 Table leg
+- **THEN** 被拒绝，并显示 `BO00001 Wooden table`；删除 BO00001 后可以删除
+
+#### Scenario: AC-ITM-26 有采购条款
+- **GIVEN** Table top 有 Wood Inc. 的采购条款
+- **WHEN** 删除 Table top
+- **THEN** 被拒绝，并显示 `Wood Inc.`
+
+#### Scenario: AC-ITM-27 使用中的换算单位
+- **GIVEN** BO00001 使用 500 ml 清漆
+- **WHEN** 从单位 l 中删除换算单位 ml
+- **THEN** 被拒绝，并说明仍在使用

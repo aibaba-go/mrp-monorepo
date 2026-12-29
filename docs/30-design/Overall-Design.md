@@ -119,7 +119,7 @@ services/api/app/
 
 模块依赖只能从右往左，由检查脚本在 CI 执行：
 
-`core ← identity ← settings ← items ← recipes ← inventory ← (purchasing, manufacturing) ← mrp ← crm ← shipping ← external ← (quality, reports)`
+`core ← identity ← settings ← items ← recipes ← inventory ← (purchasing, manufacturing) ← costing ← mrp ← crm ← shipping ← external ← (quality, reports)`
 
 反方向通过事件，或由后面的模块注册回调。MRP 从 `booking` 和批次读取需求与供应，不直接依赖 CRM。
 

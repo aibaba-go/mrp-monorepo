@@ -40,12 +40,27 @@ ONE = Decimal(1)
 
 
 def test_ac_ven_15_a_box_and_a_piece():
-    assert rank(10, Decimal(400), Decimal(40), NEW) < rank(10, Decimal(12), ONE, OLD)
+    assert rank(10, Decimal(400), Decimal(40), ONE, NEW) < rank(10, Decimal(12), ONE, ONE, OLD)
 
 
 def test_ac_ven_16_priority_comes_first():
-    assert rank(20, Decimal(5), ONE, NEW) < rank(10, Decimal(4), ONE, OLD)
+    assert rank(20, Decimal(5), ONE, ONE, NEW) < rank(10, Decimal(4), ONE, ONE, OLD)
 
 
 def test_then_the_oldest():
-    assert rank(10, Decimal(5), ONE, OLD) < rank(10, Decimal(5), ONE, NEW)
+    assert rank(10, Decimal(5), ONE, ONE, OLD) < rank(10, Decimal(5), ONE, ONE, NEW)
+
+
+def test_ac_ven_21_other_currencies():
+    yuan = Decimal("4.85")
+    baht_12, yuan_2 = rank(10, Decimal(12), ONE, ONE, OLD), rank(10, Decimal("2.1"), ONE, yuan, NEW)
+    assert yuan_2 < baht_12
+    unknown = rank(10, Decimal("2.1"), ONE, None, OLD)
+    assert baht_12 < unknown < rank(9, Decimal(1), ONE, ONE, OLD)
+    # between two that are not known their own numbers count
+    cheaper = rank(10, Decimal(2), ONE, None, NEW)
+    assert cheaper < unknown
+
+
+def test_an_absurd_rate_is_no_error():
+    assert rank(1, Decimal(1000), Decimal("0.00000001"), Decimal(999_999_999_999), OLD)[2] > 10**22
