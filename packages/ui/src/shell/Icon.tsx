@@ -13,6 +13,7 @@ const PATHS = {
   bom: "M4 5h7M8 5v14M8 11h5M8 18h5M16 9h5v4h-5zM16 16h5v4h-5z",
   routing: "M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm14 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 5h8a3 3 0 0 1 0 7H9a3 3 0 0 0 0 7h8",
   center: "M3 21V10l6 4v-4l6 4V6h6v15zM7 17h2M12 17h2M17 17h1",
+  rate: "M4 8h13l-3-3M20 16H7l3 3",
   vendor: "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   key: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm3-7 9-9m-4 4 3 3",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-1a8 8 0 0 1 16 0v1",

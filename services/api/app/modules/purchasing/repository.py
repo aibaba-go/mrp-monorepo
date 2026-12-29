@@ -91,6 +91,10 @@ async def terms_of_item(db: AsyncSession, item_id: uuid.UUID) -> Sequence[TermRo
     return (await db.execute(_TERMS.where(PurchaseTerm.item_id == item_id))).all()
 
 
+async def terms_of_items(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> Sequence[TermRow]:
+    return (await db.execute(_TERMS.where(PurchaseTerm.item_id.in_(item_ids)))).all()
+
+
 async def list_terms_of_vendor(
     db: AsyncSession, vendor_id: uuid.UUID, query: ListQuery
 ) -> tuple[Sequence[TermRow], int, bool]:

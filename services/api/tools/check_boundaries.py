@@ -23,6 +23,7 @@ MODULE_ORDER: list[set[str]] = [
     {"recipes"},
     {"inventory"},
     {"purchasing", "manufacturing"},
+    {"costing"},
     {"mrp"},
     {"crm"},
     {"shipping"},

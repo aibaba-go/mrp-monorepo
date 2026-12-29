@@ -45,6 +45,7 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   routing: { label: "log.kind.routing", needs: "routings:read" },
   work_center: { label: "center", needs: "work_centers:read" },
   vendor: { label: "vendor", needs: "vendors:read" },
+  exchange_rate: { label: "rates", needs: "costs:read" },
   purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
@@ -69,6 +70,7 @@ const FIELDS: Record<string, TextKey> = {
   width: "numbers.width",
   next_number: "numbers.next",
   conversions: "units.conversions",
+  rate: "rates.rate",
 };
 /** Fields whose values are codes, with the beginning of their texts. */
 const CODES: Record<string, string> = {

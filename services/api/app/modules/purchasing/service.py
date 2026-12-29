@@ -5,7 +5,7 @@ the same moment; `_refusal` says it in words.
 """
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -29,6 +29,7 @@ from app.modules.items import service as items
 from app.modules.items.service import Item
 from app.modules.purchasing import repository
 from app.modules.purchasing.models import PurchaseTerm, Vendor, VendorContact
+from app.modules.settings import service as settings
 
 type Database = async_sessionmaker[AsyncSession]
 
@@ -236,19 +237,26 @@ def _refusal(error: IntegrityError) -> Exception:
 # ---- purchase terms
 
 
-def _in_order(terms: Iterable[PurchaseTerm]) -> list[PurchaseTerm]:
-    return sorted(terms, key=lambda t: rank(t.priority, t.price, t.conversion, t.id))
+type Rates = Mapping[str, Decimal]
 
 
-def _best(item: Item, terms: Sequence[PurchaseTerm]) -> uuid.UUID | None:
+def _in_order(terms: Iterable[PurchaseTerm], rates: Rates) -> list[PurchaseTerm]:
+    return sorted(
+        terms,
+        key=lambda t: rank(t.priority, t.price, t.conversion, rates.get(t.currency), t.id),
+    )
+
+
+def _best(item: Item, terms: Sequence[PurchaseTerm], rates: Rates) -> uuid.UUID | None:
     """Of an item that is made nobody buys, even if it was bought before (FR-VEN-08)."""
-    return _in_order(terms)[0].id if terms and item.source == "purchased" else None
+    return _in_order(terms, rates)[0].id if terms and item.source == "purchased" else None
 
 
 async def _terms_of(db: AsyncSession, item: Item) -> list[TermView]:
     rows = {row[0].id: row for row in await repository.terms_of_item(db, item.id)}
-    ordered = _in_order(row[0] for row in rows.values())
-    best = _best(item, ordered)
+    rates = await settings.rates(db)
+    ordered = _in_order((row[0] for row in rows.values()), rates)
+    best = _best(item, ordered, rates)
     return [TermView(*rows[term.id], is_best=term.id == best) for term in ordered]
 
 
@@ -264,6 +272,45 @@ async def terms_of_item(database: Database, actor: Access, item_id: uuid.UUID) -
     return views
 
 
+@dataclass(frozen=True)
+class Offer:
+    """A purchase term as an estimate needs it."""
+
+    vendor_id: uuid.UUID
+    vendor_name: str
+    currency: str
+    price: Decimal
+    min_quantity: Decimal
+    vendor_unit: str | None
+    conversion: Decimal
+    lead_time_days: int | None
+
+
+async def terms_in_order(
+    db: AsyncSession, item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[Offer]]:
+    """By item, the best first (BR-PUR-001)."""
+    rates = await settings.rates(db)
+    rows = {row[0].id: row for row in await repository.terms_of_items(db, item_ids)}
+    found: dict[uuid.UUID, list[Offer]] = {}
+    for term in _in_order((row[0] for row in rows.values()), rates):
+        vendor = rows[term.id][3]
+        days = term.lead_time_days if term.lead_time_days is not None else vendor.lead_time_days
+        found.setdefault(term.item_id, []).append(
+            Offer(
+                vendor.id,
+                vendor.name,
+                term.currency,
+                term.price,
+                term.min_quantity,
+                term.vendor_unit,
+                term.conversion,
+                days,
+            )
+        )
+    return found
+
+
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """The vendors whose terms keep an item from being deleted (FR-ITM-06)."""
     rows = await repository.terms_of_item(db, item_id)
@@ -277,8 +324,10 @@ async def terms_of_vendor(
         await _vendor(db, vendor_id)
         rows, total, more = await repository.list_terms_of_vendor(db, vendor_id, query)
         others = await repository.terms_by_item(db, {row[1].id for row in rows})
+        rates = await settings.rates(db)
         views = [
-            TermView(*row, is_best=row[0].id == _best(row[1], others[row[1].id])) for row in rows
+            TermView(*row, is_best=row[0].id == _best(row[1], others[row[1].id], rates))
+            for row in rows
         ]
     return views, total, more
 

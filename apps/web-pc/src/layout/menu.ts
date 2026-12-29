@@ -44,6 +44,13 @@ export function useMenu(): MenuEntry[] {
       needs: "vendors:read",
     },
     {
+      path: path("/exchange-rates"),
+      label: t("rates"),
+      icon: "rate",
+      group: t("purchasing"),
+      needs: "costs:read",
+    },
+    {
       path: path("/settings/members"),
       label: t("members"),
       icon: "members",

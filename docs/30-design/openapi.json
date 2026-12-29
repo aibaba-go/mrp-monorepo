@@ -496,6 +496,175 @@
         "title": "CreatedCompany",
         "type": "object"
       },
+      "Estimate": {
+        "description": "In the currency of the company.",
+        "properties": {
+          "complete": {
+            "description": "False: some costs are not known, and not in the sums",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "lead_time_complete": {
+            "title": "Lead Time Complete",
+            "type": "boolean"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest of all that is bought",
+            "title": "Lead Time Days"
+          },
+          "materials": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Materials",
+            "type": "string"
+          },
+          "operation_costs": {
+            "items": {
+              "$ref": "#/components/schemas/OperationCost"
+            },
+            "title": "Operation Costs",
+            "type": "array"
+          },
+          "operations": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Operations",
+            "type": "string"
+          },
+          "part_costs": {
+            "items": {
+              "$ref": "#/components/schemas/PartCost"
+            },
+            "title": "Part Costs",
+            "type": "array"
+          },
+          "per_piece": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Per Piece",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "total": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Total",
+            "type": "string"
+          },
+          "without_routing": {
+            "description": "Products and parts that are made without one",
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Routing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "quantity",
+          "materials",
+          "operations",
+          "total",
+          "per_piece",
+          "complete",
+          "lead_time_days",
+          "lead_time_complete",
+          "without_routing",
+          "part_costs",
+          "operation_costs"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "ExchangeRate": {
+        "properties": {
+          "currency": {
+            "enum": [
+              "THB",
+              "USD",
+              "EUR",
+              "CNY",
+              "JPY",
+              "SGD",
+              "MYR",
+              "HKD",
+              "GBP",
+              "AUD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What 1 of it is worth in THB; empty: not known",
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "currency",
+          "rate"
+        ],
+        "title": "ExchangeRate",
+        "type": "object"
+      },
+      "ExchangeRateChange": {
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "rate"
+        ],
+        "title": "ExchangeRateChange",
+        "type": "object"
+      },
       "Group": {
         "properties": {
           "code": {
@@ -2387,6 +2556,72 @@
         "title": "Operation",
         "type": "object"
       },
+      "OperationCost": {
+        "properties": {
+          "cost": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Cost",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "minutes": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Minutes",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "routing_code": {
+            "title": "Routing Code",
+            "type": "string"
+          },
+          "routing_id": {
+            "format": "uuid",
+            "title": "Routing Id",
+            "type": "string"
+          },
+          "work_center_name": {
+            "title": "Work Center Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_code",
+          "item_name",
+          "routing_id",
+          "routing_code",
+          "work_center_name",
+          "description",
+          "quantity",
+          "minutes",
+          "cost"
+        ],
+        "title": "OperationCost",
+        "type": "object"
+      },
       "OperationIn": {
         "properties": {
           "capacity": {
@@ -2678,6 +2913,157 @@
           "more"
         ],
         "title": "Page[VendorSummary]",
+        "type": "object"
+      },
+      "PartCost": {
+        "description": "What is bought, over all levels.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when it is not known, see `problem`",
+            "title": "Cost"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the purchase terms, in their currency and unit",
+            "title": "Price"
+          },
+          "price_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Unit"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_terms",
+                  "no_rate",
+                  "no_bom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          },
+          "vendor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Id"
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_code",
+          "item_name",
+          "unit_name",
+          "quantity",
+          "vendor_id",
+          "vendor_name",
+          "price",
+          "price_unit",
+          "currency",
+          "lead_time_days",
+          "cost",
+          "problem"
+        ],
+        "title": "PartCost",
         "type": "object"
       },
       "PartReplacement": {
@@ -2976,6 +3362,7 @@
           "account",
           "bom",
           "company",
+          "exchange_rate",
           "invitation",
           "item",
           "item_group",
@@ -6045,6 +6432,87 @@
         ]
       }
     },
+    "/api/v1/boms/{bom_id}/cost": {
+      "get": {
+        "operationId": "estimateCost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bom_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bom Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": true,
+            "schema": {
+              "items": {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 1,
+              "title": "Quantity",
+              "type": "array"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Estimate"
+                  },
+                  "title": "Response Estimatecost",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Cost",
+        "tags": [
+          "costing"
+        ]
+      }
+    },
     "/api/v1/boms/{bom_id}/restore": {
       "post": {
         "operationId": "restoreBom",
@@ -6322,6 +6790,143 @@
         "summary": "Get Bom Version",
         "tags": [
           "recipes"
+        ]
+      }
+    },
+    "/api/v1/exchange-rates": {
+      "get": {
+        "operationId": "listExchangeRates",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExchangeRate"
+                  },
+                  "title": "Response Listexchangerates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rates",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/exchange-rates/{currency}": {
+      "put": {
+        "operationId": "setExchangeRate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "enum": [
+                "THB",
+                "USD",
+                "EUR",
+                "CNY",
+                "JPY",
+                "SGD",
+                "MYR",
+                "HKD",
+                "GBP",
+                "AUD"
+              ],
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeRateChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExchangeRate"
+                  },
+                  "title": "Response Setexchangerate",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Rate",
+        "tags": [
+          "settings"
         ]
       }
     },

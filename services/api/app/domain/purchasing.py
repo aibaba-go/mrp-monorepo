@@ -19,8 +19,10 @@ def price_per_unit(price: Decimal, conversion: Decimal) -> Decimal:
 
 
 def rank(
-    priority: int, price: Decimal, conversion: Decimal, term_id: uuid.UUID
-) -> tuple[int, Decimal, uuid.UUID]:
-    """The best term has the lowest rank: highest priority, then lowest price of a stock unit,
-    then the oldest (IDs begin with the time)."""
-    return -priority, price_per_unit(price, conversion), term_id
+    priority: int, price: Decimal, conversion: Decimal, rate: Decimal | None, term_id: uuid.UUID
+) -> tuple[int, bool, Decimal, uuid.UUID]:
+    """The best term has the lowest rank: highest priority, then lowest price of a stock unit in
+    the currency of the company, then the oldest (IDs begin with the time). Without an exchange
+    rate it is the last of its priority."""
+    in_own = price_per_unit(price * (rate or 1), conversion)
+    return -priority, rate is None, in_own if rate else Decimal(0), term_id

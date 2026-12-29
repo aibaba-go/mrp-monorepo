@@ -1,0 +1,28 @@
+.costing {
+  margin-top: 32px;
+}
+
+.costing h2.ant-typography {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.costing h3.ant-typography {
+  margin: 20px 0 8px;
+  font-size: 15px;
+}
+
+.costing form,
+.costing .ant-alert {
+  margin-bottom: 12px;
+}
+
+.costing .ant-table-wrapper + .ant-alert,
+.costing .ant-table-wrapper + .ant-typography {
+  margin-top: 12px;
+}
+
+.costing__problems {
+  margin: 0;
+  padding-inline-start: 20px;
+}

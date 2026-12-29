@@ -11,6 +11,7 @@ import { useRecordEditor, type EditedRecord } from "../../components/useRecordEd
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
+import { CostEstimate } from "../costing";
 import { BomTree } from "./BomTree";
 import {
   bomValues,
@@ -160,6 +161,7 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
         )}
         <NotesField />
       </RecordPage>
+      {base && can("costs:read") && <CostEstimate bom={base} unsaved={changed} />}
       {base && <BomTree key={`${base.id} ${base.version}`} bom={base} />}
       {base && (
         <Versions<Schemas["BomVersion"]>

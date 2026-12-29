@@ -49,6 +49,7 @@ const identity = {
   roles: () => import("../features/identity/RolesPages"),
 };
 const items = () => import("../features/items");
+const costing = () => import("../features/costing");
 const purchasing = () => import("../features/purchasing");
 const recipes = () => import("../features/recipes");
 
@@ -69,6 +70,7 @@ const companyPages: RouteObject[] = [
   guarded("vendors", "vendors:read", async () => (await purchasing()).VendorsPage),
   guarded("vendors/new", "vendors:create", async () => (await purchasing()).NewVendorPage),
   guarded("vendors/:vendorId", "vendors:read", async () => (await purchasing()).VendorPage),
+  guarded("exchange-rates", "costs:read", async () => (await costing()).RatesPage),
   guarded("settings/members", "members:read", async () => (await identity.members()).MembersPage),
   guarded("settings/roles", "roles:read", async () => (await identity.roles()).RolesPage),
   guarded("settings/roles/new", "roles:create", async () => (await identity.roles()).NewRolePage),
