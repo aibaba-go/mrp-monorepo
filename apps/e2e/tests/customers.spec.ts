@@ -42,8 +42,10 @@ test("AC-CRM-01, 02, 08, 14, 16, 19 a customer and a call", async ({ browser }) 
   await dialog.getByRole("button", { name: "Save contact" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Phone call.*Wants 200 tables.*Ann/ })).toBeVisible();
+  // not the message: that of the first save may still be there
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
   await page.getByRole("button", { name: "Save customer" }).click();
-  await expect(page.getByText("The customer is saved.")).toBeVisible();
+  expect((await saved).status()).toBe(200);
   await page.reload();
   await expect(page.getByLabel("Notes")).toHaveValue("Pays late");
 
