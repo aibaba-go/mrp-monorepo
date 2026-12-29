@@ -23,6 +23,7 @@ DEFAULT_WIDTH = 5
 PREFIXES: dict[str, str] = {
     "item": "A",
     "item_group": "AG",
+    "customer": "CU",
     "bom": "BO",
     "routing": "R",
     "work_center": "WCT",

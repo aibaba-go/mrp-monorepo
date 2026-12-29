@@ -23,8 +23,9 @@ from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
+from app.core.parties import CONTACT_FIELDS, settled_tax
 from app.core.versions import check_version
-from app.domain.purchasing import price_per_unit, rank, thai_tax_id_fits
+from app.domain.purchasing import price_per_unit, rank
 from app.modules.items import service as items
 from app.modules.items.service import Item
 from app.modules.purchasing import repository
@@ -56,7 +57,6 @@ _VENDOR_FIELDS = (
     "payment_from",
     "notes",
 )
-_CONTACT_FIELDS = ("name", "job_title", "phone", "email")
 _TERM_FIELDS = (
     "priority",
     "vendor_part_no",
@@ -100,7 +100,7 @@ def _label(named: Vendor | Item) -> str:
 
 
 def _people(contacts: Iterable[VendorContact]) -> list[dict[str, Any]]:
-    return [{name: getattr(c, name) for name in _CONTACT_FIELDS} for c in contacts]
+    return [{name: getattr(c, name) for name in CONTACT_FIELDS} for c in contacts]
 
 
 def _in_words(view: VendorView) -> dict[str, Any]:
@@ -108,24 +108,6 @@ def _in_words(view: VendorView) -> dict[str, Any]:
     people = [", ".join(filter(None, person.values())) for person in _people(view.contacts)]
     state = {name: getattr(view.vendor, name) for name in _VENDOR_FIELDS}
     return state | {"contacts": "; ".join(people) or None}
-
-
-def _settled_vendor(vendor: Mapping[str, Any], sent: Mapping[str, Any]) -> dict[str, Any]:
-    """Checked, and without what has no meaning in the country of the vendor (FR-VEN-02)."""
-    settled = dict(vendor)
-    if vendor["country"] != "TH":
-        if sent.get("branch_code"):
-            raise wrong("branch_code", "not_applicable")
-        settled["branch_code"] = None
-        return settled
-    if vendor["tax_id"]:
-        settled["tax_id"] = vendor["tax_id"].replace("-", "").replace(" ", "")
-        if not thai_tax_id_fits(settled["tax_id"]):
-            raise wrong("tax_id", "tax_id_check_digit")
-    branch = vendor["branch_code"]
-    if branch and not (len(branch) == 5 and branch.isascii() and branch.isdigit()):
-        raise wrong("branch_code")
-    return settled
 
 
 async def list_vendors(
@@ -151,7 +133,7 @@ async def _vendor(db: AsyncSession, vendor_id: uuid.UUID, *, lock: bool = False)
 
 async def create_vendor(database: Database, sent: Submission, values: dict[str, Any]) -> VendorView:
     contacts = values.pop("contacts")
-    settled = _settled_vendor(values, values)
+    settled = settled_tax(values, values)
     settled["code"] = settled["code"] or await take_number(
         database, "vendor", repository.vendor_has_code
     )
@@ -190,7 +172,7 @@ async def update_vendor(
             view = await _changeable(db, vendor_id, version)
             vendor, before = view.vendor, _in_words(view)
             present = {name: getattr(vendor, name) for name in _VENDOR_FIELDS}
-            for name, value in _settled_vendor(present | values, values).items():
+            for name, value in settled_tax(present | values, values).items():
                 setattr(vendor, name, value)
             if contacts is not None and contacts != _people(view.contacts):
                 await repository.replace_contacts(db, vendor_id, contacts)

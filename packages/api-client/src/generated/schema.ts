@@ -450,6 +450,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contacts */
+        get: operations["listCustomerContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Managers */
+        get: operations["listCustomerManagers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Customers */
+        get: operations["listCustomers"];
+        put?: never;
+        /** Create Customer */
+        post: operations["createCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Customer */
+        get: operations["getCustomer"];
+        put?: never;
+        post?: never;
+        /** Delete Customer */
+        delete: operations["deleteCustomer"];
+        options?: never;
+        head?: never;
+        /** Update Customer */
+        patch: operations["updateCustomer"];
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Interactions */
+        get: operations["listInteractions"];
+        put?: never;
+        /** Create Interaction */
+        post: operations["createInteraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Customer */
+        post: operations["restoreCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exchange-rates": {
         parameters: {
             query?: never;
@@ -516,6 +622,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interactions/{interaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Interaction */
+        delete: operations["deleteInteraction"];
+        options?: never;
+        head?: never;
+        /** Update Interaction */
+        patch: operations["updateInteraction"];
         trace?: never;
     };
     "/api/v1/invitations": {
@@ -1128,6 +1252,39 @@ export interface components {
         Action: "create" | "update" | "delete" | "restore" | "status" | "sign_in" | "sign_out" | "password" | "password_link" | "visit" | "visit_end";
         /** @enum {string} */
         ActorKind: "member" | "operator" | "system";
+        /** Address */
+        Address: {
+            /**
+             * Country
+             * @default TH
+             */
+            country: string;
+            /** District */
+            district?: string | null;
+            /**
+             * Is Default
+             * @description Of its kind; the only one always is
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "billing" | "shipping" | "other";
+            /** Line1 */
+            line1: string;
+            /** Line2 */
+            line2?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Postcode */
+            postcode?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Recipient */
+            recipient?: string | null;
+        };
         /** AdministratorRequest */
         AdministratorRequest: {
             /** Email */
@@ -1241,10 +1398,38 @@ export interface components {
             /** Token */
             token: string;
         };
-        /** Contact */
+        /**
+         * Contact
+         * @description Somebody who works there.
+         */
         Contact: {
             /** Email */
             email?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** ContactInList */
+        ContactInList: {
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Email */
+            email?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Job Title */
             job_title?: string | null;
             /** Name */
@@ -1278,6 +1463,184 @@ export interface components {
              */
             id: string;
             invitation: components["schemas"]["InvitationLink"];
+        };
+        /**
+         * CustomerChange
+         * @description Only the fields that change; `addresses` and `contacts` are all of them.
+         */
+        CustomerChange: {
+            /** Addresses */
+            addresses?: components["schemas"]["Address"][];
+            /** Branch Code */
+            branch_code?: string | null;
+            /** Code */
+            code?: string;
+            /** Contacts */
+            contacts?: components["schemas"]["Contact"][];
+            /** Country */
+            country?: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency?: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Discount */
+            discount?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language?: "th" | "en";
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Name */
+            name?: string;
+            /** Next Contact On */
+            next_contact_on?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Other Name */
+            other_name?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from?: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status?: "no_contact" | "no_interest" | "interested" | "regular";
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** CustomerDetails */
+        CustomerDetails: {
+            /** Addresses */
+            addresses: components["schemas"]["Address"][];
+            /** Branch Code */
+            branch_code: string | null;
+            /** Code */
+            code: string;
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+            /** Country */
+            country: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Deleted */
+            deleted: boolean;
+            /** Discount */
+            discount: string | null;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Due
+             * @description The next contact is today or was before
+             */
+            is_due: boolean;
+            /**
+             * Language
+             * @description Of the documents
+             * @enum {string}
+             */
+            language: "th" | "en";
+            /** Last Contact At */
+            last_contact_at: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Name */
+            name: string;
+            /** Next Contact On */
+            next_contact_on: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Other Name */
+            other_name: string | null;
+            /** Payment Days */
+            payment_days: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_contact" | "no_interest" | "interested" | "regular";
+            /** Tax Id */
+            tax_id: string | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+            /** Website */
+            website: string | null;
+        };
+        /** CustomerInList */
+        CustomerInList: {
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Due
+             * @description The next contact is today or was before
+             */
+            is_due: boolean;
+            /** Last Contact At */
+            last_contact_at: string | null;
+            /**
+             * Last Note
+             * @description How the last interaction begins
+             */
+            last_note: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Name */
+            name: string;
+            /** Next Contact On */
+            next_contact_on: string | null;
+            /** Other Name */
+            other_name: string | null;
+            /** Phone */
+            phone: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_contact" | "no_interest" | "interested" | "regular";
         };
         /**
          * Estimate
@@ -1374,6 +1737,53 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Interaction */
+        Interaction: {
+            author_kind: components["schemas"]["ActorKind"];
+            /** Author Name */
+            author_name: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Happened At
+             * Format: date-time
+             */
+            happened_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "visit" | "email" | "message" | "other";
+            /** Text */
+            text: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * InteractionChange
+         * @description Only the fields that change.
+         */
+        InteractionChange: {
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Happened At
+             * Format: date-time
+             */
+            happened_at?: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind?: "call" | "visit" | "email" | "message" | "other";
+            /** Text */
+            text?: string;
         };
         /** InvitationLink */
         InvitationLink: {
@@ -1681,6 +2091,16 @@ export interface components {
              */
             record_name: string;
         };
+        /** Manager */
+        Manager: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Me */
         Me: {
             /** Companies */
@@ -1761,6 +2181,80 @@ export interface components {
              */
             routing_ids: string[];
         };
+        /** NewCustomer */
+        NewCustomer: {
+            /**
+             * Addresses
+             * @default []
+             */
+            addresses: components["schemas"]["Address"][];
+            /** Branch Code */
+            branch_code?: string | null;
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts: components["schemas"]["Contact"][];
+            /**
+             * Country
+             * @default TH
+             */
+            country: string;
+            /**
+             * Currency
+             * @default THB
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Discount */
+            discount?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Language
+             * @default th
+             * @enum {string}
+             */
+            language: "th" | "en";
+            /**
+             * Manager Id
+             * @description Left out: the one who creates it
+             */
+            manager_id?: string | null;
+            /** Name */
+            name: string;
+            /** Next Contact On */
+            next_contact_on?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Other Name */
+            other_name?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @default invoice_date
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Status
+             * @default no_contact
+             * @enum {string}
+             */
+            status: "no_contact" | "no_interest" | "interested" | "regular";
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
+        };
         /** NewGroup */
         NewGroup: {
             /**
@@ -1770,6 +2264,34 @@ export interface components {
             code?: string | null;
             /** Name */
             name: string;
+        };
+        /** NewInteraction */
+        NewInteraction: {
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Happened At
+             * @description Empty: now
+             */
+            happened_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "visit" | "email" | "message" | "other";
+            /**
+             * Next Contact On
+             * @description Of the customer; left out it stays as it is
+             */
+            next_contact_on?: string | null;
+            /**
+             * Status
+             * @description Of the customer
+             * @enum {string}
+             */
+            status?: "no_contact" | "no_interest" | "interested" | "regular";
+            /** Text */
+            text: string;
         };
         /** NewItem */
         NewItem: {
@@ -2168,6 +2690,45 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Page[ContactInList] */
+        Page_ContactInList_: {
+            /** Items */
+            items: components["schemas"]["ContactInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[CustomerInList] */
+        Page_CustomerInList_: {
+            /** Items */
+            items: components["schemas"]["CustomerInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[Interaction] */
+        Page_Interaction_: {
+            /** Items */
+            items: components["schemas"]["Interaction"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[ItemSummary] */
         Page_ItemSummary_: {
             /** Items */
@@ -2416,7 +2977,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "exchange_rate" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        RecordKind: "account" | "bom" | "company" | "customer" | "exchange_rate" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
         /** Replaced */
         Replaced: {
             /**
@@ -3955,6 +4516,373 @@ export interface operations {
             };
         };
     };
+    listCustomerContacts: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ContactInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listCustomerManagers: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Manager"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listCustomers: {
+        parameters: {
+            query?: {
+                status?: ("no_contact" | "no_interest" | "interested" | "regular") | null;
+                manager_id?: string | null;
+                /** @description The next contact is today or was before */
+                due?: boolean;
+                /** @description Also those that nobody looks after */
+                mine?: boolean;
+                /** @description Just this one */
+                name?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CustomerInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCustomer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listInteractions: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Interaction_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createInteraction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInteraction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreCustomer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listExchangeRates: {
         parameters: {
             query?: never;
@@ -4068,6 +4996,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+        };
+    };
+    deleteInteraction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateInteraction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -61,9 +61,16 @@ const row = async (text: string) =>
 const press = async (name: string | RegExp) =>
   userEvent.click(await screen.findByRole("button", { name }));
 const inDialog = async () => within(await screen.findByRole("dialog"));
+/** In an open list; the menu may have a group with the same title. */
+const choice = (name: string) =>
+  waitFor(() => {
+    const found = document.querySelector(`.ant-select-item[title="${name}"]`);
+    expect(found).not.toBeNull();
+    return found!;
+  });
 const choose = async (name: string) => {
   await userEvent.click(await screen.findByRole("combobox", { name: "Role" }));
-  await userEvent.click(await screen.findByTitle(name));
+  await userEvent.click(await choice(name));
 };
 
 it("AC-IAM-49 invites, and shows the link once", async () => {
@@ -203,7 +210,7 @@ it("AC-IAM-56 without the right to see roles one can still choose one", async ()
   setUp(["members:read", "members:create"], "manager");
   await press("Invite");
   await userEvent.click(await screen.findByRole("combobox", { name: "Role" }));
-  expect(await screen.findByTitle("Sales")).toBeInTheDocument();
+  expect(await choice("Sales")).toBeInTheDocument();
   expect(screen.queryByTitle("Administrator")).toBeNull();
 });
 

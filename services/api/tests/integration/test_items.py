@@ -461,7 +461,15 @@ async def test_ac_set_12_numbers_of_items(office):
     for _ in range(5):
         await office.add("Chair")
     series = {s["kind"]: s for s in await office.get("/number-series")}
-    assert set(series) == {"item", "item_group", "bom", "routing", "work_center", "vendor"}
+    assert set(series) == {
+        "item",
+        "item_group",
+        "customer",
+        "bom",
+        "routing",
+        "work_center",
+        "vendor",
+    }
     assert series["item"] == {
         "kind": "item",
         "prefix": "A",

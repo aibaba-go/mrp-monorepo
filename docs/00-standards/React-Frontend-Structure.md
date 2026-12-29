@@ -3,7 +3,7 @@ doc_id: STD-006
 title: "前端结构"
 type: standard
 status: active
-version: 1.4.0
+version: 1.5.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -60,6 +60,7 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 | 短列表或子记录的对话框，含冲突处理 | `RecordDialog`、`RowActions` |
 | 从可能很长的列表中选一条，边输入边搜索 | 表单中用 `RecordField`，筛选栏用 `RecordSelect` |
 | 整数、国家 | `WholeField`、`CountryField` |
+| 客户与供应商共有的联系人、币种、付款期限 | `party.tsx` |
 
 办公端的页面用 `useCompany()` 取得当前公司的 `api`、`can`、`key`、`path`，不自行传公司编号。新页面加入 `routes/` 与 `layout/menu.ts`，两处写同一个权限。
 
@@ -81,6 +82,7 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.5.0 | 2026-12-29 | 增加客户与供应商的共用字段（FR-CRM-01、02） |
 | 1.4.0 | 2026-12-29 | 增加办公端的共用组件（FR-VEN-01、FR-ITM-07） |
 | 1.3.0 | 2026-12-29 | 增加列表筛选、排序与数值的组件（FR-ITM-01、14） |
 | 1.2.0 | 2026-12-29 | 增加列表、冲突与提交编号的组件（FR-COM-01、11、FR-PLAT-21） |

@@ -50,6 +50,7 @@ const identity = {
 };
 const items = () => import("../features/items");
 const costing = () => import("../features/costing");
+const crm = () => import("../features/crm");
 const purchasing = () => import("../features/purchasing");
 const recipes = () => import("../features/recipes");
 
@@ -60,6 +61,11 @@ const companyPages: RouteObject[] = [
   guarded("items/groups", "items:read", async () => (await items()).GroupsPage),
   guarded("items/units", "items:read", async () => (await items()).UnitsPage),
   guarded("items/:itemId", "items:read", async () => (await items()).ItemPage),
+  guarded("customers", "customers:read", async () => (await crm()).CustomersPage),
+  guarded("customers/today", "customers:read", async () => (await crm()).TodayPage),
+  guarded("customers/contacts", "customers:read", async () => (await crm()).ContactsPage),
+  guarded("customers/new", "customers:create", async () => (await crm()).NewCustomerPage),
+  guarded("customers/:customerId", "customers:read", async () => (await crm()).CustomerPage),
   guarded("boms", "boms:read", async () => (await recipes()).BomsPage),
   guarded("boms/new", "boms:create", async () => (await recipes()).NewBomPage),
   guarded("boms/:recipeId", "boms:read", async () => (await recipes()).BomPage),

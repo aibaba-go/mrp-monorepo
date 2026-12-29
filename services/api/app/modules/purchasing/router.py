@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from app.core.access import Access, database, requires
 from app.core.lists import Listing, Page
 from app.core.once import Submission, submission
+from app.core.parties import Contact
 from app.core.versions import based_on
 from app.modules.purchasing import schemas, service
 from app.modules.purchasing.models import Vendor
@@ -28,7 +29,7 @@ def _fields(kind: type[schemas.VendorSummary], vendor: Vendor) -> dict[str, Any]
 
 
 def _vendor(view: service.VendorView) -> schemas.VendorDetails:
-    contacts = [schemas.Contact.model_validate(contact) for contact in view.contacts]
+    contacts = [Contact.model_validate(contact) for contact in view.contacts]
     return schemas.VendorDetails(**_fields(schemas.VendorDetails, view.vendor), contacts=contacts)
 
 

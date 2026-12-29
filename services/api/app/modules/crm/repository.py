@@ -1,0 +1,139 @@
+"""SQL of the crm module."""
+
+import uuid
+from collections.abc import Mapping, Sequence
+from datetime import date
+from typing import Any
+
+from sqlalchemy import ColumnElement, Date, Row, delete, func, insert, literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.lists import ListQuery, read_page
+from app.modules.crm.models import Customer, CustomerAddress, CustomerContact, Interaction
+
+type Part = CustomerAddress | CustomerContact
+
+_LAST_NOTE = (
+    select(func.left(Interaction.text, 300))
+    .where(Interaction.tenant_id == Customer.tenant_id, Interaction.customer_id == Customer.id)
+    .order_by(Interaction.happened_at.desc(), Interaction.id.desc())
+    .limit(1)
+    .correlate(Customer)
+    .scalar_subquery()
+)
+
+
+async def list_customers(
+    db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery
+) -> tuple[Sequence[Row[Customer, str | None]], int, bool]:
+    """(customer, beginning of its last note)"""
+    never = literal(date.max, Date)
+    return await read_page(
+        db,
+        select(Customer, _LAST_NOTE).where(*conditions),
+        query,
+        sortable={
+            "code": Customer.code,
+            "name": func.lower(Customer.name),
+            "next_contact_on": func.coalesce(Customer.next_contact_on, never),
+        },
+        default_sort="name",
+        searched=[
+            Customer.code,
+            Customer.name,
+            Customer.other_name,
+            Customer.tax_id,
+            Customer.phone,
+            Customer.email,
+        ],
+        row_id=Customer.id,
+    )
+
+
+async def customer_by_id(
+    db: AsyncSession, customer_id: uuid.UUID, *, lock: bool = False
+) -> Customer | None:
+    statement = select(Customer).where(Customer.id == customer_id)
+    if lock:
+        statement = statement.with_for_update()
+    return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def customer_has_code(db: AsyncSession, code: str) -> bool:
+    return (await db.execute(select(Customer.id).where(Customer.code == code))).first() is not None
+
+
+async def parts_of[P: Part](db: AsyncSession, kind: type[P], customer_id: uuid.UUID) -> Sequence[P]:
+    statement = select(kind).where(kind.customer_id == customer_id).order_by(kind.place)
+    return (await db.execute(statement)).scalars().all()
+
+
+async def replace_parts(
+    db: AsyncSession, kind: type[Part], customer_id: uuid.UUID, parts: Sequence[Mapping[str, Any]]
+) -> None:
+    await db.execute(delete(kind).where(kind.customer_id == customer_id))
+    if parts:
+        rows = [{**p, "customer_id": customer_id, "place": n} for n, p in enumerate(parts)]
+        await db.execute(insert(kind), rows)
+
+
+async def list_contacts(
+    db: AsyncSession, query: ListQuery
+) -> tuple[Sequence[Row[CustomerContact, Customer]], int, bool]:
+    return await read_page(
+        db,
+        select(CustomerContact, Customer)
+        .join(
+            Customer,
+            (Customer.tenant_id == CustomerContact.tenant_id)
+            & (Customer.id == CustomerContact.customer_id),
+        )
+        .where(Customer.deleted_at.is_(None)),
+        query,
+        sortable={
+            "name": func.lower(CustomerContact.name),
+            "customer": func.lower(Customer.name),
+        },
+        default_sort="name",
+        searched=[
+            CustomerContact.name,
+            CustomerContact.job_title,
+            CustomerContact.phone,
+            CustomerContact.email,
+            Customer.name,
+        ],
+        row_id=CustomerContact.id,
+    )
+
+
+# ---- interactions
+
+
+async def list_interactions(
+    db: AsyncSession, customer_id: uuid.UUID, query: ListQuery
+) -> tuple[list[Interaction], int, bool]:
+    rows, total, more = await read_page(
+        db,
+        select(Interaction).where(Interaction.customer_id == customer_id),
+        query,
+        sortable={"happened_at": Interaction.happened_at},
+        default_sort="-happened_at",
+        searched=[Interaction.text, Interaction.contact_name, Interaction.author_name],
+        row_id=Interaction.id,
+    )
+    return [row[0] for row in rows], total, more
+
+
+async def interaction_by_id(
+    db: AsyncSession, interaction_id: uuid.UUID, *, lock: bool = False
+) -> Interaction | None:
+    statement = select(Interaction).where(Interaction.id == interaction_id)
+    if lock:
+        # as it is now, not as an earlier statement has read it
+        statement = statement.with_for_update().execution_options(populate_existing=True)
+    return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def last_contact(db: AsyncSession, customer_id: uuid.UUID) -> Any:
+    newest = select(func.max(Interaction.happened_at))
+    return (await db.execute(newest.where(Interaction.customer_id == customer_id))).scalar_one()

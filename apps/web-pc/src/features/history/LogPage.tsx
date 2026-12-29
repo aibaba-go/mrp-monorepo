@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
+import { CRM_LOG_FIELDS } from "../crm";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
@@ -41,6 +42,8 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   item: { label: "log.kind.item", needs: "items:read" },
   item_group: { label: "log.kind.item_group", needs: "items:read" },
   unit: { label: "log.kind.unit", needs: "items:read" },
+  customer: { label: "customer", needs: "customers:read" },
+  interaction: { label: "interactions", needs: "customers:read" },
   bom: { label: "log.kind.bom", needs: "boms:read" },
   routing: { label: "log.kind.routing", needs: "routings:read" },
   work_center: { label: "center", needs: "work_centers:read" },
@@ -59,6 +62,7 @@ const FIELDS: Record<string, TextKey> = {
   ...VENDOR_FIELDS,
   ...TERM_FIELDS,
   ...RECIPE_FIELDS,
+  ...CRM_LOG_FIELDS,
   name: "name",
   role: "role",
   status: "status",
@@ -80,6 +84,12 @@ const CODES: Record<string, string> = {
   payment_from: "vendor.paymentFrom",
   kind: "center.kind",
 };
+/** Those that mean something else in records of these kinds. */
+const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
+  customer: { status: "customer.status", language: "customer.language" },
+  interaction: { status: "customer.status", kind: "interaction.kind" },
+};
+const MOMENTS = ["last_action", "happened_at"];
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
 
@@ -171,15 +181,15 @@ export function LogPage() {
               `${t(KINDS[record_kind].label)}: ${
                 record_kind === "number_series"
                   ? t(`numbers.${record_name}` as TextKey)
-                  : text("name", record_name)
+                  : text(record_kind, "name", record_name)
               }`,
           },
           {
             title: t("log.changes"),
-            render: (_, { changes }) =>
+            render: (_, { record_kind, changes }) =>
               Object.entries(changes ?? {}).map(([field, change]) => (
                 <div key={field}>
-                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(field, change)}
+                  {FIELDS[field] ? t(FIELDS[field]) : field}: {text(record_kind, field, change)}
                 </div>
               )),
           },
@@ -212,21 +222,22 @@ function DayField(props: { value?: string; onChosen: (day?: string) => void }) {
 function useValueText() {
   const t = useT();
   const moment = useMoment();
-  const single = (field: string, value: unknown): string => {
+  const single = (kind: Kind, field: string, value: unknown): string => {
     if (typeof value === "boolean") return t(value ? "yes" : "no");
     if (typeof value !== "string") return value == null ? "–" : String(value);
     if (value.startsWith("preset:")) return roleName(t, { name: null, preset: value.slice(7) });
-    if (field === "last_action") return moment(value);
-    return field in CODES ? t(`${CODES[field]}.${value}` as TextKey) : value;
+    if (MOMENTS.includes(field)) return moment(value);
+    const codes = CODES_OF[kind]?.[field] ?? CODES[field];
+    return codes ? t(`${codes}.${value}` as TextKey) : value;
   };
-  return (field: string, value: unknown): string => {
+  return (kind: Kind, field: string, value: unknown): string => {
     if (value === null) return t("log.changed");
-    if (!Array.isArray(value)) return single(field, value);
+    if (!Array.isArray(value)) return single(kind, field, value);
     const [before, after] = value as [unknown, unknown];
     if (!Array.isArray(after))
       return before == null
-        ? single(field, after)
-        : `${single(field, before)} → ${single(field, after)}`;
+        ? single(kind, field, after)
+        : `${single(kind, field, before)} → ${single(kind, field, after)}`;
     const old = Array.isArray(before) ? (before as string[]) : [];
     const added = (after as string[]).filter((item) => !old.includes(item));
     const removed = old.filter((item) => !after.includes(item));

@@ -142,6 +142,23 @@ it("translates codes only where they are codes", async () => {
   expect(screen.getByText("Name: inactive → active")).toBeInTheDocument();
 });
 
+it("AC-CRM-19 shows customers and contacts with them in their own words", async () => {
+  const changes = { status: ["no_contact", "regular"], language: ["th", "en"] };
+  setUp("", [
+    entry(1, { record_kind: "customer", action: "update", record_name: "CU00001 World", changes }),
+    entry(2, {
+      record_kind: "interaction",
+      record_name: "CU00001 World",
+      changes: { kind: [null, "call"], happened_at: [null, "2026-12-28T17:05:00+00:00"] },
+    }),
+  ]);
+  const [, first, second] = await screen.findAllByRole("row");
+  expect(first).toHaveTextContent("Status: No contact yet → Regular customer");
+  expect(first).toHaveTextContent("Language of documents: Thai → English");
+  expect(second).toHaveTextContent("Phone call");
+  expect(second).toHaveTextContent("When: 2026-12-29 00:05");
+});
+
 it("without any entry it says so", async () => {
   setUp("", []);
   expect(await screen.findByText("Nothing has happened yet")).toBeInTheDocument();

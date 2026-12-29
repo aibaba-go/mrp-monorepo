@@ -16,6 +16,7 @@ export const MESSAGE_KEYS = [
   "error.email_unavailable",
   "error.forbidden",
   "error.http",
+  "error.in_future",
   "error.in_use",
   "error.in_use_by_deleted",
   "error.internal",
@@ -31,6 +32,7 @@ export const MESSAGE_KEYS = [
   "error.not_signed_in",
   "error.number_taken",
   "error.number_used",
+  "error.one_default",
   "error.other_account",
   "error.other_unit",
   "error.own_role",
@@ -65,6 +67,12 @@ export const RESOURCES = {
   "costs": [
     "read",
     "update"
+  ],
+  "customers": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ],
   "items": [
     "read",

@@ -18,6 +18,7 @@ from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
 from app.modules.costing.router import router as costing_router
+from app.modules.crm.router import router as crm_router
 from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
@@ -103,6 +104,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(recipes_router)
     app.include_router(purchasing_router)
     app.include_router(costing_router)
+    app.include_router(crm_router)
     return app
 
 

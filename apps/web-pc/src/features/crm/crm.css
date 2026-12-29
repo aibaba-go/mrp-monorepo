@@ -1,0 +1,56 @@
+.address {
+  margin: 0 0 12px;
+  padding: 8px 16px 12px;
+  border: 1px solid rgb(128 128 128 / 25%);
+  border-radius: 8px;
+}
+
+.address > legend {
+  width: auto;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  font-size: inherit;
+}
+
+.address__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  column-gap: 16px;
+}
+
+.address__fields .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.customer-same {
+  margin: -12px 0 16px;
+}
+
+.day-field__usual {
+  margin-top: 4px;
+}
+
+.interactions {
+  margin-top: 32px;
+}
+
+.interactions__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.interactions__header > h2.ant-typography {
+  margin: 0;
+  font-size: 18px;
+}
+
+.interactions__text {
+  max-width: 480px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

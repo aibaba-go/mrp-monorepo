@@ -1,19 +1,19 @@
 import type { components } from "@mrp/api-client";
 
+import {
+  cleanContacts,
+  contactValues,
+  filled,
+  numberOrNull,
+  textOrNull,
+  type ContactValues,
+  type Currency,
+} from "../../components/partyValues";
 import type { TextKey } from "../../i18n";
 
 type Schemas = components["schemas"];
 export type Vendor = Schemas["VendorDetails"];
 export type Term = Schemas["Term"];
-export type Currency = Vendor["currency"];
-type Contact = Record<"name" | "job_title" | "phone" | "email", string>;
-
-const ALL_CURRENCIES: Record<Currency, true> = {
-  ...{ THB: true, USD: true, EUR: true, CNY: true, JPY: true },
-  ...{ SGD: true, MYR: true, HKD: true, GBP: true, AUD: true },
-};
-export const CURRENCIES = Object.keys(ALL_CURRENCIES) as Currency[];
-
 const TEXTS = [
   "code",
   "name",
@@ -37,11 +37,8 @@ export interface Values extends Record<(typeof TEXTS)[number] | (typeof DAYS)[nu
   country: string;
   currency: Currency;
   payment_from: Vendor["payment_from"];
-  contacts: Contact[];
+  contacts: ContactValues[];
 }
-
-const filled = <N extends string>(names: readonly N[], of: (name: N) => unknown) =>
-  Object.fromEntries(names.map((name) => [name, String(of(name) ?? "")])) as Record<N, string>;
 
 export const EMPTY: Values = {
   ...filled([...TEXTS, ...DAYS], () => ""),
@@ -50,27 +47,20 @@ export const EMPTY: Values = {
   payment_from: "invoice_date",
   contacts: [],
 };
-const CONTACT = ["name", "job_title", "phone", "email"] as const;
 
 export function valuesOf(vendor: Vendor): Values {
   const { country, currency, payment_from, contacts } = vendor;
   return {
     ...filled([...TEXTS, ...DAYS], (name) => vendor[name]),
     ...{ country, currency, payment_from },
-    contacts: contacts.map((contact) => filled(CONTACT, (name) => contact[name])),
+    contacts: contactValues(contacts),
   };
 }
-
-export const textOrNull = (value?: string) => value?.trim() || null;
-export const numberOrNull = (value?: string) => (value?.trim() ? Number(value) : null);
 
 /** As the server takes them. */
 export function clean(values: Partial<Values>): Record<string, unknown> {
   const one = (name: string, value: unknown) => {
-    if (name === "contacts")
-      return (value as Contact[]).map((contact) =>
-        Object.fromEntries(CONTACT.map((field) => [field, textOrNull(contact[field])])),
-      );
+    if (name === "contacts") return cleanContacts(value as ContactValues[]);
     if (name === "lead_time_days" || name === "payment_days") return numberOrNull(value as string);
     return textOrNull(value as string);
   };

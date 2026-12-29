@@ -2,63 +2,42 @@
 
 import uuid
 from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated
 
 from pydantic import (
     BaseModel,
-    BeforeValidator,
-    ConfigDict,
     Field,
-    StringConstraints,
 )
 
 from app.core.fields import (
     DECIMAL_TEXT,
     LEFT_OUT,
-    PRINTABLE,
     Code,
     Currency,
-    Email,
     Factor,
     Line20,
     Line50,
     Line100,
     Line200,
     Line300,
-    Name,
     Notes,
     Quantity,
 )
+from app.core.parties import (
+    Contact,
+    Contacts,
+    Country,
+    OptionalEmail,
+    PartyName,
+    PaymentDays,
+    PaymentFrom,
+)
 
-
-def _blank_is_nothing(value: Any) -> Any:
-    return None if isinstance(value, str) and not value.strip() else value
-
-
-VendorName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=PRINTABLE)
-]
-OptionalEmail = Annotated[Email | None, BeforeValidator(_blank_is_nothing)]
-Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]  # ISO 3166
 Days = Annotated[int, Field(ge=0, le=999)]
-PaymentDays = Annotated[int, Field(ge=0, le=365)]
-PaymentFrom = Literal["invoice_date", "end_of_month"]
 Priority = Annotated[int, Field(ge=0, le=999)]
 
 
 # ---- vendors
-
-
-class Contact(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    name: Name
-    job_title: Line100 | None = None
-    phone: Line50 | None = None
-    email: OptionalEmail = None
-
-
-Contacts = Annotated[list[Contact], Field(max_length=50)]
 
 
 class VendorSummary(BaseModel):
@@ -111,7 +90,7 @@ class _MayBeEmpty(BaseModel):
 
 class NewVendor(_MayBeEmpty):
     code: Code | None = Field(default=None, description="Empty: the next number")
-    name: VendorName
+    name: PartyName
     country: Country = "TH"
     currency: Currency = "THB"
     payment_from: PaymentFrom = "invoice_date"
@@ -122,7 +101,7 @@ class VendorChange(_MayBeEmpty):
     """Only the fields that change; `contacts` are all of them."""
 
     code: Code = LEFT_OUT
-    name: VendorName = LEFT_OUT
+    name: PartyName = LEFT_OUT
     country: Country = LEFT_OUT
     currency: Currency = LEFT_OUT
     payment_from: PaymentFrom = LEFT_OUT
