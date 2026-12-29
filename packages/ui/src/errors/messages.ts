@@ -12,14 +12,22 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.already_invited":
       "This email address already has an open invitation. Create a new link for it in the list.",
     "error.already_member": "This person is already a member of this company.",
+    "error.barcode_check_digit":
+      "The last digit of this barcode does not fit the others. Check the number.",
+    "error.barcode_taken": "{item} has this barcode already.",
     "error.company_required": "No company is chosen. Open the start page and choose one.",
     "error.conflict": "Somebody else changed this at the same moment. Try again.",
+    "error.conversion_twice": "Each unit can only be there once.",
     "error.cross_site": "This request did not come from a page of this system.",
     "error.email_unavailable": "This system cannot send email at the moment.",
     "error.forbidden": "Your role does not allow this.",
     "error.http": "The server did not accept this request.",
+    "error.in_use": "This is still in use: {users}.",
+    "error.in_use_by_deleted":
+      "Deleted items still have this, and could not be restored without it: {users}.",
     "error.internal": "Something went wrong on the server.",
     "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
+    "error.item_not_draft": "An active item cannot become a draft again.",
     "error.last_administrator": "A company needs at least one active administrator.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
     "error.method_not_allowed": "The server did not accept this request.",
@@ -28,11 +36,15 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.network": "Cannot reach the server. Check your internet connection.",
     "error.not_found": "This does not exist, or it was deleted.",
     "error.not_signed_in": "Your session has ended. Sign in again.",
+    "error.number_taken": "This number is already in use, perhaps by a deleted record.",
+    "error.number_used":
+      "Numbers up to here may have been used already. Choose a higher one, or another prefix.",
     "error.other_account": "This invitation is for another account.",
     "error.own_role": "You cannot change your own role.",
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",
     "error.password.same_as_name": "The password must differ from your email and company name.",
+    "error.record_deleted": "Somebody has deleted this meanwhile.",
     "error.role_in_use":
       "Members or open invitations still use this role. Give them another role first.",
     "error.sign_in_first": "Sign in to your account first.",

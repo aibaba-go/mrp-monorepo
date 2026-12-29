@@ -1,5 +1,6 @@
 import { call, getBackendStatus } from "@mrp/api-client";
 import { Loading, PageCrashed, SignOutPage, StatusPage } from "@mrp/ui";
+import type { ComponentType } from "react";
 import type { RouteObject } from "react-router";
 
 import { HomePage } from "../features/home";
@@ -23,6 +24,54 @@ function Status() {
   const t = useT();
   return <StatusPage title={t("statusPage.title")} fetchStatus={() => getBackendStatus(api)} />;
 }
+
+/** A page of a company, loaded when it is opened. */
+const guarded = (
+  path: string,
+  permission: string,
+  load: () => Promise<ComponentType>,
+): RouteObject => ({
+  path,
+  lazy: async () => {
+    const Page = await load();
+    return {
+      element: (
+        <Allowed permission={permission}>
+          <Page />
+        </Allowed>
+      ),
+    };
+  },
+});
+
+const identity = {
+  members: () => import("../features/identity/MembersPage"),
+  roles: () => import("../features/identity/RolesPages"),
+};
+const items = () => import("../features/items");
+
+/** With the same permissions as in layout/menu.ts. */
+const companyPages: RouteObject[] = [
+  guarded("items", "items:read", async () => (await items()).ItemsPage),
+  guarded("items/new", "items:create", async () => (await items()).NewItemPage),
+  guarded("items/groups", "items:read", async () => (await items()).GroupsPage),
+  guarded("items/units", "items:read", async () => (await items()).UnitsPage),
+  guarded("items/:itemId", "items:read", async () => (await items()).ItemPage),
+  guarded("settings/members", "members:read", async () => (await identity.members()).MembersPage),
+  guarded("settings/roles", "roles:read", async () => (await identity.roles()).RolesPage),
+  guarded("settings/roles/new", "roles:create", async () => (await identity.roles()).NewRolePage),
+  guarded("settings/roles/:roleId", "roles:read", async () => (await identity.roles()).RolePage),
+  guarded(
+    "settings/numbers",
+    "settings:read",
+    async () => (await import("../features/settings")).NumbersPage,
+  ),
+  guarded(
+    "settings/log",
+    "members:read",
+    async () => (await import("../features/history")).LogPage,
+  ),
+];
 
 export const routes: RouteObject[] = [
   {
@@ -90,71 +139,7 @@ export const routes: RouteObject[] = [
                 errorElement: <PageCrashed />,
                 children: [
                   { index: true, element: <HomePage /> },
-                  {
-                    path: "settings/roles",
-                    lazy: async () => {
-                      const { RolesPage } = await import("../features/identity/RolesPages");
-                      return {
-                        element: (
-                          <Allowed permission="roles:read">
-                            <RolesPage />
-                          </Allowed>
-                        ),
-                      };
-                    },
-                  },
-                  {
-                    path: "settings/roles/new",
-                    lazy: async () => {
-                      const { NewRolePage } = await import("../features/identity/RolesPages");
-                      return {
-                        element: (
-                          <Allowed permission="roles:create">
-                            <NewRolePage />
-                          </Allowed>
-                        ),
-                      };
-                    },
-                  },
-                  {
-                    path: "settings/roles/:roleId",
-                    lazy: async () => {
-                      const { RolePage } = await import("../features/identity/RolesPages");
-                      return {
-                        element: (
-                          <Allowed permission="roles:read">
-                            <RolePage />
-                          </Allowed>
-                        ),
-                      };
-                    },
-                  },
-                  {
-                    path: "settings/log",
-                    lazy: async () => {
-                      const { LogPage } = await import("../features/history");
-                      return {
-                        element: (
-                          <Allowed permission="members:read">
-                            <LogPage />
-                          </Allowed>
-                        ),
-                      };
-                    },
-                  },
-                  {
-                    path: "settings/members",
-                    lazy: async () => {
-                      const { MembersPage } = await import("../features/identity/MembersPage");
-                      return {
-                        element: (
-                          <Allowed permission="members:read">
-                            <MembersPage />
-                          </Allowed>
-                        ),
-                      };
-                    },
-                  },
+                  ...companyPages,
                   { path: "*", element: <NotFoundPage /> },
                 ],
               },

@@ -25,15 +25,18 @@ export function useListState<N extends string>(names: readonly N[]) {
     page,
     filters,
     filtered: Object.keys(filters).length > 0,
+    /** Like the parameter of the endpoint: "name", or "-name" for descending. */
+    sort: params.get("sort") ?? undefined,
+    sortBy: (sort?: string) => change({ sort, page: undefined }),
     toPage: (next: number) => change({ page: next > 1 ? String(next) : undefined }),
     /** Other filters begin on the first page again. */
     filter: (values: Partial<Record<N, string | undefined>>) =>
       change({ ...values, page: undefined }),
-    clear: () => setParams({}),
+    clear: () => change(Object.fromEntries([...names, "page"].map((name) => [name, undefined]))),
   };
 }
 
 export type ListState = Pick<
   ReturnType<typeof useListState>,
-  "page" | "filtered" | "toPage" | "clear"
+  "page" | "filtered" | "toPage" | "clear" | "sort" | "sortBy"
 >;

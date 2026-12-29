@@ -169,7 +169,7 @@ def set_tenant(session, transaction, connection):
 |---|---|---|
 | `mrp_migrator` | Alembic | 表的所有者，运行期不用 |
 | `mrp_app` | API、worker 的业务处理 | 受 RLS 限制；流水、审计只能新增 |
-| `mrp_auth` | API 的登录、会话，以及开通公司 | 只有账号、会话、公司、角色、成员、邀请这些表；`mrp_app` 反过来读不到口令与会话 |
+| `mrp_auth` | API 的登录、会话，以及开通公司 | 只有账号、会话、公司、角色、成员、邀请这些表；另可为新公司新增单位与分组，但不能读取；`mrp_app` 反过来读不到口令与会话 |
 | `mrp_dispatcher`（新增） | worker 领取任务与事件 | 只能跨租户访问 `job` 与以后的 `outbox_event`（A-05） |
 | `mrp_maintenance`（新增） | 清理与删除公司数据 | 只在专用任务中使用（A-06） |
 

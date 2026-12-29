@@ -26,6 +26,8 @@ const en = {
   crashed: "This page could not be loaded",
   crashedHint: "Check your internet connection, then try again.",
   copyByHand: "The link is selected. Copy it with Ctrl+C.",
+  "decimal.positive": "Enter a number above 0 with at most {decimals} decimals, like 1234.5.",
+  "decimal.wrong": "Enter a number from 0 with at most {decimals} decimals, like 1234.5.",
   emailWrong: "This is not an email address.",
   link: "Link",
   linkOnce: "This link is shown only now. After closing you cannot see it again.",
@@ -33,6 +35,8 @@ const en = {
   "list.more": "More than {total}",
   "list.noPage": "The list does not have this many pages",
   "list.nothingFound": "Nothing matches these filters",
+  "list.searchHint":
+    "table && -oak: contains table, but not oak. (a || b): one of them. _: any character.",
   "list.toFirst": "To the first page",
   "list.total": "{total} in total",
   loading: "Loading",

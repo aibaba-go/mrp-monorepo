@@ -1,3 +1,4 @@
+import { RESOURCES } from "@mrp/api-client";
 import { FakeBackend, openApp, signInAs, type Handler } from "@mrp/ui/test/app";
 
 import type { Me, MyCompany } from "../layout/company";
@@ -5,8 +6,8 @@ import { routes } from "../routes";
 
 export { cleanUp, refusal, startFresh } from "@mrp/ui/test/app";
 
-export const ALL = ["members", "roles"].flatMap((r) =>
-  ["read", "create", "update", "delete"].map((action) => `${r}:${action}`),
+export const ALL = Object.entries(RESOURCES).flatMap(([resource, actions]) =>
+  actions.map((action) => `${resource}:${action}`),
 );
 
 export function company(id: string, name: string, permissions = ALL, preset = "administrator") {

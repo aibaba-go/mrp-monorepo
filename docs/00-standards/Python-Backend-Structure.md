@@ -3,7 +3,7 @@ doc_id: STD-005
 title: "后端结构"
 type: standard
 status: active
-version: 1.5.0
+version: 1.6.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -86,8 +86,13 @@ services/api/
 | 新建接口 | 加上 `submission` 依赖；事务开头调用 `earlier_result`，保存后调用 `remember` |
 | 有编辑页的记录 | 模型继承 `VersionMixin`，接口加上 `based_on`，锁定该行后调用 `check_version` |
 | 列表 | 接口参数用 `Listing`，加上自己的筛选参数，由 `read_page` 排序、搜索、分页 |
+| 数量、金额 | 接口模型用 `core/fields.py` 的 `Quantity`：JSON 中为文本，不接受数字与超过 4 位的小数 |
+| 可恢复的删除 | 表中加 `deleted_at`；列表默认不含已删除的；修改已删除的记录时返回 `record_deleted` |
+| 重复与使用中 | 由数据库约束发现；用 `broken_constraint` 判断是哪一条，再用 `wrong`、`in_use` 说明原因。不先查后写 |
 | 单据编号 | 前缀写入 `core/numbers.py` 的 `PREFIXES`；**在保存数据的事务之前**调用 `take_number` |
 | 通知其他模块 | 事务中调用 `EVENTS.publish`；接收方在 `workers/registry.py` 登记，用传入的 `db` 处理，重复送达不会再次执行 |
+
+**新公司自带的数据**：由各模块提供函数，`main.py` 交给平台模块，在开通公司的事务中以 `mrp_auth` 执行。该账号对这些表只能新增，因此不能用会读回数据的 ORM 写法，见 `items/repository.py`。已有公司由迁移补上。
 
 ## 8. 检查
 
@@ -105,6 +110,7 @@ services/api/
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.6.0 | 2026-12-29 | §7 增加数量、删除与恢复、重复与使用中；新公司的初始数据（FR-ITM-08、FR-COM-09） |
 | 1.5.0 | 2026-12-29 | §6 说明运营人员进入公司时的权限（FR-ADM-08） |
 | 1.4.0 | 2026-12-29 | 新增 §7 保存数据的约定（FR-IAM-14、FR-COM-01、11、FR-PLAT-21、22、FR-SET-04） |
 | 1.3.0 | 2026-12-29 | §6 增加拒绝原因的登记与 `requires_any`（FR-COM-06、FR-IAM-20） |

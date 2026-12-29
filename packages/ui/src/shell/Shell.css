@@ -98,6 +98,15 @@
   margin-bottom: 16px;
 }
 
+.page-header__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .page-header__title {
   margin: 0;
   font-size: 20px;
