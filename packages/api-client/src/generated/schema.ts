@@ -1215,6 +1215,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quotations/{quotation_id}/versions/{number}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document
+         * @description For the customer, in the language of the version. It has no costs.
+         */
+        get: operations["getQuotationDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -1704,11 +1724,35 @@ export interface components {
         };
         /** CompanySettings */
         CompanySettings: {
+            /** Address En */
+            address_en?: string | null;
+            /** Address Th */
+            address_th?: string | null;
+            /**
+             * Branch Code
+             * @description 00000: the head office
+             */
+            branch_code?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Logo
+             * @description A PNG or JPEG of at most 2 MB, as a data: address
+             */
+            logo?: string | null;
+            /** Name En */
+            name_en?: string | null;
+            /** Name Th */
+            name_th?: string | null;
+            /** Phone */
+            phone?: string | null;
             /**
              * Quotation Days
              * @description That a new quotation is valid
              */
             quotation_days: number;
+            /** Tax Id */
+            tax_id?: string | null;
             /**
              * Tax Rate
              * @description Of new documents for customers in Thailand
@@ -1720,19 +1764,47 @@ export interface components {
              * @description Send it back as If-Match with a change
              */
             version: number;
+            /** Website */
+            website?: string | null;
         };
         /**
          * CompanySettingsChange
          * @description Only the fields that change.
          */
         CompanySettingsChange: {
+            /** Address En */
+            address_en?: string | null;
+            /** Address Th */
+            address_th?: string | null;
+            /**
+             * Branch Code
+             * @description 00000: the head office
+             */
+            branch_code?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Logo
+             * @description A PNG or JPEG of at most 2 MB, as a data: address
+             */
+            logo?: string | null;
+            /** Name En */
+            name_en?: string | null;
+            /** Name Th */
+            name_th?: string | null;
+            /** Phone */
+            phone?: string | null;
             /** Quotation Days */
             quotation_days?: number;
+            /** Tax Id */
+            tax_id?: string | null;
             /**
              * Tax Rate
              * @example 12.5
              */
             tax_rate?: string;
+            /** Website */
+            website?: string | null;
         };
         /** ConfirmResetRequest */
         ConfirmResetRequest: {
@@ -7819,6 +7891,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotationContent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getQuotationDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                quotation_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

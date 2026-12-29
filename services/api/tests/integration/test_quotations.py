@@ -460,14 +460,15 @@ async def test_ac_set_15_the_tax_of_new_quotations(offers):
     world = await offers.customer()
     before = await offers.quotation(customer_id=world["id"], title="Before")
     first = await offers.get("/company-settings")
-    assert first == {"tax_rate": "7", "quotation_days": 30, "version": 0}
+    known = {name: value for name, value in first.items() if value is not None}
+    assert known == {"tax_rate": "7", "quotation_days": 30, "version": 0}
 
     async def change(version: int, **body):
         etag = f'"{version}"'
         return await offers.send("PATCH", "/company-settings", body, If_Match=etag)
 
     changed = await change(0, tax_rate="10")
-    assert changed.json() == {"tax_rate": "10", "quotation_days": 30, "version": 1}
+    assert changed.json() == {**first, "tax_rate": "10", "version": 1}
     assert code_of(await change(0, tax_rate="11")) == (409, "version_conflict")
     assert (await change(1, quotation_days=14)).json()["version"] == 2
     after = await offers.quotation(customer_id=world["id"], title="After")

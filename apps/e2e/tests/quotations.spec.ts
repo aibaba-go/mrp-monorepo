@@ -1,9 +1,28 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
 
 const menu = (page: Page, name: string) =>
   page.getByRole("menuitem", { name, exact: true }).getByRole("link").click();
+
+/** One red point. */
+const DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+
+/** The PDF of the version that is shown; only the image has the software to make it. */
+async function paper(page: Page, where?: "dialog"): Promise<Buffer | undefined> {
+  if (!process.env.E2E_APP_URL) return undefined;
+  const loaded = page.waitForEvent("download");
+  const button = where ? page.getByRole(where).getByRole("button", { name: "PDF" }) : undefined;
+  await (button ?? page.getByRole("button", { name: "PDF" })).click();
+  const download = await loaded;
+  expect(download.suggestedFilename()).toBe("QT00001-v1.pdf");
+  const file = readFileSync(await download.path());
+  expect(file.subarray(0, 5).toString()).toBe("%PDF-");
+  return file;
+}
 
 /** Waits for the answer: the message of an earlier save may still be there. */
 async function save(page: Page) {
@@ -12,7 +31,7 @@ async function save(page: Page) {
   expect((await saved).status()).toBe(200);
 }
 
-test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15 two versions of an offer", async ({
+test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15, 16, AC-DOC-15 two versions of an offer", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -22,7 +41,18 @@ test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15 two versions of an offer", as
   await createAccount(page, await openCompany(ops, unique("Company"), ann.email), ann);
 
   await menu(page, "Company settings");
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit: About the company" }).click();
+  await page.getByLabel("Name in Thai").fill("บริษัท ตัวอย่าง จำกัด");
+  await page.getByLabel("Tax ID").fill("0105536000313");
+  await page.getByLabel("Choose a logo").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(DOT, "base64"),
+  });
+  await expect(page.getByRole("dialog").getByRole("img", { name: "Logo" })).toBeVisible();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("บริษัท ตัวอย่าง จำกัด")).toBeVisible();
+  await page.getByRole("button", { name: "Edit: New documents" }).click();
   await page.getByLabel("Tax for customers in Thailand").fill("10");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("10 %")).toBeVisible();
@@ -51,6 +81,7 @@ test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15 two versions of an offer", as
   await expect(page.getByLabel("Price 1")).toHaveCount(0);
   expect(await fits(page)).toBe(true);
 
+  const first = await paper(page);
   await page.getByRole("button", { name: "New version" }).click();
   await page.getByLabel("Price 2").fill("8.50");
   await save(page);
@@ -59,6 +90,8 @@ test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15 two versions of an offer", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Version 1" }).click();
   await expect(page.getByRole("dialog").getByRole("cell", { name: "1,800.00" })).toBeVisible();
+  // the same file as when it was the current one (AC-DOC-15)
+  expect((await paper(page, "dialog"))?.equals(first!) ?? true).toBe(true);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 

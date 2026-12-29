@@ -1,0 +1,13 @@
+.company-lines {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.company-logo {
+  display: block;
+  max-width: 240px;
+  max-height: 100px;
+  padding: 4px;
+  border: 1px solid rgb(128 128 128 / 25%);
+  background: #fff; /* as on paper, also in a dark window */
+}

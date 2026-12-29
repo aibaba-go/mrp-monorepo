@@ -1,14 +1,25 @@
 """Endpoints for the settings of a company (FR-SET)."""
 
+from base64 import b64encode
 from decimal import Decimal
 from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.core.access import database, requires
-from app.core.fields import DECIMAL_TEXT, LEFT_OUT, Currency
+from app.core.fields import (
+    DECIMAL_TEXT,
+    LEFT_OUT,
+    Currency,
+    Line20,
+    Line50,
+    Line200,
+    Line300,
+    Lines500,
+)
 from app.core.numbers import Series
+from app.core.parties import OptionalEmail
 from app.core.versions import based_on
 from app.modules.settings import service
 
@@ -94,26 +105,47 @@ Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2), *DECIMAL_TEX
 Days = Annotated[int, Field(ge=1, le=365)]
 
 
-class CompanySettings(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class _Letterhead(BaseModel):
+    """What documents say about the company; all of it may be empty."""
 
+    name_th: Line200 | None = None
+    name_en: Line200 | None = None
+    address_th: Lines500 | None = None
+    address_en: Lines500 | None = None
+    tax_id: Line50 | None = None
+    branch_code: Line20 | None = Field(default=None, description="00000: the head office")
+    phone: Line50 | None = None
+    email: OptionalEmail = None
+    website: Line300 | None = None
+    logo: Annotated[str, Field(max_length=2_900_000)] | None = Field(
+        default=None, description="A PNG or JPEG of at most 2 MB, as a data: address"
+    )
+
+
+class CompanySettings(_Letterhead):
     tax_rate: Percent = Field(description="Of new documents for customers in Thailand")
     quotation_days: int = Field(description="That a new quotation is valid")
     version: int = Field(description="Send it back as If-Match with a change")
 
 
-class CompanySettingsChange(BaseModel):
+class CompanySettingsChange(_Letterhead):
     """Only the fields that change."""
 
     tax_rate: Percent = LEFT_OUT
     quotation_days: Days = LEFT_OUT
 
 
+def _company(found: service.CompanyDefaults, logo: tuple[str, bytes] | None) -> CompanySettings:
+    known = {name: getattr(found, name) for name in CompanySettings.model_fields if name != "logo"}
+    picture = f"data:{logo[0]};base64,{b64encode(logo[1]).decode()}" if logo else None
+    return CompanySettings(**known, logo=picture)
+
+
 @company_router.get(
     "", operation_id="getCompanySettings", dependencies=[Depends(requires("settings", "read"))]
 )
 async def get_company_settings(db: Db) -> CompanySettings:
-    return CompanySettings.model_validate(await service.read_company_settings(db))
+    return _company(*await service.read_company_settings(db))
 
 
 @company_router.patch(
@@ -125,6 +157,4 @@ async def update_company_settings(
     body: CompanySettingsChange, version: Annotated[int, Depends(based_on)], db: Db
 ) -> CompanySettings:
     values = {name: value for name, value in body if name in body.model_fields_set}
-    return CompanySettings.model_validate(
-        await service.update_company_settings(db, version, values)
-    )
+    return _company(*await service.update_company_settings(db, version, values))

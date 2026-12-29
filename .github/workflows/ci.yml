@@ -37,6 +37,11 @@ jobs:
         with:
           version: "0.13.6"
       - run: uv sync --frozen
+      - name: libraries and fonts for PDF files, as in the Dockerfile
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --yes --no-install-recommends \
+            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-droid-fallback fonts-dejavu-core
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pyright
@@ -45,6 +50,7 @@ jobs:
       - run: uv run pytest -v
         env:
           REQUIRE_INTEGRATION: "1"
+          REQUIRE_PDF: "1"
           TEST_DB_HOST: localhost
           TEST_DB_PORT: "5432"
           TEST_DB_NAME: mrp_test_ci

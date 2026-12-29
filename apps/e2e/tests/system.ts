@@ -40,7 +40,8 @@ export async function operator(browser: Browser): Promise<Page> {
   await page.getByLabel("User name").fill(username);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+  // checking a password is slow on purpose, and all tests begin with it at once
+  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible({ timeout: 20_000 });
   return page;
 }
 

@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.access import Access, database, requires
@@ -451,6 +451,19 @@ async def get_version(
 ) -> QuotationContent:
     view = await service.get_version(db, quotation_id, number)
     return QuotationContent(**_content(view, reader))
+
+
+@router.get(
+    "/{quotation_id}/versions/{number}/document",
+    operation_id="getQuotationDocument",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF"}},
+)
+async def get_document(quotation_id: uuid.UUID, number: int, reader: Reader, db: Db) -> Response:
+    """For the customer, in the language of the version. It has no costs."""
+    name, content = await service.document(db, quotation_id, number)
+    headers = {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"}
+    return Response(content, media_type="application/pdf", headers=headers)
 
 
 @router.patch("/{quotation_id}", operation_id="updateQuotation", response_model_exclude_unset=True)

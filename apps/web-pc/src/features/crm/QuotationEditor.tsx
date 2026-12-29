@@ -35,6 +35,7 @@ import { useUnits } from "../items";
 import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
 import { readCustomer, useManagers } from "./queries";
+import { PdfButton } from "./PdfButton";
 import { QuotationContent, QuotationStatusTag, QuotationTotals } from "./QuotationContent";
 import {
   cleanQuotation,
@@ -140,41 +141,48 @@ export function QuotationEditor(props: { quotation: Quotation }) {
           </Space>
         }
         actions={
-          mayChange && (
-            <>
-              {status === "draft" && base.versions.length > 1 && (
-                <Button onClick={() => open({ kind: "discard" })}>{t("quotation.discard")}</Button>
-              )}
-              {status === "draft" && (
-                <Button
-                  type="primary"
-                  disabled={changed}
-                  title={changed ? t("quotation.saveFirst") : undefined}
-                  onClick={() => open({ kind: "send" })}
-                >
-                  {t("quotation.send")}
-                </Button>
-              )}
-              {status === "sent" && (
-                <>
-                  <Button type="primary" onClick={() => open({ kind: "accept" })}>
-                    {t("quotation.accept")}
+          <>
+            <PdfButton quotation={base} number={base.number} unsaved={changed} />
+            {mayChange && (
+              <>
+                {status === "draft" && base.versions.length > 1 && (
+                  <Button onClick={() => open({ kind: "discard" })}>
+                    {t("quotation.discard")}
                   </Button>
-                  <Button onClick={() => open({ kind: "reject" })}>{t("quotation.reject")}</Button>
-                </>
-              )}
-              {(status === "sent" || status === "rejected") && (
-                <Button loading={again.pending} onClick={() => void again.run("versions")}>
-                  {t("quotation.newVersion")}
-                </Button>
-              )}
-              {(status === "accepted" || status === "rejected") && (
-                <Button loading={again.pending} onClick={() => void again.run("reopen")}>
-                  {t("quotation.reopen")}
-                </Button>
-              )}
-            </>
-          )
+                )}
+                {status === "draft" && (
+                  <Button
+                    type="primary"
+                    disabled={changed}
+                    title={changed ? t("quotation.saveFirst") : undefined}
+                    onClick={() => open({ kind: "send" })}
+                  >
+                    {t("quotation.send")}
+                  </Button>
+                )}
+                {status === "sent" && (
+                  <>
+                    <Button type="primary" onClick={() => open({ kind: "accept" })}>
+                      {t("quotation.accept")}
+                    </Button>
+                    <Button onClick={() => open({ kind: "reject" })}>
+                      {t("quotation.reject")}
+                    </Button>
+                  </>
+                )}
+                {(status === "sent" || status === "rejected") && (
+                  <Button loading={again.pending} onClick={() => void again.run("versions")}>
+                    {t("quotation.newVersion")}
+                  </Button>
+                )}
+                {(status === "accepted" || status === "rejected") && (
+                  <Button loading={again.pending} onClick={() => void again.run("reopen")}>
+                    {t("quotation.reopen")}
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         }
         field={(name, value, theirs) => ({
           label: t(QUOTATION_FIELDS[name as keyof QuotationValues]),
@@ -508,7 +516,12 @@ function OldVersion(props: { quotation: Quotation; number: number; onClose: () =
       width={1000}
       title={`${quotation.code} ${t("quotation.version", { n: number })}`}
       onCancel={onClose}
-      footer={<Button onClick={onClose}>{t("close")}</Button>}
+      footer={
+        <Space>
+          <PdfButton quotation={quotation} number={number} />
+          <Button onClick={onClose}>{t("close")}</Button>
+        </Space>
+      }
     >
       <QueryView query={query}>{(content) => <QuotationContent content={content} />}</QueryView>
     </Modal>
