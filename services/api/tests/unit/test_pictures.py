@@ -3,7 +3,7 @@
 from io import BytesIO
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageFile
 
 from app.core.pictures import small_picture
 
@@ -67,6 +67,10 @@ def test_colors_of_every_kind():
         file(Image.new("1", (10_000, 5_000)), "PNG"),
     ],
 )
-def test_ac_set_17_no_picture(content):
+@pytest.mark.parametrize("tolerant", [False, True])
+def test_ac_set_17_no_picture(content, tolerant, monkeypatch):
+    # True: as it is after the first PDF was made
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", tolerant)
     with pytest.raises(ValueError):
         small_picture(content, MOST)
+    assert ImageFile.LOAD_TRUNCATED_IMAGES is tolerant

@@ -6,7 +6,7 @@ import re
 import threading
 from io import BytesIO
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageFile, ImageOps, UnidentifiedImageError
 
 LARGEST_FILE = 2 * 1024 * 1024
 # A tiny file can claim to be enormous. JPEG is read in a smaller size at once, PNG is not.
@@ -33,10 +33,14 @@ def small_picture(content: bytes, most: tuple[int, int]) -> tuple[str, bytes]:
     """(media type, content) of at most that width and height. ValueError if it is no PNG or
     JPEG. For a thread of its own."""
     with _ONE_AT_A_TIME:
+        # WeasyPrint has this switched on for the whole process as soon as it is imported
+        tolerant, ImageFile.LOAD_TRUNCATED_IMAGES = ImageFile.LOAD_TRUNCATED_IMAGES, False
         try:
             return _small(content, most)
         except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
             raise ValueError("not a picture") from None
+        finally:
+            ImageFile.LOAD_TRUNCATED_IMAGES = tolerant
 
 
 def _small(content: bytes, most: tuple[int, int]) -> tuple[str, bytes]:

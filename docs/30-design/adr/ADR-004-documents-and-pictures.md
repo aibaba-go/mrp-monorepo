@@ -28,9 +28,10 @@ doc_source: manual
 ## 约束
 
 - 图片：只接受 PNG 与 JPEG，最大 2 MB；先限制点数再解码，同时只处理一张；只保存重新编码后的结果，不保存原文件。
+- WeasyPrint 加载时会让 Pillow 在整个进程中接受残缺的图片；`core/pictures.py` 读取时关闭这个开关。
 - PDF：只允许内嵌资源，每个进程同时最多 2 份。
 - 两者都是处理外部输入的库，有安全更新时优先升级。
 
 ## 影响
 
-后端镜像从约 470 MB 增加到约 690 MB。Windows 上没有 Pango，`pnpm dev` 不能生成 PDF，须用本机测试环境。
+后端镜像从约 470 MB 增加到约 510 MB（同时去掉了安装工具留下的缓存）。Windows 上没有 Pango，`pnpm dev` 不能生成 PDF，须用本机测试环境。
