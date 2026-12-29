@@ -41,8 +41,10 @@ jobs:
           OSS_ACCESS_KEY_ID: ${{ secrets.OSS_READER_KEY_ID }}
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_READER_KEY_SECRET }}
           MAX_BACKUP_AGE_HOURS: "26"
+          MAX_DATA_AGE_MINUTES: "60"
         run: |
           docker run --rm -v restored:/var/lib/postgresql --entrypoint restore.sh \
             -e BACKUP_BUCKET -e BACKUP_PREFIX -e OSS_REGION \
-            -e OSS_ACCESS_KEY_ID -e OSS_ACCESS_KEY_SECRET -e MAX_BACKUP_AGE_HOURS \
+            -e OSS_ACCESS_KEY_ID -e OSS_ACCESS_KEY_SECRET \
+            -e MAX_BACKUP_AGE_HOURS -e MAX_DATA_AGE_MINUTES \
             mrp-backup latest

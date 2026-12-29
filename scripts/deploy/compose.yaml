@@ -79,6 +79,8 @@ services:
       - -c
       - archive_timeout=120
       - -c
+      - wal_keep_size=512MB # for a base backup that takes longer than a checkpoint
+      - -c
       - >-
         archive_command=zstd --quiet --force -o /wal/%f.partial %p && sync /wal/%f.partial
         && mv /wal/%f.partial /wal/%f.zst && sync /wal

@@ -61,15 +61,18 @@ rm -rf "$work"
 setup
 FAKE_DUMP_FAIL=1 bash "$backup" >/dev/null 2>&1; code=$?
 check "failed dump fails the run" test "$code" -ne 0
-check "failed dump leaves no file" test -z "$(find "$work" -name '*.dump*')"
-check "failed dump uploads nothing" bash -c "! grep -q ossutil '$FAKE_LOG'"
+check "failed dump leaves no file" test -z "$(find "$work" -name '*.dump*' -o -name '*.partial')"
+check "failed dump does not stop the base backup" test "$(bases)" -eq 1
 rm -rf "$work"
 
 setup
+touch -d '8 days ago' "$work/mrp-old8.dump"
 FAKE_BASE_FAIL=1 bash "$backup" >/dev/null 2>&1; code=$?
 check "failed base backup fails the run" test "$code" -ne 0
 check "failed base backup leaves no half file" test "$(find "$work" -type f ! -name calls.log | wc -l)" -eq 1
-check "failed base backup keeps the dump" test "$(dumps)" -eq 1
+check "failed base backup keeps and uploads the dump" \
+  test "$(dumps)" -eq 1 -a "$(grep -c '^ossutil cp .*/dump/' "$FAKE_LOG")" -eq 1
+check "old files are removed even then" test ! -e "$work/mrp-old8.dump"
 rm -rf "$work"
 
 finish

@@ -20,7 +20,7 @@ related: [DEP-002, ADR-003]
 | 逻辑备份 `mrp-*.dump` | 同上 | 7 天 | `<前缀>/dump/` |
 
 - 存储桶：`database-backup-erp`（曼谷），本系统只使用 `mrp/` 目录，每个环境一个子目录，如 `mrp/test`。
-- OSS 上保留 35 天；被覆盖的旧版本同样保留 35 天。
+- OSS 上保留 35 天；被覆盖或过期的版本再保留 14 天。
 - 恢复到任意时间点使用“物理备份 + 变更日志”；逻辑备份用于取出个别表。
 
 ## 两个 OSS 账号
@@ -81,8 +81,12 @@ related: [DEP-002, ADR-003]
 install -m 600 -o mrp-deploy -g mrp-deploy /dev/null /opt/mrp/secrets/oss-backup.env
 nano /opt/mrp/secrets/oss-backup.env
 sed -i 's/^BACKUP_LOCAL_ONLY=1/BACKUP_LOCAL_ONLY=0/' /opt/mrp/.env
-cd /opt/mrp && docker compose up -d --wait mrp-wal-upload && docker compose run --rm mrp-backup
+cd /opt/mrp
+docker compose run --rm --no-deps --entrypoint find mrp-wal-upload /wal -name '*.zst' -delete
+docker compose up -d --wait mrp-wal-upload && docker compose run --rm mrp-backup
 ```
+
+其中 `find` 删除此前只存在本机的日志；没有对应的云端备份，它们没有用处。
 
 GitHub（在仓库目录执行，前两条会提示输入密钥）：
 

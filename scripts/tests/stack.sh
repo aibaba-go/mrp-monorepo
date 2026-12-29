@@ -171,6 +171,7 @@ restore() { # <when> [<docker options>]: into a new volume
     -v mrp-stack-restored:/var/lib/postgresql --entrypoint restore.sh \
     "ghcr.io/aibaba-go/mrp-backup:$IMAGE_TAG" "$when"
 }
+dated="-e MAX_BACKUP_AGE_HOURS=1 -e MAX_DATA_AGE_MINUTES"
 restored() { # <query>: the answer of the restored database, started like any other server
   docker run --rm --detach --name mrp-stack-restored -v mrp-stack-restored:/var/lib/postgresql \
     postgres:18 >/dev/null
@@ -203,7 +204,8 @@ fi
 check "AC-PLAT-65 all WAL is uploaded afterwards" until_uploaded
 check "AC-PLAT-66 a restore to the minute before the mistake succeeds" restore "$before"
 check "AC-PLAT-66 the deleted row is there" test "$(restored 'SELECT note FROM public.drill')" = "kept"
-check "AC-PLAT-64 the newest state can be restored" restore latest -e MAX_BACKUP_AGE_HOURS=1
+# shellcheck disable=SC2086  # options
+check "AC-PLAT-64 the newest state can be restored" restore latest $dated=10
 check "AC-PLAT-64 the last commit is there" test "$(restored 'SELECT note FROM public.drill')" = "later"
 check "a restored database keeps no recovery settings" \
   test "$(restored "SELECT current_setting('restore_command') || current_setting('archive_command')")" = "(disabled)"
@@ -215,5 +217,26 @@ check "AC-PLAT-64 and is there" grep -q 'on its own' <<<"$(restored 'SELECT note
 code=0; restore "$(date -u -d '+1 hour' +%Y-%m-%dT%H:%MZ)" >restore.log 2>&1 || code=$?
 check "a time after the archive is refused" test "$code" -ne 0
 check "and the reason is given" grep -q 'the archive ends before' restore.log
+if [ -z "${OSS_ENV_FILE:-}" ]; then
+  docker compose stop mrp-wal-upload
+  sleep 61
+  code=0
+  # shellcheck disable=SC2086
+  restore latest $dated=0 >restore.log 2>&1 || code=$?
+  check "AC-PLAT-72 an archive that has stopped fails the check" test "$code" -ne 0
+  check "AC-PLAT-72 and the time is given" grep -q 'last transaction in the archive is from 20' restore.log
+  # The files belong to root, so a container changes them.
+  in_bucket() { docker run --rm -v "$PWD/bucket:/bucket" postgres:18 sh -c "$1"; }
+  wal="$(in_bucket 'ls /bucket/mrp/stack/*/wal/*.zst' | grep -E '/[0-9A-F]{24}\.zst$' | tail -n 2 | head -n 1)"
+  in_bucket "mv $wal /bucket/kept && head -c 100 /bucket/kept >$wal"
+  code=0; restore latest >restore.log 2>&1 || code=$?
+  check "a damaged WAL file fails the restore" test "$code" -ne 0
+  in_bucket "rm $wal"
+  code=0; restore latest >restore.log 2>&1 || code=$?
+  check "AC-PLAT-71 a missing WAL file fails the restore" test "$code" -ne 0
+  check "AC-PLAT-71 and the place is given" grep -q 'is missing; restore to a time before' restore.log
+  in_bucket "mv /bucket/kept $wal"
+  docker compose start mrp-wal-upload
+fi
 query "DROP TABLE public.drill" >/dev/null
 finish

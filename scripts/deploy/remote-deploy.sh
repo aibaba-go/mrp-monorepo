@@ -48,6 +48,8 @@ docker compose --profile tools pull --policy missing
 step "database and its accounts"
 docker compose up --detach --wait postgres
 docker compose exec -T postgres psql -qtX -U mrp_admin -d mrp <"$here/db-roles.sql"
+# pg_hba.conf is mounted, not watched.
+docker compose exec -T postgres psql -qtX -U mrp_admin -d mrp -c "SELECT pg_reload_conf()" >/dev/null
 
 # Not healthy unless it could upload just now.
 step "WAL archive"

@@ -43,6 +43,10 @@ rm -rf "$work"
 setup
 FAKE_ARCHIVE_FAILING=t upload; code=$?
 check "PostgreSQL that cannot archive is reported" test "$code" -ne 0 -a ! -e "$HEALTHY"
+rm -rf "$FAKE_BUCKET"; mkdir "$FAKE_BUCKET"; touch "$FAKE_BUCKET/.down"
+upload; code=$?
+check "a bucket that refuses is noticed without any WAL" test "$code" -ne 0 -a ! -e "$HEALTHY"
+rm "$FAKE_BUCKET/.down"
 touch "$WAL_DIR/01.zst"
 FAKE_SYSTEM='' upload; code=$?
 check "an unknown database uploads nothing" test "$code" -ne 0 -a -e "$WAL_DIR/01.zst"

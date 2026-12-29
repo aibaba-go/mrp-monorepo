@@ -8,8 +8,8 @@
 #   2. all WAL since then
 #   3. PostgreSQL replays it up to that time and is stopped; the volume is ready for use
 # Environment: BACKUP_BUCKET, BACKUP_PREFIX, OSS_REGION, OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET.
-# MAX_BACKUP_AGE_HOURS (daily check, FR-PLAT-25): fail if the newest base backup is older, or if
-# no WAL has arrived since.
+# For the daily check (FR-PLAT-25): MAX_BACKUP_AGE_HOURS fails if the newest base backup is
+# older, MAX_DATA_AGE_MINUTES if the last transaction is; wal-upload.sh makes one every 10 minutes.
 set -euo pipefail
 
 when="${1:?usage: restore.sh latest | \"YYYY-MM-DD HH:MM[:SS]+07\"}"
@@ -71,13 +71,34 @@ ossutil cp --recursive --force --no-progress --start-after "$key$first" "$wal" "
   fail "cannot download $wal"
 count="$(find "$work/wal" -name '*.zst' | wc -l)"
 log "$count WAL files since $first"
-[ -z "${MAX_BACKUP_AGE_HOURS:-}" ] || [ "$count" -gt 0 ] ||
-  fail "no WAL has arrived since the base backup"
+# PostgreSQL takes a missing file for the end of the archive and would lose all after it. With a
+# time given it notices by itself that the archive ends too early.
+if [ "$when" = "latest" ]; then
+  gap=""
+  timeline=""
+  while read -r segment; do
+    number=$((16#${segment:8:8} * 256 + 16#${segment:16:8}))
+    if [ "${segment:0:8}" = "$timeline" ] && [ "$number" -ne $((previous + 1)) ]; then
+      gap="$segment"
+      break
+    fi
+    timeline="${segment:0:8}"
+    previous="$number"
+  done < <(find "$work/wal" -name '*.zst' -exec basename {} .zst \; | grep -xE '[0-9A-F]{24}' | sort)
+  [ -z "$gap" ] || fail "the WAL before $gap is missing; restore to a time before the gap instead"
+fi
+# A file that is there but cannot be unpacked stops the recovery: only codes above 125 do.
+cat >"$work/get-wal" <<GET
+#!/bin/sh
+[ -e "$work/wal/\$1.zst" ] || exit 1
+zstd --quiet --force --decompress -o "\$2" "$work/wal/\$1.zst" || exit 200
+GET
+chmod 755 "$work/get-wal"
 
 settings="$data/postgresql.auto.conf"
 cp "$settings" "$work/settings"
 {
-  echo "restore_command = 'zstd --quiet --force --decompress -o \"%p\" \"$work/wal/%f.zst\"'"
+  echo "restore_command = '\"$work/get-wal\" \"%f\" \"%p\"'"
   echo "hot_standby = off" # no connections before the recovery is complete
   echo "listen_addresses = ''"
   # Keeps the history of the new timeline; the server archives it when it starts.
@@ -105,6 +126,12 @@ if ! replayed; then
   fail "PostgreSQL could not replay the WAL"
 fi
 grep -oE '(recovery stopping .*|last completed transaction .*)' "$work/postgres.log" || true
+if [ -n "${MAX_DATA_AGE_MINUTES:-}" ]; then
+  last="$(sed -n 's/.*last completed transaction was at log time //p' "$work/postgres.log" | tail -n 1)"
+  age=$((($(date +%s) - $(date -d "${last:-1970-01-01}" +%s)) / 60))
+  [ "$age" -le "$MAX_DATA_AGE_MINUTES" ] ||
+    fail "the last transaction in the archive is from ${last:-before the base backup}; the WAL archive has stopped"
+fi
 version="$(run psql -XqtA -U "$superuser" -d "$database" \
   -c 'SELECT version_num FROM mrp.alembic_version')" || fail "the restored database has no MRP schema"
 cp "$work/settings" "$settings"

@@ -11,7 +11,7 @@
       <Days>35</Days>
     </Expiration>
     <NoncurrentVersionExpiration>
-      <NoncurrentDays>35</NoncurrentDays>
+      <NoncurrentDays>14</NoncurrentDays>
     </NoncurrentVersionExpiration>
     <AbortMultipartUpload>
       <Days>7</Days>
