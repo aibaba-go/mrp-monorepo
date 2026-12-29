@@ -1,7 +1,7 @@
 """Error handlers that turn every failure into ErrorResponse, never exposing internals."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -34,14 +34,20 @@ MESSAGE_KEYS = frozenset(
         "administrator_role",
         "already_invited",
         "already_member",
+        "barcode_check_digit",
+        "barcode_taken",
         "company_required",
         "conflict",
+        "conversion_twice",
         "cross_site",
         "email_unavailable",
         "forbidden",
         "http",
+        "in_use",
+        "in_use_by_deleted",
         "internal",
         "invalid_credentials",
+        "item_not_draft",
         "last_administrator",
         "link_invalid",
         "method_not_allowed",
@@ -49,11 +55,14 @@ MESSAGE_KEYS = frozenset(
         "name_taken",
         "not_found",
         "not_signed_in",
+        "number_taken",
+        "number_used",
         "other_account",
         "own_role",
         "password.common",
         "password.length",
         "password.same_as_name",
+        "record_deleted",
         "role_in_use",
         "sign_in_first",
         "submission_required",
@@ -84,6 +93,19 @@ class AppError(Exception):
             raise ValueError(f"{message_key} is not in MESSAGE_KEYS")
         self.status, self.code, self.message_key = status, code, message_key
         self.fields, self.details = fields, details
+
+
+def wrong(field: str, reason: str = "validation_error") -> AppError:
+    """A value that cannot be accepted, for what the types of a request do not find."""
+    key = "validation" if reason == "validation_error" else reason
+    return AppError(422, reason, f"error.{key}", [field])
+
+
+def in_use(users: Sequence[str], *, only_deleted: bool = False) -> AppError:
+    """Something cannot be deleted because of these; names up to 10 of them (BR-GEN-008)."""
+    code = "in_use_by_deleted" if only_deleted else "in_use"
+    names = [*users[:10], *(["…"] if len(users) > 10 else [])]
+    return AppError(409, code, f"error.{code}", details={"users": ", ".join(names)})
 
 
 _HTTP_CODES = {

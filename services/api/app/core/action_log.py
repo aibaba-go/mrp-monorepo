@@ -24,6 +24,7 @@ type Action = Literal[
     "create",
     "update",
     "delete",
+    "restore",
     "status",
     "sign_in",
     "sign_out",
