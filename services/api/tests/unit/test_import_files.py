@@ -71,6 +71,42 @@ def test_other_delimiters_and_lines_within_a_cell():
     assert read("a.txt", b"Name\tUnit\nTable\tpcs\n").header == ["Name", "Unit"]
 
 
+def test_empty_lines_do_not_count():
+    content = b"Name\n" + b"a\n\n\n" * MOST_ROWS
+    table = read("a.csv", content)
+    assert len(table.rows) == MOST_ROWS and table.rows[-1][0] == 3 * MOST_ROWS - 1
+    with pytest.raises(Unreadable):
+        read("a.csv", content + b"b\n")
+
+
+@pytest.mark.parametrize("size", ["A1", "A1:A2"])
+def test_a_file_that_is_wrong_about_its_size(size):
+    made = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(book(["a", "b"], ["1", "2"], ["3", "4"]))) as old,
+        zipfile.ZipFile(made, "w") as new,
+    ):
+        for name in old.namelist():
+            content = old.read(name)
+            if name.endswith("sheet1.xml"):
+                assert b'ref="A1:B3"' in content
+                content = content.replace(b'ref="A1:B3"', f'ref="{size}"'.encode())
+            new.writestr(name, content)
+    assert read("a.xlsx", made.getvalue()).rows == [(2, ["1", "2"]), (3, ["3", "4"])]
+
+
+def test_percentages_as_people_see_them():
+    made = Workbook()
+    sheet = made.worksheets[0]
+    sheet.append(["a", "b", "c", "d"])
+    sheet.append([0.05, 0.075, 1, 5])
+    for cell, shown in zip(sheet[2], ("0%", "0.0%", "0%", '0" % off"'), strict=True):
+        cell.number_format = shown
+    file = io.BytesIO()
+    made.save(file)
+    assert read("a.xlsx", file.getvalue()).rows == [(2, ["5%", "7.5%", "100%", "5"])]
+
+
 def bomb() -> bytes:
     made = io.BytesIO()
     with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as packed:

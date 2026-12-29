@@ -1,6 +1,7 @@
 """Vendors and purchase terms from tables (FR-COM-15, 25)."""
 
 from collections.abc import Sequence
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.import_parties import CONTACT_COLUMNS, PARTY_COLUMNS, choices, contact_of
 from app.core.importing import (
+    NOTHING,
+    Cells,
     Column,
     Importing,
     ImportKind,
@@ -45,6 +48,8 @@ async def save_vendor(on: Importing, rows: Sequence[Row]) -> Outcome:
         if code:
             found = await db.execute(select(Vendor).where(Vendor.code == code))
             known = found.scalar_one_or_none()
+        if on.planned == "created":
+            known = None  # made since by somebody: refused, not replaced; by this row: the same
         if known is None and name:
             for one in await _vendors_called(db, name):
                 details = {"record": f"{one.code} {one.name}"}
@@ -97,6 +102,30 @@ VENDORS = ImportKind(
 # ---- purchase terms
 
 
+def _smallest(cells: Cells) -> Decimal | None:
+    """The quantity from which on a price counts; None: not a number, which `typed` reports."""
+    cell = cells.get("min_quantity", "").replace(",", "")
+    try:
+        return Decimal(0 if cell in ("", NOTHING) else cell).normalize()
+    except InvalidOperation:
+        return None
+
+
+async def _same_terms(db: AsyncSession, rows: Sequence[Cells]) -> list[str]:
+    """Which rows are about the same price, whether they give names or numbers."""
+    parts = await items.items_by_text(db, {cells.get("item", "") for cells in rows})
+    vendors: dict[str, Sequence[Vendor]] = {}
+    for text in {cells.get("vendor", "") for cells in rows}:
+        vendors[text] = await _vendors_called(db, text) if text else []
+    keys: list[str] = []
+    for cells in rows:
+        item, vendor = parts[cells.get("item", "")], vendors[cells.get("vendor", "")]
+        smallest = _smallest(cells)
+        known = len(item) == len(vendor) == 1 and smallest is not None
+        keys.append(f"{item[0].id} {vendor[0].id} {smallest}" if known else "")
+    return keys
+
+
 async def save_term(on: Importing, rows: Sequence[Row]) -> Outcome:
     [row] = rows
     missing = [name for name in ("item", "vendor") if not row.cells.get(name)]
@@ -107,6 +136,13 @@ async def save_term(on: Importing, rows: Sequence[Row]) -> Outcome:
         vendor = one_of(row, "vendor", await _vendors_called(db, row.cells["vendor"]))
         terms = [one[0] for one in await repository.terms_of_item(db, item.id)]
     terms = [one for one in terms if one.vendor_id == vendor.id]
+    if "min_quantity" in row.cells:  # then it says which price is meant; empty: from the first on
+        terms = [one for one in terms if one.min_quantity == _smallest(row.cells)]
+    if on.planned == "created":
+        terms = []  # never what somebody has made since the check
+    if len(terms) > 1:
+        details = {"value": f"{item.code} – {vendor.name}"}
+        raise Refused([(row.line, Problem("min_quantity", "error.several", details))])
     try:
         values = typed(
             schemas.TermChange if terms else schemas.NewTerm,
@@ -116,12 +152,6 @@ async def save_term(on: Importing, rows: Sequence[Row]) -> Outcome:
             skip=("item", "vendor"),
             known=None if terms else {"item_id": item.id, "vendor_id": vendor.id},
         )
-        if len(terms) > 1:  # two prices for different quantities: the smallest one says which
-            asked = values.get("min_quantity")
-            terms = [one for one in terms if one.min_quantity == asked]
-            if len(terms) != 1:
-                details = {"value": f"{item.code} – {vendor.name}"}
-                raise Refused([(row.line, Problem("min_quantity", "error.several", details))])
         name = f"{item.name} – {vendor.name}"
         if terms:
             before = terms[0].version
@@ -152,4 +182,5 @@ TERMS = ImportKind(
     ),
     save=save_term,
     identifies=None,
+    same=_same_terms,
 )

@@ -39,6 +39,7 @@ class ImportJob(TenantMixin, Base):
     # Groups of rows that belong together, and how many of them are done in this phase.
     groups: Mapped[int]
     position: Mapped[int]
+    attempt: Mapped[uuid.UUID]  # another one with each check
     created_by: Mapped[uuid.UUID]  # a user or an operator
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

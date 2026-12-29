@@ -64,6 +64,8 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
     warnings: list[tuple[int, Problem]] = []
     async with on.database.begin() as db:
         known = await repository.items_where(db, Item.code == code, limit=1) if code else []
+        if on.planned == "created":
+            known = []  # made since by somebody: refused, not replaced; made by this row: the same
         if not known and name:
             same = func.lower(Item.name) == name.lower()
             for one in await repository.items_where(db, same, Item.deleted_at.is_(None), limit=1):

@@ -203,7 +203,8 @@ class BomDetails(RecipeSummary):
     version: int = Field(description="Send it back as If-Match with a change")
 
 
-Lines = Annotated[list[LineIn], Field(min_length=1, max_length=500)]
+MOST_LINES = 500
+Lines = Annotated[list[LineIn], Field(min_length=1, max_length=MOST_LINES)]
 RoutingIds = Annotated[list[uuid.UUID], Field(max_length=50)]
 
 

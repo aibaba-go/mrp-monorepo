@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 import zipfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ MOST_ROWS, MOST_COLUMNS = 3000, 60
 LONGEST_CELL = 5000
 _LARGEST_UNPACKED = 50 * 1024 * 1024
 # Excel in Thailand saves "CSV" in the code page of Windows, "CSV UTF-8" with a mark.
+_LITERAL = re.compile(r'"[^"]*"|\\.')  # texts within the format of a number
 _ENCODINGS = ("utf-8-sig", "cp874", "latin-1")
 
 
@@ -77,13 +79,12 @@ def _excel(content: bytes) -> tuple[str, Iterable[tuple[int, list[str]]]]:
     try:
         for sheet in book.worksheets:
             lines: list[tuple[int, list[str]]] = []
-            for number, row in enumerate(sheet.iter_rows(values_only=True), 1):
-                cells = [_text(value) for value in row[: MOST_COLUMNS + 1]]
+            sheet.reset_dimensions()  # what the file says about its size may be wrong
+            for number, row in enumerate(sheet.iter_rows(), 1):
+                cells = [_shown(cell) for cell in row[: MOST_COLUMNS + 1]]
                 if any(cells):
                     lines.append((number, cells))
                 if len(lines) > MOST_ROWS + 1:
-                    break
-                if number > 200_000:  # formatted to the end of the sheet
                     break
             if lines:
                 return sheet.title, lines
@@ -92,6 +93,15 @@ def _excel(content: bytes) -> tuple[str, Iterable[tuple[int, list[str]]]]:
     finally:
         book.close()
     raise Unreadable("error.file_empty")
+
+
+def _shown(cell: Any) -> str:
+    """0.05 with the format of a percentage is 5%, as people see it."""
+    value = cell.value
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        if "%" in _LITERAL.sub("", cell.number_format or ""):
+            return _text(float(Decimal(f"{value:.15g}") * 100)) + "%"
+    return _text(value)
 
 
 def _text(value: Any) -> str:
@@ -139,8 +149,10 @@ def _csv(content: bytes) -> Iterable[tuple[int, list[str]]]:
     try:
         lines: list[tuple[int, list[str]]] = []
         for cells in reader:
-            lines.append((reader.line_num, [_clean(one) for one in cells]))
-            if len(lines) > MOST_ROWS * 2:
+            cleaned = [_clean(one) for one in cells]
+            if any(cleaned):
+                lines.append((reader.line_num, cleaned))
+            if len(lines) > MOST_ROWS + 1:
                 break
         return lines
     except csv.Error:

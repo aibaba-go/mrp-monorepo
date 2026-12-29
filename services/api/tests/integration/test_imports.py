@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.modules.imports import files
 from app.modules.imports import service as imports
+from app.modules.recipes import schemas
 from tests.integration.conftest import code_of
 from tests.integration.test_items import ANN, FORBIDDEN, Office
 
@@ -154,6 +155,66 @@ async def test_ac_com_45_something_has_changed_since_the_check(office):
     assert await office.reasons(done) == [(2, "barcode", "barcode_taken")]
 
 
+@pytest.mark.parametrize("kind", ["items", "vendors", "customers"])
+async def test_ac_com_45_a_number_that_somebody_has_used_since(office, kind):
+    if kind == "items":
+        job = await office.check(kind, "Number,Name,Group,Unit\nX1,Mine,GEN,pcs\n")
+        await office.add("Theirs", code="X1")
+    else:
+        job = await office.check(kind, "Number,Name\nX1,Mine\n")
+        body = {"code": "X1", "name": "Theirs", "country": "TH", "currency": "THB"}
+        made = await office.send("POST", f"/{kind}", body)
+        assert made.status_code == 201, made.text
+    assert job["counts"] == {"created": 1}
+    done = await office.run(job)
+    assert done["counts"] == {"refused": 1}
+    assert await office.reasons(done) == [(2, "code", "number_taken")]
+    assert await office.codes(f"/{kind}") == {"Theirs": "X1"}
+
+
+async def test_numbers_of_the_file_are_not_given_to_others(office):
+    table = (
+        "Number,Name,Group,Unit,Selling price\n,A,GEN,pcs,\nA00001,B,GEN,pcs,\nA00002,C,GEN,pcs,x\n"
+    )
+    job = await office.check("items", table)
+    assert job["counts"] == {"created": 2, "refused": 1}
+    await office.run(job)
+    # also not that of a line which will be corrected and come again
+    assert await office.codes("/items") == {"A": "A00003", "B": "A00001"}
+
+
+async def test_ac_com_46_continued_after_days(office):
+    job = await office.do(await office.check("items", FIVE), "run")
+    await office.do(job, "step")
+    async with office.api.admin.begin() as conn:
+        await conn.execute(text("UPDATE mrp.import_job SET position = 0, phase = 'running'"))
+        await conn.execute(
+            text("UPDATE mrp.done_once SET created_at = created_at - interval '3 days'")
+        )
+    await office.finished(await office.get(f"/imports/{job['id']}"))
+    assert len(await office.codes("/items")) == 4
+    assert len((await office.get("/items"))["items"]) == 4
+
+
+async def test_a_check_that_was_begun_again_ignores_the_old_one(office, monkeypatch):
+    job = await office.upload("items", FIVE)
+    path = f"/imports/{job['id']}"
+    await office.do(job, "check", {"mapping": job["mapping"]})
+    save, others = getattr(imports, "_save_groups"), ["name", "group", "unit", None]  # noqa: B009
+
+    async def slowly(*args):
+        monkeypatch.setattr(imports, "_save_groups", save)
+        done = await save(*args)
+        again = await office.send("POST", f"{path}/check", {"mapping": others})
+        assert again.status_code == 200
+        return done
+
+    monkeypatch.setattr(imports, "_save_groups", slowly)
+    job = await office.do(job, "step")
+    assert (job["phase"], job["position"], job["counts"]) == ("checking", 0, {"open": 5})
+    assert (await office.finished(job))["counts"] == {"created": 5}
+
+
 async def test_ac_com_46_interrupted_and_continued(office, monkeypatch):
     monkeypatch.setattr(imports, "_GROUPS_AT_ONCE", 2)
     job = await office.check("items", FIVE.replace("abc", "1"))
@@ -293,6 +354,33 @@ async def test_ac_com_51_purchase_terms(office):
     assert await office.reasons(job) == [(2, "vendor", "not_there"), (3, "item", "cell_required")]
 
 
+async def test_prices_for_different_quantities(office):
+    await office.load("items", "Name,Group,Unit,Source\nTop,GEN,pcs,purchased\n")
+    await office.load("vendors", "Name\nWood Inc.\n")
+    head = "Item,Vendor,Purchase price,Minimum quantity\n"
+    table = f"{head}Top,Wood Inc.,8,100\nTop,Wood Inc.,10,\nA00001,wood inc.,9,100.0\n"
+    job = await office.load("purchase-terms", table)
+    assert await office.reasons(job) == [(4, "item", "line_twice")]
+    assert job["counts"] == {"created": 2, "refused": 1}
+    job = await office.load("purchase-terms", f"{head}Top,Wood Inc.,7,100\nTop,Wood Inc.,10,0\n")
+    assert job["counts"] == {"changed": 1, "unchanged": 1}
+    item = (await office.get("/items"))["items"][0]
+    terms = await office.get(f"/items/{item['id']}/purchase-terms")
+    assert {(one["min_quantity"], one["price"]) for one in terms} == {("0", "10"), ("100", "7")}
+    # without saying for which quantity
+    job = await office.check("purchase-terms", "Item,Vendor,Purchase price\nTop,Wood Inc.,1\n")
+    assert await office.reasons(job) == [(2, "min_quantity", "several")]
+
+
+async def test_percentages_and_a_minus_for_nobody(office):
+    table = "Name,Discount,Contact name,Contact phone\nA,5%,-,-\nB,7.5 %,,\nC,5%%,,\n"
+    job = await office.load("customers", table)
+    assert await office.reasons(job) == [(4, "discount", "not_a_number")]
+    found = {one["name"]: one["id"] for one in (await office.get("/customers"))["items"]}
+    shown = [await office.get(f"/customers/{found[name]}") for name in "AB"]
+    assert [one["discount"] for one in shown] == ["5", "7.5"] and shown[0]["contacts"] == []
+
+
 async def test_customers(office):
     table = (
         "Name,Country,Currency,Discount,Language,Status,Account manager,Address,Province,"
@@ -380,6 +468,14 @@ async def test_ac_com_50_a_bom_with_a_part_that_is_not_there(office):
     ]
     assert job["counts"] == {"refused": 4, "created": 1}
     assert [bom["item_name"] for bom in (await office.get("/boms"))["items"]] == ["Bench"]
+
+
+async def test_as_many_parts_as_on_the_page(office, monkeypatch):
+    monkeypatch.setattr(schemas, "MOST_LINES", 1)
+    await office.load("items", "Name,Group,Unit\nTable,GEN,pcs\nTop,GEN,pcs\n")
+    await office.load("boms", "Product,Part,Quantity\nTable,Top,1\n")
+    job = await office.check("boms", "Product,Part,Quantity\nTable,Top,1\nTable,Top,2\n")
+    assert await office.reasons(job) == [(2, "part", "too_many")]
 
 
 async def test_boms_by_number(office):

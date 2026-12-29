@@ -88,10 +88,13 @@ class Submission:
     user_id: uuid.UUID
     key: uuid.UUID
     content_hash: bytes
+    # Imports have their own, as they can be continued later than a page sends anything again.
+    kind: str = "user"
+    keep: timedelta = SUBMISSION_LIFE
 
     @property
     def scope(self) -> str:
-        return f"user:{self.user_id}"
+        return f"{self.kind}:{self.user_id}"
 
 
 async def submission(
@@ -108,7 +111,7 @@ async def submission(
 
 async def earlier_result(db: AsyncSession, sent: Submission) -> uuid.UUID | None:
     """The record that this submission has created before. None: do it now, then `remember`."""
-    if await first_time(db, sent.scope, sent.key, SUBMISSION_LIFE, sent.content_hash):
+    if await first_time(db, sent.scope, sent.key, sent.keep, sent.content_hash):
         return None
     mine = (DoneOnce.scope == sent.scope, DoneOnce.key == sent.key)
     row = (await db.execute(select(DoneOnce.content_hash, DoneOnce.record_id).where(*mine))).one()

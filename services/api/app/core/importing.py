@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
@@ -20,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.access import Access
 from app.core.errors import AppError
 from app.core.once import Submission
+
+KEPT = timedelta(days=30)  # so long an import can be continued
 
 type Database = async_sessionmaker[AsyncSession]
 # By key of the column. Only columns that were assigned; "" is an empty cell.
@@ -81,7 +84,8 @@ class Importing:
     def submission(self, what: str = "") -> Submission:
         """So that a group that is saved again after an interruption makes nothing twice."""
         key = uuid.uuid5(self.key, what)
-        return Submission(self.actor.user_id, key, key.bytes)
+        keep = KEPT + timedelta(days=1)
+        return Submission(self.actor.user_id, key, key.bytes, kind="import", keep=keep)
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,9 @@ class ImportKind:
     # A key for each row: those with the same one belong together, wherever they are. Without it
     # each is its own.
     group: Callable[[AsyncSession, Sequence[Cells]], Awaitable[Sequence[str]]] | None = None
+    # Another way to tell that two rows are about the same record; "" is like no other. Of these
+    # only the first is taken, as with `identifies`.
+    same: Callable[[AsyncSession, Sequence[Cells]], Awaitable[Sequence[str]]] | None = None
     # With this column assigned the required ones may be missing: the records are there already.
     identifies: str | None = "code"
 
@@ -120,6 +127,7 @@ class Rehearsal:
 # ---- from cells to requests
 
 _THOUSANDS = re.compile(r"[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?")
+_PERCENT = re.compile(r"[0-9]+(\.[0-9]+)? ?%")
 _YES_NO = {"ใช่": "yes", "ไม่ใช่": "no", "ไม่": "no", "是": "yes", "否": "no", "x": "yes"}
 
 
@@ -128,6 +136,7 @@ def typed[M: BaseModel](
     row: Row,
     *,
     numbers: Collection[str] = (),
+    percents: Collection[str] = (),
     switches: Collection[str] = (),
     choices: Mapping[str, Mapping[str, str]] | None = None,
     skip: Collection[str] = (),
@@ -141,6 +150,8 @@ def typed[M: BaseModel](
             continue
         if cell == NOTHING:
             values[key] = None
+        elif key in percents and _PERCENT.fullmatch(cell):
+            values[key] = cell.rstrip("% ")
         elif key in numbers:
             values[key] = cell.replace(",", "") if _THOUSANDS.fullmatch(cell) else cell
         elif key in switches:

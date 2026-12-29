@@ -5,7 +5,9 @@ a moment, and nobody waits for somebody else's save (A-02).
 """
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -44,6 +46,20 @@ class Series:
 
     def settings(self) -> dict[str, Any]:
         return asdict(self)
+
+
+_reserved: ContextVar[Collection[str]] = ContextVar("reserved", default=())
+
+
+@contextmanager
+def reserved(numbers: Collection[str]):
+    """While this lasts nobody gets one of them automatically: a table that is being imported
+    says for what they are."""
+    token = _reserved.set(numbers)
+    try:
+        yield
+    finally:
+        _reserved.reset(token)
 
 
 type Taken = Callable[[AsyncSession, str], Awaitable[bool]]
@@ -91,7 +107,7 @@ async def take_number(database: async_sessionmaker[AsyncSession], kind: str, tak
         while True:
             prefix, width, count = (await db.execute(raised)).one()
             number = Series(prefix, width, count).number()
-            if not await taken(db, number):
+            if number not in _reserved.get() and not await taken(db, number):
                 return number
 
 

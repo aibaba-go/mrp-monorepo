@@ -44,7 +44,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
     "error.item_not_draft": "An active item cannot become a draft again.",
     "error.last_administrator": "A company needs at least one active administrator.",
-    "error.line_twice": "This number is in line {line} already.",
+    "error.line_twice": "The same is in line {line} already.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
     "error.method_not_allowed": "The server did not accept this request.",
     "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",

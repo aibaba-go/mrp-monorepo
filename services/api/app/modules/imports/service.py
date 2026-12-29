@@ -10,7 +10,6 @@ import time
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, func, insert, select, update
@@ -19,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.access import Access, not_found
 from app.core.errors import AppError, wrong
 from app.core.importing import (
+    KEPT,
     KINDS,
     Importing,
     ImportKind,
@@ -29,13 +29,13 @@ from app.core.importing import (
     Row,
 )
 from app.core.lists import ListQuery, read_page
+from app.core.numbers import reserved
 from app.modules.imports import files
 from app.modules.imports.models import ImportJob, ImportRow
 
 type Database = async_sessionmaker[AsyncSession]
 logger = logging.getLogger(__name__)
 
-KEPT = timedelta(days=30)
 _GROUPS_AT_ONCE = 25
 _SECONDS_AT_ONCE = 1.0
 
@@ -106,6 +106,7 @@ async def create(
             phase="new",
             groups=0,
             position=0,
+            attempt=uuid.uuid4(),
             created_by=actor.user_id,
         )
         db.add(job)
@@ -198,22 +199,26 @@ async def begin_check(
         kind = KINDS[job.kind]
         _check_mapping(kind, mapping, len(job.header))
         job.mapping, job.create_missing = list(mapping), create_missing
-        job.phase, job.position = "checking", 0
+        job.phase, job.position, job.attempt = "checking", 0, uuid.uuid4()
         mine = select(ImportRow).where(ImportRow.job_id == job_id).order_by(ImportRow.line)
         places: dict[str, int] = {}
         seen: dict[str, int] = {}
         rows = (await db.execute(mine)).scalars().all()
         table = [_cells(job, row) for row in rows]
         keys = await kind.group(db, table) if kind.group else [f"line {r.line}" for r in rows]
-        for row, cells, group in zip(rows, table, keys, strict=True):
+        if kind.same:
+            same = await kind.same(db, table)
+        else:
+            same = [cells.get(kind.identifies or "", "") for cells in table]
+        about = kind.identifies or kind.columns[0].key
+        for row, group, number in zip(rows, keys, same, strict=True):
             row.place = places.setdefault(group, len(places))
             row.status, row.record_code, row.record_name, row.problems = None, None, None, []
-            number = cells.get(kind.identifies or "")
             if not number:
                 continue
             if number in seen:
                 details = {"line": seen[number]}
-                again = Problem(kind.identifies, "error.line_twice", details)
+                again = Problem(about, "error.line_twice", details)
                 row.status, row.problems = "refused", [_kept(again)]
             seen.setdefault(number, row.line)
         job.groups = len(places)
@@ -257,12 +262,17 @@ async def step(database: Database, actor: Access, job_id: uuid.UUID) -> JobView:
         job = await _job(db, actor, job_id)
         if job.phase not in ("checking", "running"):
             return await _view(db, job)
-        begin, phase = job.position, job.phase
+        begin, phase, attempt = job.position, job.phase, job.attempt
         end = min(begin + _GROUPS_AT_ONCE, job.groups)
         wanted = select(ImportRow).where(
             ImportRow.job_id == job_id, ImportRow.place >= begin, ImportRow.place < end
         )
         rows = (await db.execute(wanted.order_by(ImportRow.place, ImportRow.line))).scalars().all()
+        said: set[str] = set()
+        if "code" in job.mapping:
+            code = ImportRow.cells[job.mapping.index("code")].astext
+            mine = select(code).where(ImportRow.job_id == job_id)
+            said = set((await db.execute(mine)).scalars())
     groups: dict[int, list[ImportRow]] = {}
     for row in rows:
         groups.setdefault(row.place, []).append(row)
@@ -271,14 +281,17 @@ async def step(database: Database, actor: Access, job_id: uuid.UUID) -> JobView:
             transaction = await db.begin()
             try:
                 stage: Any = Rehearsal(db)
-                position = await _save_groups(stage, actor, job, groups)
+                with reserved(said):
+                    position = await _save_groups(stage, actor, job, groups)
             finally:
                 await transaction.rollback()
     else:
-        position = await _save_groups(database, actor, job, groups)
+        with reserved(said):
+            position = await _save_groups(database, actor, job, groups)
     async with database.begin() as db:
         now = await _job(db, actor, job_id, lock=True)
-        if (now.phase, now.position) == (phase, begin):  # else somebody else was faster
+        # else somebody else was faster, or has begun to check with other columns
+        if (now.phase, now.position, now.attempt) == (phase, begin, attempt):
             for row in rows:
                 if row.place < position:
                     await db.execute(

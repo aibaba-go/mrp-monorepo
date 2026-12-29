@@ -130,6 +130,9 @@ async def _product(on: Importing, rows: Sequence[Row]) -> tuple[Bom | None, Item
 
 async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
     first = rows[0].line
+    if len(rows) > schemas.MOST_LINES:
+        details = {"most": schemas.MOST_LINES}
+        raise Refused([(first, Problem("part", "error.too_many", details))])
     known, item = await _product(on, rows)
     lines = [values_of(line) for line in await _parts(on, rows)]
     named = _said_once(rows, "bom_name")

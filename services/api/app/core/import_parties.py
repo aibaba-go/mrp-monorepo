@@ -78,9 +78,9 @@ def choices() -> dict[str, Mapping[str, str]]:
 def contact_of(row: Row) -> dict[str, Any] | None:
     """The one person of a row."""
     cells = {name: row.cells.get(f"contact_{name}", "") for name in CONTACT_FIELDS}
-    if not any(cells.values()):
+    said = Row(row.line, {name: cell for name, cell in cells.items() if cell not in ("", NOTHING)})
+    if not said.cells:
         return None
-    said = Row(row.line, {name: cell for name, cell in cells.items() if cell != NOTHING})
     try:
         return values_of(Contact(**typed(Contact, said)))
     except Refused as error:

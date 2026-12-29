@@ -79,6 +79,8 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
         if code:
             found = await db.execute(select(Customer).where(Customer.code == code))
             known = found.scalar_one_or_none()
+        if on.planned == "created":
+            known = None  # made since by somebody: refused, not replaced; by this row: the same
         if known is None and name:
             same = select(Customer).where(
                 func.lower(Customer.name) == name.lower(), Customer.deleted_at.is_(None)
@@ -93,6 +95,7 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
             schemas.CustomerChange if known else schemas.NewCustomer,
             row,
             numbers=("payment_days", "discount"),
+            percents=("discount",),
             choices=choices() | {"status": _STATUS, "language": _LANGUAGE},
             skip=_SKIP,
             known=await _manager(on, row),
