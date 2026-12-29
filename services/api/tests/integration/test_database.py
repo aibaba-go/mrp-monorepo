@@ -74,8 +74,20 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
         )
         assert roles == [
             ("Own", ["members:read"], 1),
-            ("sales", ["items:read", "prices:read", "prices:update"], 2),
-            ("viewer", ["items:read", "members:read", "roles:read", "vendors:read"], 3),
+            ("sales", ["boms:read", "items:read", "prices:read", "prices:update"], 3),
+            (
+                "viewer",
+                [
+                    "boms:read",
+                    "items:read",
+                    "members:read",
+                    "roles:read",
+                    "routings:read",
+                    "vendors:read",
+                    "work_centers:read",
+                ],
+                4,
+            ),
         ]
 
 
@@ -106,7 +118,6 @@ def migration(name: str):
     ("name", "resources"),
     [
         ("0006_items", ("items", "prices", "settings")),
-        ("0007_vendors", ("vendors", "costs")),
     ],
 )
 def test_new_and_existing_companies_have_the_same_rights(name, resources):
@@ -117,6 +128,21 @@ def test_new_and_existing_companies_have_the_same_rights(name, resources):
     }
     given = {preset: set(added) for preset, added in migration(name).ADDED.items()}
     assert given == {preset: added for preset, added in of_these.items() if added}
+
+
+def test_ac_mfd_30_rights_of_two_migrations():
+    """`costs` came with vendors, and more of it with BOMs."""
+    resources = ("vendors", "costs", "boms", "routings", "work_centers")
+    given: dict[str, set[str]] = {}
+    for name in ("0007_vendors", "0008_recipes"):
+        for preset, added in migration(name).ADDED.items():
+            given.setdefault(preset, set()).update(added)
+    new = {
+        preset: {p for p in permissions if p.split(":")[0] in resources}
+        for preset, permissions in PRESET_ROLES.items()
+        if preset != "administrator"
+    }
+    assert given == new
 
 
 def test_new_and_existing_companies_have_the_same_units():

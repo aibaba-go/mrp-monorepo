@@ -311,6 +311,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Boms */
+        get: operations["listBoms"];
+        put?: never;
+        /** Create Bom */
+        post: operations["createBom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boms/replace-part": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace Part */
+        post: operations["replacePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boms/{bom_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bom */
+        get: operations["getBom"];
+        put?: never;
+        post?: never;
+        /** Delete Bom */
+        delete: operations["deleteBom"];
+        options?: never;
+        head?: never;
+        /** Update Bom */
+        patch: operations["updateBom"];
+        trace?: never;
+    };
+    "/api/v1/boms/{bom_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Bom */
+        post: operations["restoreBom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boms/{bom_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bom Tree */
+        get: operations["getBomTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boms/{bom_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bom Versions */
+        get: operations["listBomVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boms/{bom_id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bom Version */
+        get: operations["getBomVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -699,6 +821,94 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/api/v1/routings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Routings */
+        get: operations["listRoutings"];
+        put?: never;
+        /** Create Routing */
+        post: operations["createRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routings/{routing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Routing */
+        get: operations["getRouting"];
+        put?: never;
+        post?: never;
+        /** Delete Routing */
+        delete: operations["deleteRouting"];
+        options?: never;
+        head?: never;
+        /** Update Routing */
+        patch: operations["updateRouting"];
+        trace?: never;
+    };
+    "/api/v1/routings/{routing_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Routing */
+        post: operations["restoreRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routings/{routing_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Routing Versions */
+        get: operations["listRoutingVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routings/{routing_id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Routing Version */
+        get: operations["getRoutingVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -806,6 +1016,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-centers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Work Centers */
+        get: operations["listWorkCenters"];
+        put?: never;
+        /** Create Work Center */
+        post: operations["createWorkCenter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-centers/{center_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Work Center */
+        delete: operations["deleteWorkCenter"];
+        options?: never;
+        head?: never;
+        /** Update Work Center */
+        patch: operations["updateWorkCenter"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -829,10 +1075,84 @@ export interface components {
         };
         /** @enum {string} */
         Action: "create" | "update" | "delete" | "restore" | "status" | "sign_in" | "sign_out" | "password" | "password_link" | "visit" | "visit_end";
+        /** @enum {string} */
+        ActorKind: "member" | "operator" | "system";
         /** AdministratorRequest */
         AdministratorRequest: {
             /** Email */
             email: string;
+        };
+        /** BomChange */
+        BomChange: {
+            /** Code */
+            code?: string;
+            /** Lines */
+            lines?: components["schemas"]["LineIn"][];
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Routing Ids */
+            routing_ids?: string[];
+        };
+        /** BomDetails */
+        BomDetails: {
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Lines */
+            lines: components["schemas"]["Line"][];
+            /**
+             * Name
+             * @description Empty: that of the product
+             */
+            name: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Revision
+             * @description Number of the newest version
+             */
+            revision: number;
+            /** Routings */
+            routings: components["schemas"]["RoutingOfBom"][];
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /** BomVersion */
+        BomVersion: {
+            actor_kind: components["schemas"]["ActorKind"];
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Lines */
+            lines: components["schemas"]["PastLine"][];
+            /** Number */
+            number: number;
+            /** Routings */
+            routings: components["schemas"]["RoutingOfBom"][];
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -1134,6 +1454,55 @@ export interface components {
             /** Unit Name */
             unit_name: string;
         };
+        /** Line */
+        Line: {
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "made" | "purchased";
+            /** Sub Unit */
+            sub_unit: string | null;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** LineIn */
+        LineIn: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Quantity
+             * @description For one piece of the product
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Sub Unit
+             * @description Empty: the unit of the item
+             */
+            sub_unit?: string | null;
+        };
         /** LiveResponse */
         LiveResponse: {
             /**
@@ -1241,6 +1610,31 @@ export interface components {
             permissions: string[];
             role: components["schemas"]["RoleSummary"];
         };
+        /** NewBom */
+        NewBom: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             * @description The product; it cannot change later
+             */
+            item_id: string;
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Routing Ids
+             * @default []
+             */
+            routing_ids: string[];
+        };
         /** NewGroup */
         NewGroup: {
             /**
@@ -1310,6 +1704,26 @@ export interface components {
              * Format: uuid
              */
             unit_id: string;
+        };
+        /** NewRouting */
+        NewRouting: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             * @description The product; it cannot change later
+             */
+            item_id: string;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operations */
+            operations: components["schemas"]["OperationIn"][];
         };
         /** NewTerm */
         NewTerm: {
@@ -1425,6 +1839,24 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** NewWorkCenter */
+        NewWorkCenter: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /** Hourly Rate */
+            hourly_rate?: string | null;
+            /**
+             * Kind
+             * @default work
+             * @enum {string}
+             */
+            kind: "work" | "wait";
+            /** Name */
+            name: string;
+        };
         /** NumberSeries */
         NumberSeries: {
             /**
@@ -1473,6 +1905,98 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** Operation */
+        Operation: {
+            /**
+             * Capacity
+             * @example 12.5
+             */
+            capacity: string;
+            /**
+             * Cycle Minutes
+             * @example 12.5
+             */
+            cycle_minutes: string;
+            /** Description */
+            description: string;
+            /**
+             * Fixed Cost
+             * @description Left out for people who may not see costs
+             */
+            fixed_cost?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work" | "wait";
+            /**
+             * Setup Minutes
+             * @example 12.5
+             */
+            setup_minutes: string;
+            /**
+             * Variable Cost
+             * @description Left out for people who may not see costs
+             */
+            variable_cost?: string | null;
+            /**
+             * Work Center Id
+             * Format: uuid
+             */
+            work_center_id: string;
+            /** Work Center Name */
+            work_center_name: string;
+        };
+        /** OperationIn */
+        OperationIn: {
+            /**
+             * Capacity
+             * @description Pieces in one cycle
+             * @default 1
+             * @example 12.5
+             */
+            capacity: string;
+            /**
+             * Cycle Minutes
+             * @default 0
+             * @example 12.5
+             */
+            cycle_minutes: string;
+            /** Description */
+            description: string;
+            /**
+             * Fixed Cost
+             * @example 12.5
+             */
+            fixed_cost?: string;
+            /**
+             * Id
+             * @description Of one that is there already
+             */
+            id?: string | null;
+            /**
+             * Setup Minutes
+             * @default 0
+             * @example 12.5
+             */
+            setup_minutes: string;
+            /**
+             * Variable Cost
+             * @description Of each cycle
+             * @example 12.5
+             */
+            variable_cost?: string;
+            /**
+             * Work Center Id
+             * Format: uuid
+             */
+            work_center_id: string;
+        };
         /** OperatorMe */
         OperatorMe: {
             /** Username */
@@ -1511,6 +2035,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[RecipeInList] */
+        Page_RecipeInList_: {
+            /** Items */
+            items: components["schemas"]["RecipeInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[Term] */
         Page_Term_: {
             /** Items */
@@ -1536,6 +2073,81 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /** PartReplacement */
+        PartReplacement: {
+            /** Bom Ids */
+            bom_ids: string[];
+            /**
+             * Factor
+             * @description New quantity for 1 stock unit of old
+             * @default 1
+             * @example 12.5
+             */
+            factor: string;
+            /**
+             * New Item Id
+             * Format: uuid
+             */
+            new_item_id: string;
+            /**
+             * Old Item Id
+             * Format: uuid
+             */
+            old_item_id: string;
+        };
+        /** PastLine */
+        PastLine: {
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Notes */
+            notes: string | null;
+            /** Quantity */
+            quantity: string;
+            /** Sub Unit */
+            sub_unit: string | null;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** PastOperation */
+        PastOperation: {
+            /** Capacity */
+            capacity: string;
+            /** Cycle Minutes */
+            cycle_minutes: string;
+            /** Description */
+            description: string;
+            /**
+             * Fixed Cost
+             * @description Left out for people who may not see costs
+             */
+            fixed_cost?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work" | "wait";
+            /** Setup Minutes */
+            setup_minutes: string;
+            /**
+             * Variable Cost
+             * @description Left out for people who may not see costs
+             */
+            variable_cost?: string | null;
+            /**
+             * Work Center Id
+             * Format: uuid
+             */
+            work_center_id: string;
+            /** Work Center Name */
+            work_center_name: string;
         };
         /** PersonInLog */
         PersonInLog: {
@@ -1564,8 +2176,52 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** RecipeInList */
+        RecipeInList: {
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Name
+             * @description Empty: that of the product
+             */
+            name: string | null;
+            /**
+             * Parts
+             * @description Lines of a BOM, or operations of a routing
+             */
+            parts: number;
+            /**
+             * Revision
+             * @description Number of the newest version
+             */
+            revision: number;
+        };
         /** @enum {string} */
-        RecordKind: "account" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "unit" | "vendor";
+        RecordKind: "account" | "bom" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        /** Replaced */
+        Replaced: {
+            /**
+             * Boms
+             * @description How many BOMs had the part
+             */
+            boms: number;
+        };
         /** ResetLink */
         ResetLink: {
             /**
@@ -1626,6 +2282,84 @@ export interface components {
             name: string | null;
             /** Preset */
             preset: string | null;
+        };
+        /** RoutingChange */
+        RoutingChange: {
+            /** Code */
+            code?: string;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operations */
+            operations?: components["schemas"]["OperationIn"][];
+        };
+        /** RoutingDetails */
+        RoutingDetails: {
+            /** Code */
+            code: string;
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Name
+             * @description Empty: that of the product
+             */
+            name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Operations */
+            operations: components["schemas"]["Operation"][];
+            /**
+             * Revision
+             * @description Number of the newest version
+             */
+            revision: number;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /** RoutingOfBom */
+        RoutingOfBom: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** RoutingVersion */
+        RoutingVersion: {
+            actor_kind: components["schemas"]["ActorKind"];
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Number */
+            number: number;
+            /** Operations */
+            operations: components["schemas"]["PastOperation"][];
         };
         /** SignInRequest */
         SignInRequest: {
@@ -1753,6 +2487,54 @@ export interface components {
             vendor_unit?: string | null;
             /** Whole Units Only */
             whole_units_only?: boolean;
+        };
+        /** Tree */
+        Tree: {
+            /**
+             * More
+             * @description Some rows are left out
+             */
+            more: boolean;
+            /** Rows */
+            rows: components["schemas"]["TreeRow"][];
+        };
+        /** TreeRow */
+        TreeRow: {
+            /** Bom Code */
+            bom_code: string | null;
+            /**
+             * Bom Id
+             * @description The BOM that it is made with
+             */
+            bom_id: string | null;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Level */
+            level: number;
+            /**
+             * Number
+             * @description 2.1: the first part of the second one
+             */
+            number: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "made" | "purchased";
+            /** Unit Name */
+            unit_name: string;
         };
         /** UnitChange */
         UnitChange: {
@@ -1950,6 +2732,19 @@ export interface components {
             /** Phone */
             phone: string | null;
         };
+        /** VersionSummary */
+        VersionSummary: {
+            actor_kind: components["schemas"]["ActorKind"];
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Number */
+            number: number;
+        };
         /** VisitLink */
         VisitLink: {
             /**
@@ -1957,6 +2752,45 @@ export interface components {
              * @description Opens the office of the company once, within 60 seconds
              */
             link: string;
+        };
+        /** WorkCenter */
+        WorkCenter: {
+            /** Code */
+            code: string;
+            /**
+             * Hourly Rate
+             * @description Left out for people who may not see costs
+             */
+            hourly_rate?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description wait: time without a machine, like drying
+             * @enum {string}
+             */
+            kind: "work" | "wait";
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** WorkCenterChange */
+        WorkCenterChange: {
+            /** Code */
+            code?: string;
+            /** Hourly Rate */
+            hourly_rate?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind?: "work" | "wait";
+            /** Name */
+            name?: string;
         };
     };
     responses: never;
@@ -2519,6 +3353,357 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StartedVisit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBoms: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+                part_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RecipeInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createBom: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBom"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replacePart: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartReplacement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Replaced"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBom: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteBom: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateBom: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BomChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreBom: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBomTree: {
+        parameters: {
+            query: {
+                quantity: string;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tree"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBomVersions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                bom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBomVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                bom_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomVersion"];
                 };
             };
             /** @description Validation Error */
@@ -3620,6 +4805,286 @@ export interface operations {
             };
         };
     };
+    listRoutings: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RecipeInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRouting"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                routing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                routing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                routing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                routing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRoutingVersions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                routing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRoutingVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                routing_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listUnits: {
         parameters: {
             query?: never;
@@ -3996,6 +5461,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWorkCenters: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCenter"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createWorkCenter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWorkCenter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCenter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteWorkCenter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                center_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateWorkCenter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                center_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCenterChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCenter"];
                 };
             };
             /** @description Validation Error */

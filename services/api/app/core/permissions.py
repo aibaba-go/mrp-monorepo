@@ -11,6 +11,9 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "roles": _ALL,
     "items": _ALL,  # also groups and units
     "prices": (READ, UPDATE),  # what customers pay (P-14)
+    "boms": _ALL,
+    "routings": _ALL,
+    "work_centers": _ALL,
     "vendors": _ALL,  # also purchase terms
     "costs": (READ, UPDATE),  # what we pay
     "settings": (READ, UPDATE),
@@ -23,6 +26,7 @@ PERMISSIONS = frozenset(
 # What the action log tells about: kind of record, and the resource whose readers may see it.
 type RecordKind = Literal[
     "account",
+    "bom",
     "company",
     "invitation",
     "item",
@@ -31,11 +35,14 @@ type RecordKind = Literal[
     "number_series",
     "purchase_term",
     "role",
+    "routing",
     "unit",
     "vendor",
+    "work_center",
 ]
 RECORD_KINDS: dict[RecordKind, str] = {
     "account": "members",
+    "bom": "boms",
     "company": "members",
     "invitation": "members",
     "item": "items",
@@ -44,8 +51,10 @@ RECORD_KINDS: dict[RecordKind, str] = {
     "number_series": "settings",
     "purchase_term": "vendors",
     "role": "roles",
+    "routing": "routings",
     "unit": "items",
     "vendor": "vendors",
+    "work_center": "work_centers",
 }
 
 

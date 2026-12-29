@@ -8,6 +8,7 @@ export function useMenu(): MenuEntry[] {
   const t = useT();
   const { can, path } = useCompany();
   const master = t("masterData");
+  const production = t("production");
   const group = t("settings");
   const pages: (MenuEntry & { needs?: string })[] = [
     { path: path(""), label: t("home"), icon: "home" },
@@ -20,6 +21,21 @@ export function useMenu(): MenuEntry[] {
       needs: "items:read",
     },
     { path: path("/items/units"), label: t("units"), icon: "unit", group: master, needs: "items:read" },
+    { path: path("/boms"), label: t("boms"), icon: "bom", group: production, needs: "boms:read" },
+    {
+      path: path("/routings"),
+      label: t("routings"),
+      icon: "routing",
+      group: production,
+      needs: "routings:read",
+    },
+    {
+      path: path("/work-centers"),
+      label: t("centers"),
+      icon: "center",
+      group: production,
+      needs: "work_centers:read",
+    },
     {
       path: path("/vendors"),
       label: t("vendors"),

@@ -25,7 +25,10 @@ from app.modules.items.router import router as items_router
 from app.modules.platform import service as platform
 from app.modules.platform.router import router as platform_router
 from app.modules.platform.visit_router import router as visit_router
+from app.modules.purchasing import service as purchasing
 from app.modules.purchasing.router import router as purchasing_router
+from app.modules.recipes import service as recipes
+from app.modules.recipes.router import router as recipes_router
 from app.modules.settings.router import router as settings_router
 from app.workers.registry import build_registry
 
@@ -83,6 +86,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.draining = False
     app.state.mailer = mailer_from(settings)
     app.state.set_up_company = items.set_up_company
+    items.ask_before_deleting("recipes", recipes.users_of_item)
+    items.ask_before_deleting("purchasing", purchasing.users_of_item)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
@@ -92,6 +97,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(history_router)
     app.include_router(settings_router)
     app.include_router(items_router)
+    app.include_router(recipes_router)
     app.include_router(purchasing_router)
     return app
 

@@ -1,0 +1,86 @@
+.recipe-line {
+  display: grid;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.recipe-line--bom {
+  grid-template-columns: 24px minmax(160px, 3fr) minmax(80px, 1fr) 96px minmax(80px, 2fr) 100px;
+}
+
+.recipe-line .ant-form-item {
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.recipe-line__head,
+.recipe-line__number {
+  opacity: 0.75;
+}
+
+.recipe-line__head {
+  margin-bottom: 4px;
+}
+
+.recipe-line__tools {
+  white-space: nowrap;
+}
+
+.operation {
+  margin: 0 0 12px;
+  padding: 8px 16px 0;
+  border: 1px solid rgb(128 128 128 / 25%);
+  border-radius: 8px;
+}
+
+.operation > legend {
+  width: auto;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  font-size: inherit;
+}
+
+.operation__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  column-gap: 16px;
+}
+
+.operation__fields .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.operation__description {
+  grid-column: span 2;
+}
+
+.operation > .recipe-line__tools {
+  margin-bottom: 8px;
+}
+
+.recipe-lines {
+  margin: 0 0 12px;
+  padding-inline-start: 24px;
+}
+
+.recipe-section {
+  margin-top: 32px;
+}
+
+.recipe-section h2.ant-typography {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.recipe-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recipe-section form {
+  margin-bottom: 12px;
+}

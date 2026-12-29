@@ -264,6 +264,12 @@ async def terms_of_item(database: Database, actor: Access, item_id: uuid.UUID) -
     return views
 
 
+async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    """The vendors whose terms keep an item from being deleted (FR-ITM-06)."""
+    rows = await repository.terms_of_item(db, item_id)
+    return sorted({row[3].name for row in rows})
+
+
 async def terms_of_vendor(
     database: Database, vendor_id: uuid.UUID, query: ListQuery
 ) -> tuple[list[TermView], int, bool]:

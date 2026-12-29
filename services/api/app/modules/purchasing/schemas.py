@@ -5,7 +5,6 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -13,48 +12,38 @@ from pydantic import (
     StringConstraints,
 )
 
-from app.core.fields import DECIMAL_TEXT, PRINTABLE, Currency, Email, Factor, Name, Quantity
-
-_LINE = r"^[^\x00-\x1f\x7f]*$"
-
-
-def _or_nothing(value: str) -> str | None:
-    return value or None
+from app.core.fields import (
+    DECIMAL_TEXT,
+    LEFT_OUT,
+    PRINTABLE,
+    Code,
+    Currency,
+    Email,
+    Factor,
+    Line20,
+    Line50,
+    Line100,
+    Line200,
+    Line300,
+    Name,
+    Notes,
+    Quantity,
+)
 
 
 def _blank_is_nothing(value: Any) -> Any:
     return None if isinstance(value, str) and not value.strip() else value
 
 
-def _line(longest: int) -> Any:
-    return StringConstraints(strip_whitespace=True, max_length=longest, pattern=_LINE)
-
-
-Code = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=PRINTABLE)
-]
 VendorName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=PRINTABLE)
 ]
-# One line that may be empty, which counts as none.
-Line20 = Annotated[str, _line(20), AfterValidator(_or_nothing)]
-Line50 = Annotated[str, _line(50), AfterValidator(_or_nothing)]
-Line100 = Annotated[str, _line(100), AfterValidator(_or_nothing)]
-Line200 = Annotated[str, _line(200), AfterValidator(_or_nothing)]
-Line300 = Annotated[str, _line(300), AfterValidator(_or_nothing)]
 OptionalEmail = Annotated[Email | None, BeforeValidator(_blank_is_nothing)]
-Notes = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, max_length=5000, pattern=r"^[^\x00]*$"),
-    AfterValidator(_or_nothing),
-]
 Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]  # ISO 3166
 Days = Annotated[int, Field(ge=0, le=999)]
 PaymentDays = Annotated[int, Field(ge=0, le=365)]
 PaymentFrom = Literal["invoice_date", "end_of_month"]
 Priority = Annotated[int, Field(ge=0, le=999)]
-# The default of a field that was not sent and stays as it is; sending null is refused.
-LEFT_OUT: Any = None
 
 
 # ---- vendors

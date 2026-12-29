@@ -6,8 +6,10 @@ export const MESSAGE_KEYS = [
   "error.already_member",
   "error.barcode_check_digit",
   "error.barcode_taken",
+  "error.bom_loop",
   "error.company_required",
   "error.conflict",
+  "error.conversion_in_use",
   "error.conversion_twice",
   "error.cross_site",
   "error.currency_in_use",
@@ -42,7 +44,10 @@ export const MESSAGE_KEYS = [
   "error.tax_id_check_digit",
   "error.too_many",
   "error.too_many_attempts",
+  "error.too_small",
   "error.unit_in_use",
+  "error.unknown_unit",
+  "error.uses_deleted",
   "error.validation",
   "error.version_conflict",
   "error.version_required",
@@ -50,6 +55,12 @@ export const MESSAGE_KEYS = [
   "error.wrong_password"
 ] as const;
 export const RESOURCES = {
+  "boms": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
   "costs": [
     "read",
     "update"
@@ -76,11 +87,23 @@ export const RESOURCES = {
     "update",
     "delete"
   ],
+  "routings": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
   "settings": [
     "read",
     "update"
   ],
   "vendors": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
+  "work_centers": [
     "read",
     "create",
     "update",

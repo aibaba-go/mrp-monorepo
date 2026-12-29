@@ -58,7 +58,7 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 |---|---|
 | 一条记录的整页表单：只保存修改过的内容、冲突、删除与恢复 | `useRecordEditor` 与 `RecordPage`，写法见 `VendorEditor` |
 | 短列表或子记录的对话框，含冲突处理 | `RecordDialog`、`RowActions` |
-| 从可能很长的列表中选一条，边输入边搜索 | `RecordField` |
+| 从可能很长的列表中选一条，边输入边搜索 | 表单中用 `RecordField`，筛选栏用 `RecordSelect` |
 | 整数、国家 | `WholeField`、`CountryField` |
 
 办公端的页面用 `useCompany()` 取得当前公司的 `api`、`can`、`key`、`path`，不自行传公司编号。新页面加入 `routes/` 与 `layout/menu.ts`，两处写同一个权限。

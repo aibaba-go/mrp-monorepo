@@ -1,15 +1,12 @@
 """Requests and responses of the items module."""
 
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.core.fields import PRINTABLE, Factor, Quantity
+from app.core.fields import LEFT_OUT, PRINTABLE, Code, Factor, Notes, Quantity
 
-Code = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=PRINTABLE)
-]
 ItemName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=PRINTABLE)
 ]
@@ -27,15 +24,8 @@ Barcode = Annotated[
     StringConstraints(strip_whitespace=True, max_length=20, pattern=r"^[^\x00-\x1f\x7f]*$"),
     AfterValidator(_or_nothing),
 ]
-Notes = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, max_length=5000, pattern=r"^[^\x00]*$"),
-    AfterValidator(_or_nothing),
-]
 Source = Literal["made", "purchased"]
 State = Literal["draft", "active"]
-# The default of a field that was not sent and stays as it is; sending null is refused.
-LEFT_OUT: Any = None
 
 
 # ---- items

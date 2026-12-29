@@ -141,11 +141,20 @@ async def test_ac_ven_07_a_vendor_with_terms_stays(office):
     refused = await office.delete(vendor, path=VENDORS)
     assert code_of(refused) == (409, "in_use")
     assert refused.json()["details"] == {"users": "A00001 Table top"}
-    assert (await office.delete(item)).status_code == 204
-    refused = await office.delete(vendor, path=VENDORS)
-    assert code_of(refused) == (409, "in_use_by_deleted")
     assert (await office.delete(term, path=TERMS)).status_code == 204
     assert (await office.delete(vendor, path=VENDORS)).status_code == 204
+
+
+async def test_ac_itm_26_an_item_with_terms_stays(office):
+    vendor, item = await office.vendor(), await office.bought()
+    term = await office.term(item, vendor)
+    await office.term(item, vendor, "4")
+    refused = await office.delete(item)
+    assert code_of(refused) == (409, "in_use")
+    assert refused.json()["details"] == {"users": "Wood Inc."}
+    for one in await office.terms(item):
+        await office.delete(one, path=TERMS)
+    assert term and (await office.delete(item)).status_code == 204
 
 
 async def test_ac_ven_08_delete_and_restore(office):
