@@ -10,12 +10,12 @@ import {
 } from "@mrp/ui";
 import { Button, Form, Input, Table } from "antd";
 
+import { RecordDialog } from "../../components/RecordDialog";
+import { RowActions } from "../../components/RowActions";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import type { Unit } from "./fields";
 import { useUnits } from "./queries";
-import { RecordDialog } from "./RecordDialog";
-import { RowActions } from "./RowActions";
 import "./UnitsPage.css";
 
 type Schemas = components["schemas"];
@@ -74,8 +74,8 @@ export function UnitsPage() {
                 render: (_, row) => (
                   <RowActions
                     name={row.name}
-                    onEdit={() => open({ kind: "edit", unit: row })}
-                    onDelete={() => open({ kind: "delete", unit: row })}
+                    onEdit={can("items:update") && (() => open({ kind: "edit", unit: row }))}
+                    onDelete={can("items:delete") && (() => open({ kind: "delete", unit: row }))}
                   />
                 ),
               },
@@ -160,7 +160,7 @@ function Conversions() {
                   name={[index, "quantity"]}
                   label={t("units.quantity", { n: index + 1 })}
                   hideLabel
-                  required
+                  required="positive"
                   decimals={8}
                 />
                 <Form.Item

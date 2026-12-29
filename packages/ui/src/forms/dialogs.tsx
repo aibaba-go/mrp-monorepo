@@ -73,6 +73,8 @@ export function FormDialog<V extends object>(props: {
   action: string;
   submit: (values: V) => Promise<unknown>;
   fieldOf?: FieldOf<V>;
+  /** The field for the name that the server gives it, where they differ. */
+  rename?: (name: string) => string;
   initialValues?: Partial<V>;
   onClose: () => void;
   children: ReactNode;
@@ -83,7 +85,7 @@ export function FormDialog<V extends object>(props: {
   const [changed, setChanged] = useState(false);
   const [asking, setAsking] = useState(false);
   const unsaved = useUnsaved(changed);
-  const { run, pending, error } = useFormSubmit(form, props.submit, props.fieldOf);
+  const { run, pending, error } = useFormSubmit(form, props.submit, props.fieldOf, props.rename);
   return (
     <Modal
       open

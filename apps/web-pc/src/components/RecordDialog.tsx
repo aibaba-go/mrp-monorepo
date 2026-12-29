@@ -22,6 +22,8 @@ export function RecordDialog<R extends Versioned, V extends object>(props: {
   action: string;
   /** Undefined: a new one. */
   record?: R;
+  /** Of a new one. */
+  initialValues?: Partial<V>;
   valuesOf: (record: R) => V;
   /** What was typed, as it is sent. */
   clean: (values: V) => V;
@@ -30,7 +32,9 @@ export function RecordDialog<R extends Versioned, V extends object>(props: {
   /** The records as they are now. */
   read: () => Promise<R[]>;
   /** Name and value of each field, for when somebody else has saved the record meanwhile. */
-  fields: { [K in keyof V]-?: { label: string; show: (value: V[K]) => ReactNode } };
+  fields: { [K in keyof V]?: { label: string; show: (value: V[K]) => ReactNode } };
+  /** The field for the name that the server gives it, where they differ. */
+  fieldOf?: (name: string) => string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -66,9 +70,9 @@ export function RecordDialog<R extends Versioned, V extends object>(props: {
     return (Object.keys(fields) as (keyof V)[])
       .filter((name) => name in mine || !same(before[name], now[name]))
       .map((name) => ({
-        field: fields[name].label,
-        theirs: fields[name].show(now[name]),
-        mine: name in mine ? fields[name].show(mine[name]!) : undefined,
+        field: fields[name]!.label,
+        theirs: fields[name]!.show(now[name]),
+        mine: name in mine ? fields[name]!.show(mine[name]!) : undefined,
       }));
   };
   return (
@@ -77,8 +81,9 @@ export function RecordDialog<R extends Versioned, V extends object>(props: {
         key={base?.version} // another version begins with its own values
         title={title}
         action={action}
-        initialValues={base && valuesOf(base)}
+        initialValues={base ? valuesOf(base) : props.initialValues}
         submit={submit}
+        rename={props.fieldOf}
         onClose={onClose}
       >
         {props.children}

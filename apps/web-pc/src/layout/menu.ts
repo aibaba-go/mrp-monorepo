@@ -21,6 +21,13 @@ export function useMenu(): MenuEntry[] {
     },
     { path: path("/items/units"), label: t("units"), icon: "unit", group: master, needs: "items:read" },
     {
+      path: path("/vendors"),
+      label: t("vendors"),
+      icon: "vendor",
+      group: t("purchasing"),
+      needs: "vendors:read",
+    },
+    {
       path: path("/settings/members"),
       label: t("members"),
       icon: "members",

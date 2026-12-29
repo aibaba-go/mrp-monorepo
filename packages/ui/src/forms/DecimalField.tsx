@@ -12,15 +12,15 @@ export function DecimalField(props: {
   label: string;
   unit?: string;
   decimals?: number;
-  /** Not empty, and more than 0. */
-  required?: boolean;
+  required?: boolean | "positive";
   extra?: ReactNode;
   disabled?: boolean;
 }) {
   const { name, label, hideLabel, unit, decimals = 4, required, extra } = props;
   const t = useUiT();
   const number = new RegExp(`^\\s*[0-9]{1,${18 - decimals}}(\\.[0-9]{1,${decimals}})?\\s*$`);
-  const wrong = t(required ? "decimal.positive" : "decimal.wrong", { decimals });
+  const positive = required === "positive";
+  const wrong = t(positive ? "decimal.positive" : "decimal.wrong", { decimals });
   return (
     <Form.Item
       name={name}
@@ -29,9 +29,9 @@ export function DecimalField(props: {
       validateTrigger="onSubmit"
       validateFirst
       rules={[
-        ...(required ? [{ required, whitespace: true, message: t("required") }] : []),
+        ...(required ? [{ required: true, whitespace: true, message: t("required") }] : []),
         { pattern: number, message: wrong },
-        ...(required ? [{ pattern: /[1-9]/, message: wrong }] : []),
+        ...(positive ? [{ pattern: /[1-9]/, message: wrong }] : []),
       ]}
     >
       <Input

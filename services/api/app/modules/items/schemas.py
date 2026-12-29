@@ -1,12 +1,11 @@
 """Requests and responses of the items module."""
 
 import uuid
-from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.core.fields import DECIMAL_TEXT, PRINTABLE, Quantity
+from app.core.fields import PRINTABLE, Factor, Quantity
 
 Code = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=PRINTABLE)
@@ -134,9 +133,7 @@ class Conversion(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     name: UnitName
-    quantity: Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8), *DECIMAL_TEXT] = (
-        Field(description="So many are 1 of the unit: 1 l = 1000 ml")
-    )
+    quantity: Factor = Field(description="So many are 1 of the unit: 1 l = 1000 ml")
 
 
 class UnitDetails(BaseModel):

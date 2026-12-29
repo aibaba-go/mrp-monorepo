@@ -1,0 +1,10 @@
+.contact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.contact > .ant-form-item {
+  flex: 1;
+  min-width: 0;
+}

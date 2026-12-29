@@ -65,6 +65,8 @@ class Item(VersionMixin, TenantMixin, Base):
         ),
         ForeignKeyConstraint(["tenant_id", "unit_id"], ["mrp.unit.tenant_id", "mrp.unit.id"]),
         UniqueConstraint("tenant_id", "code"),  # also of deleted ones: numbers never come back
+        # What has quantities or prices of an item refers to it by these, and so holds its unit.
+        UniqueConstraint("tenant_id", "id", "unit_id"),
         Index(
             "uq_item_tenant_id_barcode",
             "tenant_id",

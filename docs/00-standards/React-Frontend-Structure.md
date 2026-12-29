@@ -3,7 +3,7 @@ doc_id: STD-006
 title: "前端结构"
 type: standard
 status: active
-version: 1.3.0
+version: 1.4.0
 updated: 2026-12-29
 doc_source: manual
 ---
@@ -19,6 +19,7 @@ apps/web-pc/src/
 ├── main.tsx  App.tsx  services.ts
 ├── routes/              # 路由表、按需加载、权限守卫
 ├── layout/              # 当前公司、菜单
+├── components/          # 多个模块共用、但只属于本应用的组件
 ├── features/<module>/   # 模块的页面、组件、hook；对外只经 index.ts
 ├── i18n/                # 本应用的文字
 └── test/                # 测试用的假后端
@@ -46,10 +47,19 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 | 对话框，关闭后焦点回到原按钮 | `useDialog` 配合 `FormDialog`、`ConfirmDialog`、`LinkDialog` |
 | 分页列表，条件与排序写在地址中 | `useListState`、`ListFilters`、`SearchField` 与 `DataList` |
 | 数量与金额 | 输入用 `DecimalField`，显示用 `useDecimal`；金额至少 2 位小数 |
-| 两人同时修改 | `conflictIn` 与 `ConflictDialog`，写法见 `ItemEditor` |
+| 两人同时修改 | `conflictIn` 与 `ConflictDialog`，办公端已包含在下面的 `RecordPage`、`RecordDialog` 中 |
 | 新建时的提交编号 | `useSubmissionKey` |
 | 时间 | `useMoment`、`useDay`；不用浏览器自己的格式，泰文下会显示佛历 |
 | 离开前提醒未保存 | `useUnsaved`（`FormDialog` 已包含） |
+
+办公端 `components/` 中：
+
+| 需要 | 使用 |
+|---|---|
+| 一条记录的整页表单：只保存修改过的内容、冲突、删除与恢复 | `useRecordEditor` 与 `RecordPage`，写法见 `VendorEditor` |
+| 短列表或子记录的对话框，含冲突处理 | `RecordDialog`、`RowActions` |
+| 从可能很长的列表中选一条，边输入边搜索 | `RecordField` |
+| 整数、国家 | `WholeField`、`CountryField` |
 
 办公端的页面用 `useCompany()` 取得当前公司的 `api`、`can`、`key`、`path`，不自行传公司编号。新页面加入 `routes/` 与 `layout/menu.ts`，两处写同一个权限。
 
@@ -71,6 +81,7 @@ SaiFlow 的 `services/api.ts`、`errors`、`useSubmit`、`i18n`、`ConfirmButton
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.4.0 | 2026-12-29 | 增加办公端的共用组件（FR-VEN-01、FR-ITM-07） |
 | 1.3.0 | 2026-12-29 | 增加列表筛选、排序与数值的组件（FR-ITM-01、14） |
 | 1.2.0 | 2026-12-29 | 增加列表、冲突与提交编号的组件（FR-COM-01、11、FR-PLAT-21） |
 | 1.1.0 | 2026-12-29 | 目录与共享组件改为实际做法；翻译可以后补；不做定时刷新（FR-COM-16～22） |

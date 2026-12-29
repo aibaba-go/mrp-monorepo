@@ -470,6 +470,23 @@ export interface paths {
         patch: operations["updateItem"];
         trace?: never;
     };
+    "/api/v1/items/{item_id}/purchase-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Terms Of Item */
+        get: operations["listPurchaseTermsOfItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{item_id}/restore": {
         parameters: {
             query?: never;
@@ -591,6 +608,41 @@ export interface paths {
         patch: operations["updateNumberSeries"];
         trace?: never;
     };
+    "/api/v1/purchase-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Term */
+        post: operations["createPurchaseTerm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-terms/{term_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Term */
+        delete: operations["deletePurchaseTerm"];
+        options?: never;
+        head?: never;
+        /** Update Term */
+        patch: operations["updatePurchaseTerm"];
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -683,6 +735,77 @@ export interface paths {
         patch: operations["updateUnit"];
         trace?: never;
     };
+    "/api/v1/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vendors */
+        get: operations["listVendors"];
+        put?: never;
+        /** Create Vendor */
+        post: operations["createVendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vendor */
+        get: operations["getVendor"];
+        put?: never;
+        post?: never;
+        /** Delete Vendor */
+        delete: operations["deleteVendor"];
+        options?: never;
+        head?: never;
+        /** Update Vendor */
+        patch: operations["updateVendor"];
+        trace?: never;
+    };
+    "/api/v1/vendors/{vendor_id}/purchase-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Terms Of Vendor */
+        get: operations["listPurchaseTermsOfVendor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vendors/{vendor_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Vendor */
+        post: operations["restoreVendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -746,6 +869,17 @@ export interface components {
             password: string;
             /** Token */
             token: string;
+        };
+        /** Contact */
+        Contact: {
+            /** Email */
+            email?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
         };
         /** Conversion */
         Conversion: {
@@ -1177,6 +1311,50 @@ export interface components {
              */
             unit_id: string;
         };
+        /** NewTerm */
+        NewTerm: {
+            /**
+             * Conversion
+             * @description Needed with a unit of the vendor
+             */
+            conversion?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Lead Time Days */
+            lead_time_days?: number | null;
+            /**
+             * Min Quantity
+             * @description Empty: 0
+             */
+            min_quantity?: string | null;
+            /**
+             * Price
+             * @example 12.5
+             */
+            price: string;
+            /**
+             * Priority
+             * @default 10
+             */
+            priority: number;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Part No */
+            vendor_part_no?: string | null;
+            /** Vendor Unit */
+            vendor_unit?: string | null;
+            /**
+             * Whole Units Only
+             * @default false
+             */
+            whole_units_only: boolean;
+        };
         /** NewUnit */
         NewUnit: {
             /**
@@ -1186,6 +1364,66 @@ export interface components {
             conversions: components["schemas"]["Conversion"][];
             /** Name */
             name: string;
+        };
+        /** NewVendor */
+        NewVendor: {
+            /** Address Line1 */
+            address_line1?: string | null;
+            /** Address Line2 */
+            address_line2?: string | null;
+            /** Branch Code */
+            branch_code?: string | null;
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts: components["schemas"]["Contact"][];
+            /**
+             * Country
+             * @default TH
+             */
+            country: string;
+            /**
+             * Currency
+             * @default THB
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** District */
+            district?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Lead Time Days */
+            lead_time_days?: number | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Other Name */
+            other_name?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @default invoice_date
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone?: string | null;
+            /** Postcode */
+            postcode?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
         };
         /** NumberSeries */
         NumberSeries: {
@@ -1273,6 +1511,32 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[Term] */
+        Page_Term_: {
+            /** Items */
+            items: components["schemas"]["Term"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[VendorSummary] */
+        Page_VendorSummary_: {
+            /** Items */
+            items: components["schemas"]["VendorSummary"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** PersonInLog */
         PersonInLog: {
             /**
@@ -1301,7 +1565,7 @@ export interface components {
             version: string;
         };
         /** @enum {string} */
-        RecordKind: "account" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "role" | "unit";
+        RecordKind: "account" | "company" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "role" | "unit" | "vendor";
         /** ResetLink */
         ResetLink: {
             /**
@@ -1383,6 +1647,113 @@ export interface components {
              */
             company_id: string;
         };
+        /** Term */
+        Term: {
+            /**
+             * Conversion
+             * @description So many stock units are one unit of the vendor
+             * @example 12.5
+             */
+            conversion: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Best */
+            is_best: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Lead Time Days
+             * @description Empty: that of the vendor counts
+             */
+            lead_time_days: number | null;
+            /**
+             * Min Quantity
+             * @example 12.5
+             */
+            min_quantity: string;
+            /**
+             * Price
+             * @description Left out for people who may not see costs
+             */
+            price?: string | null;
+            /**
+             * Price Per Unit
+             * @description Of one stock unit; left out like the price
+             */
+            price_per_unit?: string | null;
+            /**
+             * Priority
+             * @description The highest one is preferred
+             */
+            priority: number;
+            /** Unit Name */
+            unit_name: string;
+            /** Vendor Code */
+            vendor_code: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Lead Time Days */
+            vendor_lead_time_days: number | null;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Part No */
+            vendor_part_no: string | null;
+            /**
+             * Vendor Unit
+             * @description Price and minimum are for this unit
+             */
+            vendor_unit: string | null;
+            /** Version */
+            version: number;
+            /** Whole Units Only */
+            whole_units_only: boolean;
+        };
+        /**
+         * TermChange
+         * @description Only the fields that change. For another item or vendor: a new term.
+         */
+        TermChange: {
+            /** Conversion */
+            conversion?: string | null;
+            /** Lead Time Days */
+            lead_time_days?: number | null;
+            /**
+             * Min Quantity
+             * @description Empty: 0
+             */
+            min_quantity?: string | null;
+            /**
+             * Price
+             * @example 12.5
+             */
+            price?: string;
+            /** Priority */
+            priority?: number;
+            /** Vendor Part No */
+            vendor_part_no?: string | null;
+            /** Vendor Unit */
+            vendor_unit?: string | null;
+            /** Whole Units Only */
+            whole_units_only?: boolean;
+        };
         /** UnitChange */
         UnitChange: {
             /** Conversions */
@@ -1437,6 +1808,147 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VendorChange
+         * @description Only the fields that change; `contacts` are all of them.
+         */
+        VendorChange: {
+            /** Address Line1 */
+            address_line1?: string | null;
+            /** Address Line2 */
+            address_line2?: string | null;
+            /** Branch Code */
+            branch_code?: string | null;
+            /** Code */
+            code?: string;
+            /** Contacts */
+            contacts?: components["schemas"]["Contact"][];
+            /** Country */
+            country?: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency?: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** District */
+            district?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Lead Time Days */
+            lead_time_days?: number | null;
+            /** Name */
+            name?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Other Name */
+            other_name?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from?: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone?: string | null;
+            /** Postcode */
+            postcode?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** VendorDetails */
+        VendorDetails: {
+            /** Address Line1 */
+            address_line1: string | null;
+            /** Address Line2 */
+            address_line2: string | null;
+            /**
+             * Branch Code
+             * @description Thailand only; 00000 is the head office
+             */
+            branch_code: string | null;
+            /** Code */
+            code: string;
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+            /** Country */
+            country: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Deleted */
+            deleted: boolean;
+            /** District */
+            district: string | null;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Time Days */
+            lead_time_days: number | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Other Name */
+            other_name: string | null;
+            /** Payment Days */
+            payment_days: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Phone */
+            phone: string | null;
+            /** Postcode */
+            postcode: string | null;
+            /** Province */
+            province: string | null;
+            /** Tax Id */
+            tax_id: string | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+            /** Website */
+            website: string | null;
+        };
+        /** VendorSummary */
+        VendorSummary: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Deleted */
+            deleted: boolean;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Other Name */
+            other_name: string | null;
+            /** Phone */
+            phone: string | null;
         };
         /** VisitLink */
         VisitLink: {
@@ -2518,6 +3030,39 @@ export interface operations {
             };
         };
     };
+    listPurchaseTermsOfItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Term"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restoreItem: {
         parameters: {
             query?: never;
@@ -2788,6 +3333,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createPurchaseTerm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTerm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Term"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePurchaseTerm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updatePurchaseTerm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Term"];
                 };
             };
             /** @description Validation Error */
@@ -3093,6 +3744,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnitDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listVendors: {
+        parameters: {
+            query?: {
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_VendorSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createVendor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVendor"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getVendor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteVendor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateVendor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPurchaseTermsOfVendor: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Term_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreVendor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetails"];
                 };
             };
             /** @description Validation Error */

@@ -10,6 +10,7 @@ export const MESSAGE_KEYS = [
   "error.conflict",
   "error.conversion_twice",
   "error.cross_site",
+  "error.currency_in_use",
   "error.email_unavailable",
   "error.forbidden",
   "error.http",
@@ -38,7 +39,10 @@ export const MESSAGE_KEYS = [
   "error.sign_in_first",
   "error.submission_required",
   "error.submission_reused",
+  "error.tax_id_check_digit",
+  "error.too_many",
   "error.too_many_attempts",
+  "error.unit_in_use",
   "error.validation",
   "error.version_conflict",
   "error.version_required",
@@ -46,6 +50,10 @@ export const MESSAGE_KEYS = [
   "error.wrong_password"
 ] as const;
 export const RESOURCES = {
+  "costs": [
+    "read",
+    "update"
+  ],
   "items": [
     "read",
     "create",
@@ -71,5 +79,11 @@ export const RESOURCES = {
   "settings": [
     "read",
     "update"
+  ],
+  "vendors": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ]
 } as const;
