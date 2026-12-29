@@ -312,7 +312,7 @@ it("parts that somebody else has added have their names", async () => {
   await press("Save BOM");
   await press("Load theirs");
   expect(await screen.findByTitle("A00008 Glue")).toBeInTheDocument();
-  expect(screen.getByTitle("kg")).toBeInTheDocument();
+  expect(screen.getByText("kg")).toBeInTheDocument();
 });
 
 it("somebody who may only look finds no buttons", async () => {

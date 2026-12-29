@@ -2,7 +2,7 @@ import { call, type components } from "@mrp/api-client";
 import { DecimalField } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Form, Input, Select } from "antd";
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { RecordField } from "../../components/fields";
@@ -107,7 +107,11 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
       .map(({ id, code, name }) => ({ value: id, label: `${code} ${name}` })),
   ];
   // with the parts that somebody else has added meanwhile
-  const parts = new Map([...chosen, ...partsOf(base?.lines ?? [])]);
+  const parts = useMemo(() => new Map([...chosen, ...partsOf(base?.lines ?? [])]), [chosen, base]);
+  const addPart = useCallback(
+    (part: Part) => setChosen((before) => [...before, [part.id, part]]),
+    [],
+  );
 
   const words = (field: string, value: unknown, theirs: Bom) => {
     if (field === "lines")
@@ -148,7 +152,7 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
             form.setFieldsValue({ routing_ids: [] }); // they belong to another product
           }}
         />
-        <LineFields parts={parts} editable={editable} onPart={(part) => setChosen((before) => [...before, [part.id, part]])} />
+        <LineFields parts={parts} editable={editable} onPart={addPart} />
         {(choices.length > 0 || base) && (
           <Form.Item name="routing_ids" label={t("bom.routings")} extra={t("bom.routings.hint")}>
             <Select mode="multiple" optionFilterProp="label" options={choices} />
@@ -204,7 +208,8 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
   );
 }
 
-function LineFields(props: {
+/** Not drawn again with the page: there may be hundreds of lines. */
+const LineFields = memo(function LineFields(props: {
   parts: Map<string, Part>;
   editable: boolean;
   onPart: (part: Part) => void;
@@ -253,7 +258,7 @@ function LineFields(props: {
       </Form.List>
     </Form.Item>
   );
-}
+});
 
 function PartFields(props: {
   index: number;
@@ -293,15 +298,24 @@ function PartFields(props: {
         hideLabel
         required="positive"
       />
-      <Form.Item name={[index, "sub_unit"]}>
-        <Select
-          aria-label={`${t("item.unit")} ${n}`}
-          options={[
-            { value: "", label: part?.unit_name ?? "–" },
-            ...[...names].map((name) => ({ value: name, label: name })),
-          ]}
-        />
-      </Form.Item>
+      {names.size > 0 ? (
+        <Form.Item name={[index, "sub_unit"]}>
+          <Select
+            aria-label={`${t("item.unit")} ${n}`}
+            options={[
+              { value: "", label: part?.unit_name ?? "–" },
+              ...[...names].map((name) => ({ value: name, label: name })),
+            ]}
+          />
+        </Form.Item>
+      ) : (
+        <span>
+          {part?.unit_name ?? "–"}
+          <Form.Item name={[index, "sub_unit"]} hidden>
+            <Input />
+          </Form.Item>
+        </span>
+      )}
       <Form.Item name={[index, "notes"]}>
         <Input aria-label={`${t("item.notes")} ${n}`} autoComplete="off" maxLength={500} />
       </Form.Item>
