@@ -17,7 +17,7 @@ import {
 } from "@mrp/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Checkbox, Form, Input, Select, Space } from "antd";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useT } from "../../i18n";
@@ -84,6 +84,11 @@ export function ItemEditor(props: {
 
   const editable = base ? !base.deleted && can("items:update") : true;
   const mayPrice = can("prices:update");
+  /** All fields, also those that are not shown at the moment: they come back as they were. */
+  const typed = () => form.getFieldsValue(true) as Values;
+  const editedSince = (then: Values) => changesOf(typed(), then) as Partial<Values>;
+  /** What was typed into an item that somebody has deleted: it may be restored. */
+  const kept = useRef<Partial<Values>>({});
 
   /** After somebody has saved: the form shows it, except for what `mine` has. */
   const show = (saved: Item, mine: Partial<Values> = {}) => {
@@ -107,14 +112,21 @@ export function ItemEditor(props: {
       const conflict = conflictIn(error);
       if (conflict) open({ kind: "conflict", error: conflict, theirs: await read(), mine });
       else {
-        // what was typed stays, for the case that the item is restored
-        if (error instanceof ApiError && error.code === "record_deleted") setBase(await read());
+        if (error instanceof ApiError && error.code === "record_deleted") {
+          kept.current = editedSince(valuesOf(base!));
+          setBase(await read());
+        }
         throw error;
       }
     }
   };
-  const patch = async (version: number, body: ItemChange) =>
-    show(await call(api.PATCH("/api/v1/items/{item_id}", { params: params(version), body })));
+  const patch = async (version: number, body: ItemChange) => {
+    const sent = { ...typed() };
+    const saved = await call(
+      api.PATCH("/api/v1/items/{item_id}", { params: params(version), body }),
+    );
+    show(saved, editedSince(sent)); // somebody may type on while it is being saved
+  };
 
   const save = useFormSubmit(form, async (values: Values) => {
     const said = () => void message.success(t("item.saved"));
@@ -145,8 +157,8 @@ export function ItemEditor(props: {
       const restored = await call(
         api.POST("/api/v1/items/{item_id}/restore", { params: params(base!.version) }),
       );
-      const typed = changesOf(form.getFieldsValue(), valuesOf(base!)) as Partial<Values>;
-      show(restored, typed);
+      show(restored, kept.current);
+      kept.current = {};
     }),
   );
 
@@ -217,9 +229,7 @@ export function ItemEditor(props: {
         disabled={!editable}
         initialValues={initial}
         onValuesChange={() =>
-          setChanged(
-            !base || Object.keys(changesOf(form.getFieldsValue(), valuesOf(base))).length > 0,
-          )
+          setChanged(!base || Object.keys(editedSince(valuesOf(base))).length > 0)
         }
         onFinish={(values) => void save.run(values)}
       >

@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.lists import Column, ListQuery, read_page
 from app.modules.items.models import Item, ItemGroup, Unit, UnitConversion
 
-# ---- items; each with the names of its group and unit
+# ---- items; each with its group and the name of its unit
 
 _ITEMS = (
-    select(Item, ItemGroup.name, Unit.name)
+    select(Item, ItemGroup, Unit.name)
     .join(ItemGroup, (ItemGroup.tenant_id == Item.tenant_id) & (ItemGroup.id == Item.group_id))
     .join(Unit, (Unit.tenant_id == Item.tenant_id) & (Unit.id == Item.unit_id))
 )
@@ -21,7 +21,7 @@ _ITEMS = (
 
 async def list_items(
     db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery, *, prices: bool
-) -> tuple[Sequence[Row[Item, str, str]], int, bool]:
+) -> tuple[Sequence[Row[Item, ItemGroup, str]], int, bool]:
     sortable: dict[str, Column] = {"code": Item.code, "name": func.lower(Item.name)}
     if prices:  # the order tells about the prices as well
         sortable["selling_price"] = func.coalesce(Item.selling_price, 0)
@@ -38,7 +38,7 @@ async def list_items(
 
 async def item_by_id(
     db: AsyncSession, item_id: uuid.UUID, *, lock: bool = False
-) -> Row[Item, str, str] | None:
+) -> Row[Item, ItemGroup, str] | None:
     statement = _ITEMS.where(Item.id == item_id)
     if lock:
         statement = statement.with_for_update(of=Item)

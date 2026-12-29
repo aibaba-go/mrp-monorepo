@@ -11,16 +11,15 @@ def may_become(before: str, after: str) -> bool:
     return before == after or (before, after) == (DRAFT, ACTIVE)
 
 
-def without_irrelevant(item: Mapping[str, Any]) -> dict[str, Any]:
-    """Empties what has no meaning for such an item: nobody watches the stock of something that
-    is not kept in stock, and what is bought is not produced."""
-    result = dict(item)
-    if not result["is_stocked"]:
-        result["reorder_point"] = None
-    if result["source"] == "purchased":
-        result["min_production_quantity"] = None
-        result["separate_order"] = False
-    return result
+def irrelevant(item: Mapping[str, Any]) -> dict[str, Any]:
+    """The fields that have no meaning for such an item, with their empty values: nobody watches
+    the stock of something that is not kept in stock, and what is bought is not produced."""
+    empty: dict[str, Any] = {}
+    if not item["is_stocked"]:
+        empty["reorder_point"] = None
+    if item["source"] == "purchased":
+        empty |= {"min_production_quantity": None, "separate_order": False}
+    return empty
 
 
 def check_digit_fits(barcode: str) -> bool:

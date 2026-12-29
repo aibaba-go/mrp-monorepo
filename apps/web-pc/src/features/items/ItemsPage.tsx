@@ -1,6 +1,7 @@
 import { call, type components } from "@mrp/api-client";
 import {
   DataList,
+  known,
   ListFilters,
   PageHeader,
   SearchField,
@@ -28,9 +29,6 @@ const STATES = {
   deleted: "item.state.deleted",
 } as const;
 
-/** Somebody can write anything into an address. */
-const known = <K extends string>(all: Record<K, unknown>, value?: string): K | undefined =>
-  value && value in all ? (value as K) : undefined;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** PG-ITM-01 (FR-ITM-14). */

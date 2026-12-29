@@ -34,6 +34,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",
     "error.name_taken": "This name is already in use.",
     "error.network": "Cannot reach the server. Check your internet connection.",
+    "error.not_applicable":
+      "This does not apply: the item is purchased, or it is not kept in stock.",
     "error.not_found": "This does not exist, or it was deleted.",
     "error.not_signed_in": "Your session has ended. Sign in again.",
     "error.number_taken": "This number is already in use, perhaps by a deleted record.",

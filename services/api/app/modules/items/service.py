@@ -24,7 +24,7 @@ from app.core.lists import ListQuery
 from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
-from app.domain.items import check_digit_fits, may_become, without_irrelevant
+from app.domain.items import check_digit_fits, irrelevant, may_become
 from app.modules.items import repository
 from app.modules.items.models import Item, ItemGroup, Unit, UnitConversion
 
@@ -54,7 +54,7 @@ _FIELDS = (
 @dataclass(frozen=True)
 class ItemView:
     item: Item
-    group_name: str
+    group: ItemGroup
     unit_name: str
 
 
@@ -91,7 +91,7 @@ def _state(view: ItemView) -> dict[str, Any]:
     """An item as the action log shows it."""
     state = {name: _logged(getattr(view.item, name)) for name in _FIELDS}
     del state["group_id"], state["unit_id"]
-    return state | {"group": view.group_name, "unit": view.unit_name}
+    return state | {"group": f"{view.group.code} {view.group.name}", "unit": view.unit_name}
 
 
 def _without_prices(changes: Changes) -> Changes:
@@ -141,12 +141,22 @@ def _check(actor: Access, sent: Mapping[str, Any]) -> None:
         raise wrong("barcode", "barcode_check_digit")
 
 
+def _settled(item: Mapping[str, Any], sent: Mapping[str, Any]) -> dict[str, Any]:
+    """Without what has no meaning for such an item. Somebody who asks for just that hears it:
+    another person may have changed what kind of item it is."""
+    empty = irrelevant(item)
+    for name in empty:
+        if sent.get(name) is not None and sent[name] is not False:
+            raise wrong(name, "not_applicable")
+    return {**item, **empty}
+
+
 async def create_item(
     database: Database, actor: Access, sent: Submission, values: dict[str, Any]
 ) -> ItemView:
     _check(actor, values)
     code = values.get("code") or await take_number(database, "item", repository.item_has_code)
-    item = Item(**without_irrelevant(values | {"code": code}))
+    item = Item(**_settled(values | {"code": code}, values))
     try:
         async with database.begin() as db:
             if (earlier := await earlier_result(db, sent)) is not None:
@@ -182,7 +192,7 @@ async def update_item(
             if not may_become(item.state, values.get("state", item.state)):
                 raise AppError(409, "item_not_draft", "error.item_not_draft", ["state"])
             present = {name: getattr(item, name) for name in _FIELDS}
-            for name, value in without_irrelevant(present | values).items():
+            for name, value in _settled(present | values, values).items():
                 setattr(item, name, value)
             await db.flush()
             view = await _item(db, item_id)

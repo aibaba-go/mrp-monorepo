@@ -1,14 +1,12 @@
-import type { components } from "@mrp/api-client";
+import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
   DecimalField,
-  FormDialog,
   PageHeader,
   QueryView,
   useDecimal,
   useDialog,
   useSend,
-  useSubmissionKey,
 } from "@mrp/ui";
 import { Button, Form, Input, Table } from "antd";
 
@@ -16,13 +14,16 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import type { Unit } from "./fields";
 import { useUnits } from "./queries";
+import { RecordDialog } from "./RecordDialog";
 import { RowActions } from "./RowActions";
 import "./UnitsPage.css";
 
+type Schemas = components["schemas"];
+type Conversion = Schemas["Conversion"];
 type Dialog = { kind: "new" } | { kind: "edit" | "delete"; unit: Unit };
 interface Values {
   name: string;
-  conversions?: components["schemas"]["Conversion"][];
+  conversions?: Conversion[];
 }
 
 /** PG-ITM-06 (FR-ITM-08). */
@@ -32,7 +33,6 @@ export function UnitsPage() {
   const units = useUnits();
   const decimal = useDecimal();
   const send = useSend(key("units"));
-  const submissionKey = useSubmissionKey();
   const { dialog, open, close } = useDialog<Dialog>();
   const params = ({ id, version }: Unit) => ({
     path: { unit_id: id },
@@ -40,18 +40,11 @@ export function UnitsPage() {
   });
   const unit = dialog && dialog.kind !== "new" ? dialog.unit : undefined;
 
-  const save = async ({ name, conversions = [] }: Values) => {
-    const body = {
-      name,
-      conversions: conversions.map((c) => ({ name: c.name, quantity: c.quantity.trim() })),
-    };
-    if (unit) await send(api.PATCH("/api/v1/units/{unit_id}", { params: params(unit), body }));
-    else {
-      const header = { "idempotency-key": submissionKey(body) };
-      await send(api.POST("/api/v1/units", { params: { header }, body }));
-    }
-    close();
-  };
+  const line = (unit: string, { quantity, name }: Conversion) => (
+    <div key={name}>
+      {t("units.conversion", { unit })} {decimal(quantity)} {name}
+    </div>
+  );
   return (
     <>
       <PageHeader
@@ -74,12 +67,7 @@ export function UnitsPage() {
               { title: t("name"), dataIndex: "name" },
               {
                 title: t("units.conversions"),
-                render: (_, { name, conversions }) =>
-                  conversions.map((c) => (
-                    <div key={c.name}>
-                      {t("units.conversion", { unit: name })} {decimal(c.quantity)} {c.name}
-                    </div>
-                  )),
+                render: (_, { name, conversions }) => conversions.map((c) => line(name, c)),
               },
               {
                 title: t("actions"),
@@ -96,11 +84,35 @@ export function UnitsPage() {
         )}
       </QueryView>
       {dialog && dialog.kind !== "delete" && (
-        <FormDialog<Values>
+        <RecordDialog<Unit, Values>
           title={t(unit ? "unit.edit" : "unit.new")}
           action={t("unit.save")}
-          initialValues={unit && { name: unit.name, conversions: unit.conversions }}
-          submit={save}
+          record={unit}
+          valuesOf={({ name, conversions }) => ({ name, conversions })}
+          clean={({ name, conversions = [] }) => ({
+            name: name.trim(),
+            conversions: conversions.map((c) => ({
+              name: c.name.trim(),
+              quantity: c.quantity.trim(),
+            })),
+          })}
+          create={({ name, conversions = [] }, id) => {
+            const params = { header: { "idempotency-key": id } };
+            return send(api.POST("/api/v1/units", { params, body: { name, conversions } }));
+          }}
+          change={(record, changes) => {
+            const body = changes as Schemas["UnitChange"];
+            return send(api.PATCH("/api/v1/units/{unit_id}", { params: params(record), body }));
+          }}
+          read={() => call(api.GET("/api/v1/units"))}
+          fields={{
+            name: { label: t("name"), show: (name) => name },
+            conversions: {
+              label: t("units.conversions"),
+              show: (conversions = []) =>
+                conversions.length > 0 ? conversions.map((c) => line(unit?.name ?? "", c)) : "–",
+            },
+          }}
           onClose={close}
         >
           <Form.Item
@@ -112,7 +124,7 @@ export function UnitsPage() {
             <Input autoComplete="off" maxLength={20} />
           </Form.Item>
           <Conversions />
-        </FormDialog>
+        </RecordDialog>
       )}
       {dialog?.kind === "delete" && (
         <ConfirmDialog

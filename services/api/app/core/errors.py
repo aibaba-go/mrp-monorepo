@@ -53,6 +53,7 @@ MESSAGE_KEYS = frozenset(
         "method_not_allowed",
         "more_rights_than_own",
         "name_taken",
+        "not_applicable",
         "not_found",
         "not_signed_in",
         "number_taken",

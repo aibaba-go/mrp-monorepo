@@ -32,7 +32,7 @@ def _shown[T: schemas.ItemSummary](kind: type[T], view: service.ItemView, reader
         del known["selling_price"]
     return kind(
         **known,
-        group_name=view.group_name,
+        group_name=view.group.name,
         unit_name=view.unit_name,
         deleted=item.deleted_at is not None,
     )

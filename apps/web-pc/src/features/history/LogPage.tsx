@@ -1,6 +1,7 @@
 import { call, type components } from "@mrp/api-client";
 import {
   DataList,
+  known,
   ListFilters,
   PageHeader,
   SearchField,
@@ -63,9 +64,6 @@ const FIELDS: Record<string, TextKey> = {
 const CODES: Record<string, string> = { status: "status", source: "item.source", state: "item.state" };
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
 
-/** Somebody can write anything into an address. */
-const known = <K extends string>(all: Record<K, unknown>, value?: string): K | undefined =>
-  value && value in all ? (value as K) : undefined;
 
 /** PG-IAM-08: who did what (FR-IAM-22). */
 export function LogPage() {

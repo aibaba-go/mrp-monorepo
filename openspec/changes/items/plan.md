@@ -8,7 +8,7 @@
 |---|---|---|
 | **M1** | 新公司的单位与分组在开通公司的同一事务中写入。`main.py` 把 `items` 的函数交给平台模块调用；`mrp_auth` 对这两张表**只能新增，不能读取** | 开通公司仍是“全部成功或全部撤销”（AC-ADM-06）。用后台事件则管理员可能先进入而看不到单位 |
 | **M2** | 没有售价权限时，回答中**没有** `selling_price` 这一项，而不是空值 | 空值会被误认为“没有定价” |
-| **M3** | 不适用的内容由后端清空（`domain/items.py`），数据库另有约束 | 页面、以后的导入与接口结果相同 |
+| **M3** | 不适用的内容由后端清空（`domain/items.py`），数据库另有约束；请求中明确要求设置不适用的内容时拒绝 | 页面、以后的导入与接口结果相同；别人刚改了来源时，本人的输入不会无声消失 |
 | **M4** | 重复的编号、条码和使用中的单位、分组由数据库约束发现，之后再查出是谁，写入拒绝原因 | 先查后写会在两人同时操作时出错 |
 | **M5** | 单位、分组使用中的判断包括已删除的物料；只有已删除的物料在使用时，用另一句话说明 | 否则恢复物料时会缺少单位 |
 | **M6** | 分组编号自动生成，前缀 `AG`，与原设计相同；自带的分组编号为 `GEN` | 避免与自动编号冲突 |
@@ -37,7 +37,7 @@
 
 预设角色：`items`、`prices` 按 `proposal.md` Q1；`settings` 经理可查看（与原设计相同），其他角色没有。
 
-拒绝原因新增：`number_taken`、`barcode_taken`、`barcode_check_digit`、`in_use`、`in_use_by_deleted`、`item_not_draft`、`record_deleted`、`number_used`。操作日志新增动作“恢复”。
+拒绝原因新增：`number_taken`、`barcode_taken`、`barcode_check_digit`、`in_use`、`in_use_by_deleted`、`item_not_draft`、`record_deleted`、`number_used`、`not_applicable`、`conversion_twice`。操作日志新增动作“恢复”。
 
 ## 4. 页面
 

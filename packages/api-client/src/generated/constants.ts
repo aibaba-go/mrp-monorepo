@@ -23,6 +23,7 @@ export const MESSAGE_KEYS = [
   "error.method_not_allowed",
   "error.more_rights_than_own",
   "error.name_taken",
+  "error.not_applicable",
   "error.not_found",
   "error.not_signed_in",
   "error.number_taken",

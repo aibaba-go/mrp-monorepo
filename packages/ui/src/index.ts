@@ -28,7 +28,7 @@ export { useLanguage, type Lang } from "./i18n/language";
 export { useDay, useMoment } from "./i18n/moment";
 export { DataList, type DataPage } from "./lists/DataList";
 export { ListFilters, SearchField } from "./lists/ListFilters";
-export { useListState } from "./lists/useListState";
+export { known, useListState } from "./lists/useListState";
 export { announceSessionChange, page, safePath } from "./session/page";
 export { Session, SignOutPage, useMe, useRefreshMe } from "./session/Session";
 export { EntryPage, SignInForm, useSignedIn } from "./session/SignIn";

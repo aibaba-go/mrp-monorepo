@@ -271,6 +271,51 @@ describe("an item", () => {
     expect(await screen.findByRole("heading", { name: "A00004 Oak table" })).toBeInTheDocument();
   });
 
+  it("restoring does not undo what others changed before they deleted it", async () => {
+    const { backend, change, sent } = setUp("/items/table");
+    await type("Name", "Oak table");
+    const save = backend.handlers["PATCH /items/table"]!;
+    backend.handlers["PATCH /items/table"] = () => refusal(409, "record_deleted");
+    change({ deleted: true, reorder_point: "8" });
+    await press("Save item");
+    await press("Restore");
+    await waitFor(() => expect(screen.getByLabelText("Reorder point")).toHaveValue("8"));
+    backend.handlers["PATCH /items/table"] = save;
+    await press("Save item");
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]![1]).toEqual({ name: "Oak table" });
+  });
+
+  it("what is typed while the item is being saved stays", async () => {
+    const { backend, sent } = setUp("/items/table");
+    const save = backend.handlers["PATCH /items/table"]!;
+    let finish = () => {};
+    const answered = new Promise<void>((done) => (finish = done));
+    backend.handlers["PATCH /items/table"] = async (request) => {
+      await answered;
+      return save(request);
+    };
+    await type("Name", "Oak table");
+    await press("Save item");
+    await type("Notes", "For the garden");
+    await act(async () => finish());
+    await screen.findByRole("heading", { name: "A00004 Oak table" });
+    expect(screen.getByLabelText("Notes")).toHaveValue("For the garden");
+    await press("Save item");
+    await waitFor(() => expect(sent[1]?.[1]).toEqual({ notes: "For the garden" }));
+  });
+
+  it("a field that was hidden and is back still counts as changed", async () => {
+    const { app } = setUp("/items/table");
+    await type("Reorder point", "8");
+    await userEvent.click(screen.getByLabelText("Kept in stock"));
+    await userEvent.click(screen.getByLabelText("Kept in stock"));
+    expect(screen.getByLabelText("Reorder point")).toHaveValue("8");
+    await userEvent.click(screen.getByRole("link", { name: "Units" }));
+    await press("Keep editing");
+    expect(app.at()).toBe("/c/a/items/table");
+  });
+
   it("AC-COM-30 asks before changes are lost, also after an earlier save", async () => {
     const { app } = setUp("/items/table");
     await type("Name", "Oak table");
@@ -326,7 +371,7 @@ describe("AC-ITM-21 without the right to see prices", () => {
 });
 
 it("AC-ITM-19 searches, filters and sorts on the server", async () => {
-  const { app, asked } = setUp("/items");
+  const { app, asked } = setUp("/items?state=toString");
   const row = await screen.findByRole("row", { name: /Wooden table/ });
   expect(row).toHaveTextContent("A00004Wooden tableGeneralpcsMade here570.00");
   await choose("Source", "Purchased");

@@ -61,7 +61,7 @@ it("AC-ITM-12 adds a conversion; 0 is refused", async () => {
   await userEvent.type(quantity, "100");
   await press("Save unit");
   const conversions = [...LITRE.conversions, { name: "cl", quantity: "100" }];
-  await waitFor(() => expect(sent).toEqual([["unit", { name: "l", conversions }, '"3"']]));
+  await waitFor(() => expect(sent).toEqual([["unit", { conversions }, '"3"']]));
 });
 
 it("a conversion can be taken away, and none twice", async () => {
@@ -75,7 +75,7 @@ it("a conversion can be taken away, and none twice", async () => {
   expect(await screen.findByText("Each unit can only be there once.")).toBeInTheDocument();
   backend.handlers["PATCH /units/l"] = save;
   await press("Save unit");
-  await waitFor(() => expect(sent).toEqual([["unit", { name: "l", conversions: [] }, '"3"']]));
+  await waitFor(() => expect(sent).toEqual([["unit", { conversions: [] }, '"3"']]));
 });
 
 it("AC-ITM-13 a unit in use stays, and the page says who uses it", async () => {
@@ -97,12 +97,52 @@ it("groups: new, edited, deleted", async () => {
   await userEvent.type(await screen.findByLabelText("Name"), " 2");
   await press("Save group");
   await waitFor(() =>
-    expect(sent[1]).toEqual(["group", { name: "Parts 2", code: "AG00001" }, '"2"']),
+    expect(sent[1]).toEqual(["group", { name: "Parts 2" }, '"2"']),
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await press("Delete: Parts");
   await userEvent.click((await dialog()).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(sent[2]?.[0]).toBe("delete group"));
+});
+
+it("the same group twice is two submissions", async () => {
+  const { backend } = setUp("/items/groups");
+  const keys: (string | null)[] = [];
+  backend.handlers["POST /item-groups"] = ({ headers }) => {
+    keys.push(headers.get("Idempotency-Key"));
+    return PARTS;
+  };
+  for (const count of [1, 2]) {
+    await press("New group");
+    await userEvent.type(await screen.findByLabelText("Name"), "Parts");
+    await press("Save group");
+    await waitFor(() => expect(keys).toHaveLength(count));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+  expect(keys[0]).not.toBe(keys[1]);
+});
+
+it("AC-COM-05 somebody else has saved the unit meanwhile", async () => {
+  const { backend, sent } = setUp("/items/units");
+  await press("Edit: l");
+  const name = await screen.findByLabelText("Name, like kg");
+  await userEvent.clear(name);
+  await userEvent.type(name, "litre");
+  const save = backend.handlers["PATCH /units/l"]!;
+  const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
+  backend.handlers["PATCH /units/l"] = (request) =>
+    request.headers.get("If-Match") === '"4"'
+      ? save(request)
+      : refusal(409, "version_conflict", { details });
+  const theirs = [...LITRE.conversions, { name: "cl", quantity: "100" }];
+  backend.handlers["GET /units"] = () => [{ ...LITRE, conversions: theirs, version: 4 }];
+  await press("Save unit");
+  expect(await screen.findByText(/Bob saved this at/)).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /Name l litre/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /Conversions .*1 l = 100 cl Not changed/ })).toBeInTheDocument();
+  await press("Keep mine and save");
+  await waitFor(() => expect(sent).toEqual([["unit", { name: "litre" }, '"4"']]));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 it("AC-SET-12 changes the numbers of items", async () => {

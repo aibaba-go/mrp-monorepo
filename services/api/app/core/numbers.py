@@ -9,8 +9,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, Text, UniqueConstraint, select, update
-from sqlalchemy.dialects.postgresql import Insert, insert
+from sqlalchemy import BigInteger, CheckConstraint, Text, UniqueConstraint, select, text, update
+from sqlalchemy.dialects.postgresql import JSONB, Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -55,6 +55,8 @@ class NumberSeries(TenantMixin, Base):
     prefix: Mapped[str] = mapped_column(Text)
     width: Mapped[int] = mapped_column(server_default="5")
     next_number: Mapped[int] = mapped_column(BigInteger, server_default="1")
+    # How far the counter was with each earlier prefix, for when somebody goes back to one.
+    earlier: Mapped[dict[str, int]] = mapped_column(JSONB, server_default=text("'{}'"))
 
 
 def _first(kind: str) -> Insert:
@@ -97,20 +99,23 @@ async def change_series(
     width: int | None = None,
     next_number: int | None = None,
 ) -> tuple[uuid.UUID, Series, Series]:
-    """(ID, before, after). For new records; those that exist keep their number. With the same
-    prefix the counter only goes up: a used number never comes back, not even that of a deleted
-    record."""
+    """(ID, before, after). For new records; those that exist keep their number. With a prefix
+    that was used before the counter only goes up: a used number never comes back, not even that
+    of a deleted record."""
     await db.execute(_first(kind))
     mine = select(NumberSeries).where(NumberSeries.kind == kind).with_for_update()
     row = (await db.execute(mine)).scalar_one()
     before = Series(row.prefix, row.width, row.next_number)
+    row.earlier = {**row.earlier, before.prefix: before.next_number}
     if prefix is not None:
         row.prefix = prefix
     if width is not None:
         row.width = width
-    if next_number is not None:
-        if row.prefix == before.prefix and next_number < before.next_number:
-            raise wrong("next_number", "number_used")
-        row.next_number = next_number
+    lowest = row.earlier.get(row.prefix, 1)
+    if next_number is None:
+        next_number = max(before.next_number, lowest)
+    if next_number < lowest:
+        raise wrong("next_number", "number_used")
+    row.next_number = next_number
     await db.flush()
     return row.id, before, Series(row.prefix, row.width, row.next_number)

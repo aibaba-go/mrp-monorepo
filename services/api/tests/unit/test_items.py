@@ -6,7 +6,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.fields import Quantity, plain
-from app.domain.items import check_digit_fits, may_become, without_irrelevant
+from app.domain.items import check_digit_fits, irrelevant, may_become
 
 
 @pytest.mark.parametrize(
@@ -33,19 +33,13 @@ def test_ac_itm_11_only_a_draft_changes_its_state():
     assert may_become("active", "active") and may_become("draft", "draft")
 
 
-def test_ac_itm_10_what_has_no_meaning_is_emptied():
-    made = {
-        "source": "made",
-        "is_stocked": True,
-        "reorder_point": Decimal(5),
-        "min_production_quantity": Decimal(10),
-        "separate_order": True,
+def test_ac_itm_10_what_has_no_meaning():
+    assert irrelevant({"source": "made", "is_stocked": True}) == {}
+    assert irrelevant({"source": "made", "is_stocked": False}) == {"reorder_point": None}
+    assert irrelevant({"source": "purchased", "is_stocked": True}) == {
+        "min_production_quantity": None,
+        "separate_order": False,
     }
-    assert without_irrelevant(made) == made
-    purchased = without_irrelevant(made | {"source": "purchased"})
-    assert purchased["min_production_quantity"] is None and purchased["separate_order"] is False
-    assert purchased["reorder_point"] == 5
-    assert without_irrelevant(made | {"is_stocked": False})["reorder_point"] is None
 
 
 @pytest.mark.parametrize(

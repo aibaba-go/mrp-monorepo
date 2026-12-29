@@ -1,6 +1,7 @@
 """Items, groups and units, and the first ones for existing companies (FR-ITM).
 
-Only new tables. The previous version ignores the new permissions in the preset roles.
+Only new tables, and a column with a default. The previous version ignores the new permissions in
+the preset roles.
 
 Revision ID: 0006
 Revises: 0005
@@ -10,6 +11,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 from app.core.tenant_tables import protect_table
 
@@ -155,6 +157,12 @@ def upgrade() -> None:
     op.create_index("ix_item_group_id", "item", ["tenant_id", "group_id"], schema="mrp")
     op.create_index("ix_item_unit_id", "item", ["tenant_id", "unit_id"], schema="mrp")
 
+    # What the counter had reached with each earlier prefix (BR-GEN-006).
+    op.add_column(
+        "number_series",
+        sa.Column("earlier", postgresql.JSONB(), server_default=sa.text("'{}'"), nullable=False),
+        schema="mrp",
+    )
     _fill_existing_companies()
 
     for table in TABLES:
@@ -194,6 +202,7 @@ def _fill_existing_companies() -> None:
 
 
 def downgrade() -> None:
+    op.drop_column("number_series", "earlier", schema="mrp")
     for table in reversed(TABLES):
         op.drop_table(table, schema="mrp")
     op.execute("ALTER TABLE mrp.role NO FORCE ROW LEVEL SECURITY")

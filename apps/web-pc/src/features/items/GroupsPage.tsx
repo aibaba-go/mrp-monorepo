@@ -1,11 +1,10 @@
+import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
-  FormDialog,
   PageHeader,
   QueryView,
   useDialog,
   useSend,
-  useSubmissionKey,
 } from "@mrp/ui";
 import { Button, Form, Input, Table } from "antd";
 import { Link } from "react-router";
@@ -14,8 +13,14 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import type { Group } from "./fields";
 import { useGroups } from "./queries";
+import { RecordDialog } from "./RecordDialog";
 import { RowActions } from "./RowActions";
 
+type Schemas = components["schemas"];
+interface Values {
+  name: string;
+  code?: string;
+}
 type Dialog = { kind: "new" } | { kind: "edit" | "delete"; group: Group };
 
 /** PG-ITM-05 (FR-ITM-08). */
@@ -24,7 +29,6 @@ export function GroupsPage() {
   const { api, can, key, path } = useCompany();
   const groups = useGroups();
   const send = useSend(key("item-groups"));
-  const submissionKey = useSubmissionKey();
   const { dialog, open, close } = useDialog<Dialog>();
   const params = ({ id, version }: Group) => ({
     path: { group_id: id },
@@ -32,17 +36,6 @@ export function GroupsPage() {
   });
   const group = dialog && dialog.kind !== "new" ? dialog.group : undefined;
 
-  const save = async ({ name, code }: { name: string; code?: string }) => {
-    if (group) {
-      const body = { name, code: code! };
-      await send(api.PATCH("/api/v1/item-groups/{group_id}", { params: params(group), body }));
-    } else {
-      const body = { name, code: code?.trim() || null };
-      const header = { "idempotency-key": submissionKey(body) };
-      await send(api.POST("/api/v1/item-groups", { params: { header }, body }));
-    }
-    close();
-  };
   return (
     <>
       <PageHeader
@@ -84,11 +77,28 @@ export function GroupsPage() {
         )}
       </QueryView>
       {dialog && dialog.kind !== "delete" && (
-        <FormDialog
+        <RecordDialog<Group, Values>
           title={t(group ? "group.edit" : "group.new")}
           action={t("group.save")}
-          initialValues={group && { name: group.name, code: group.code }}
-          submit={save}
+          record={group}
+          valuesOf={({ name, code }) => ({ name, code })}
+          clean={({ name, code }) => ({ name: name.trim(), code: code?.trim() })}
+          create={({ name, code }, id) => {
+            const body = { name, code: code || null };
+            const params = { header: { "idempotency-key": id } };
+            return send(api.POST("/api/v1/item-groups", { params, body }));
+          }}
+          change={(record, changes) => {
+            const body = changes as Schemas["GroupChange"];
+            return send(
+              api.PATCH("/api/v1/item-groups/{group_id}", { params: params(record), body }),
+            );
+          }}
+          read={() => call(api.GET("/api/v1/item-groups"))}
+          fields={{
+            name: { label: t("name"), show: (name) => name },
+            code: { label: t("item.code"), show: (code) => code },
+          }}
           onClose={close}
         >
           <Form.Item
@@ -108,7 +118,7 @@ export function GroupsPage() {
           >
             <Input autoComplete="off" maxLength={60} />
           </Form.Item>
-        </FormDialog>
+        </RecordDialog>
       )}
       {dialog?.kind === "delete" && (
         <ConfirmDialog

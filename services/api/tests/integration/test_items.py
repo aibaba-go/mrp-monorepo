@@ -142,6 +142,32 @@ async def test_ac_itm_10_what_has_no_meaning(office):
     }
 
 
+async def test_asking_for_what_does_not_apply(office):
+    """Somebody else has changed the kind of item: what one asks for is not dropped silently."""
+    item = await office.add("Screw", source="purchased", is_stocked=False)
+    for field, value in {
+        "reorder_point": "0",
+        "min_production_quantity": "1",
+        "separate_order": True,
+    }.items():
+        refused = await office.change(item, {field: value})
+        assert code_of(refused) == (422, "not_applicable")
+        assert refused.json()["fields"] == [field]
+    nothing = {"reorder_point": None, "separate_order": False}
+    assert (await office.change(item, nothing)).status_code == 200
+
+
+async def test_from_one_group_to_another_with_the_same_name(office):
+    first, second = [
+        (await office.send("POST", "/item-groups", {"name": "Parts"})).json() for _ in range(2)
+    ]
+    item = await office.add("Leg", group_id=first["id"])
+    moved = await office.change(item, {"group_id": second["id"]})
+    assert moved.json()["group_id"] == second["id"]
+    [entry, _] = await office.log("kind=item")
+    assert entry["changes"] == {"group": ["AG00001 Parts", "AG00002 Parts"]}
+
+
 async def test_ac_itm_11_a_draft_becomes_active(office):
     draft = await office.add("Idea", state="draft")
     active = await office.change(draft, {"state": "active"})
