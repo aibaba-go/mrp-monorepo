@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake pg_basebackup: writes to standard output; FAKE_BASE_FAIL=1 fails halfway.
+echo "pg_basebackup $*" >>"${FAKE_LOG:?}"
+printf 'base-fake'
+[ "${FAKE_BASE_FAIL:-0}" != "1" ]

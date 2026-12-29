@@ -32,7 +32,8 @@ setup
 deploy; code=$?
 check "normal deploy exits 0" test "$code" -eq 0
 check "steps run in order" in_order 'config --quiet' ' pull ' '--wait postgres' 'exec -T postgres psql' \
-  'run --rm mrp-backup' 'run --rm mrp-be-migrate' 'SIGUSR1 mrp-be-api-1' '--wait mrp-be-api-1' \
+  '--wait mrp-wal-upload' 'run --rm mrp-backup' 'run --rm mrp-be-migrate' \
+  'SIGUSR1 mrp-be-api-1' '--wait mrp-be-api-1' \
   'SIGUSR1 mrp-be-api-2' '--wait mrp-be-api-2' '--remove-orphans' 'caddy reload'
 check "new tag recorded" grep -qx 'IMAGE_TAG=new' "$work/.env"
 check "previous tag recorded" grep -qx 'PREVIOUS_IMAGE_TAG=old' "$work/.env"
@@ -50,6 +51,14 @@ check "AC-PLAT-29 a failed backup fails the deploy" test "$code" -ne 0
 check "AC-PLAT-29 and nothing is migrated" bash -c "! grep -q mrp-be-migrate '$FAKE_LOG'"
 check "AC-PLAT-29 and nothing is replaced" bash -c "! grep -q mrp-be-api '$FAKE_LOG'"
 check "the old tag stays" grep -qx 'IMAGE_TAG=old' "$work/.env"
+rm -rf "$work"
+
+setup
+export FAKE_FAIL='--wait mrp-wal-upload'
+deploy; code=$?
+check "AC-PLAT-69 a WAL archive that does not work fails the deploy" test "$code" -ne 0
+check "AC-PLAT-69 and nothing is migrated" bash -c "! grep -q mrp-be-migrate '$FAKE_LOG'"
+check "AC-PLAT-69 and the reason is given" grep -q 'WAL archive does not work' "$work/out.log"
 rm -rf "$work"
 
 setup

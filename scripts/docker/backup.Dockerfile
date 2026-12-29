@@ -1,5 +1,6 @@
-# Backup image (mrp-backup): pg_dump of the server's PostgreSQL version, and Alibaba Cloud's
-# ossutil. Build context: scripts/docker/.
+# Backup image (mrp-backup): the tools of the server's PostgreSQL version, and Alibaba Cloud's
+# ossutil. Backs up (backup.sh), archives (wal-upload.sh) and restores (restore.sh). Build
+# context: scripts/docker/.
 FROM postgres:18
 ARG OSSUTIL_VERSION=2.4.0
 ARG OSSUTIL_SHA256=85edf66b2fb7238f5c7e25cab820cf29312319fe4935b7c86a6b8485eb434f3c
@@ -14,5 +15,5 @@ RUN set -eux; \
     rm /tmp/ossutil.zip; \
     apt-get purge -y --auto-remove curl unzip; \
     rm -rf /var/lib/apt/lists/*
-COPY backup.sh /usr/local/bin/backup.sh
-ENTRYPOINT ["bash", "/usr/local/bin/backup.sh"]
+COPY --chmod=755 backup.sh wal-upload.sh restore.sh /usr/local/bin/
+ENTRYPOINT ["backup.sh"]

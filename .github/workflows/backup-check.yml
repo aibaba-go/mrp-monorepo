@@ -1,0 +1,50 @@
+# Restores the newest backup of the test environment from OSS, every day, outside the server
+# (FR-PLAT-25). Fails, and GitHub sends a mail, when backups or WAL stopped arriving or cannot be
+# restored. It downloads the whole database to GitHub's machine: never point it at production.
+# The Environment `test` holds the variables BACKUP_BUCKET, BACKUP_PREFIX, OSS_REGION and the
+# secrets OSS_READER_KEY_ID, OSS_READER_KEY_SECRET (an account that may only read).
+name: Backup check
+
+on:
+  schedule:
+    - cron: "0 22 * * *" # 05:00 in Bangkok, after the backup of 03:30
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    environment: test
+    timeout-minutes: 60
+    env:
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+      BACKUP_PREFIX: ${{ vars.BACKUP_PREFIX }}
+      OSS_REGION: ${{ vars.OSS_REGION }}
+    steps:
+      - name: is there a bucket yet
+        id: bucket
+        run: |
+          if [ -n "$BACKUP_BUCKET" ]; then
+            echo "ready=yes" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning::BACKUP_BUCKET is not set: nothing was checked"
+          fi
+      - if: steps.bucket.outputs.ready
+        uses: actions/checkout@v4
+      - if: steps.bucket.outputs.ready
+        run: docker build -t mrp-backup -f scripts/docker/backup.Dockerfile scripts/docker
+      - name: restore (AC-PLAT-70)
+        if: steps.bucket.outputs.ready
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_READER_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_READER_KEY_SECRET }}
+          MAX_BACKUP_AGE_HOURS: "26"
+          MAX_DATA_AGE_MINUTES: "60"
+        run: |
+          docker run --rm -v restored:/var/lib/postgresql --entrypoint restore.sh \
+            -e BACKUP_BUCKET -e BACKUP_PREFIX -e OSS_REGION \
+            -e OSS_ACCESS_KEY_ID -e OSS_ACCESS_KEY_SECRET \
+            -e MAX_BACKUP_AGE_HOURS -e MAX_DATA_AGE_MINUTES \
+            mrp-backup latest

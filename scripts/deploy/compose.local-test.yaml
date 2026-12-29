@@ -1,10 +1,7 @@
 # Additions for the test environment on a developer's Docker Desktop, used while there is no
 # test server. scripts/dev/deploy-local.mjs installs it as compose.override.yaml. Never copy it
-# to a server: it opens plain HTTP and switches the upload of backups off.
+# to a server: it opens plain HTTP.
 services:
-  mrp-backup:
-    environment:
-      BACKUP_LOCAL_ONLY: "1" # no OSS bucket yet
   caddy:
     ports: !override
       - "127.0.0.1:8090:8090"

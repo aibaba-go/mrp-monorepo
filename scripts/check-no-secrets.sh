@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fail if any tracked file holds a service-account key or a private key
+# Fail if any tracked file holds a service-account key, a private key or an Alibaba Cloud key
 # (AC-PLAT-25). Run from the repository root (or any git work tree).
 set -euo pipefail
 
@@ -8,6 +8,7 @@ patterns=(
   '"type"[[:space:]]*:[[:space:]]*"service''_account"'
   '"private''_key"[[:space:]]*:'
   '-----BEGIN [A-Z ]*PRIV''ATE KEY-----'
+  'LT''AI[0-9A-Za-z]{12,}'
 )
 args=()
 for p in "${patterns[@]}"; do args+=(-e "$p"); done

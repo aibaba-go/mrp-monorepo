@@ -68,8 +68,26 @@ services:
       DB_MIGRATE_PASSWORD: ${DB_MIGRATE_PASSWORD:?}
       DB_DISPATCHER_PASSWORD: ${DB_DISPATCHER_PASSWORD:?}
       DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?}
+    # Every 2 minutes with changes, or 16 MB, one file goes to the volume `wal`; mrp-wal-upload
+    # takes it from there, so this container needs neither the network nor a key (FR-PLAT-23).
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/mrp/pg_hba.conf
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=120
+      - -c
+      - wal_keep_size=512MB # for a base backup that takes longer than a checkpoint
+      - -c
+      - >-
+        archive_command=zstd --quiet --force -o /wal/%f.partial %p && sync /wal/%f.partial
+        && mv /wal/%f.partial /wal/%f.zst && sync /wal
     volumes:
       - pgdata:/var/lib/postgresql
+      - wal:/wal
+      - ./pg_hba.conf:/etc/mrp/pg_hba.conf:ro
     # No ports: only this Docker network reaches the database (AC-PLAT-26).
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mrp_admin -d mrp"]
@@ -103,18 +121,39 @@ services:
     <<: *common
     restart: "no"
     profiles: ["tools"]
-    image: ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-backup:${IMAGE_TAG:?}
-    environment:
+    image: &backup-image ${IMAGE_REGISTRY:-ghcr.io/aibaba-go}/mrp-backup:${IMAGE_TAG:?}
+    environment: &backup-env
       PGHOST: postgres
       PGUSER: mrp_admin
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       PGDATABASE: mrp
-    # OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_REGION, BACKUP_BUCKET: this service only
-    env_file:
+      # 1 while there is no OSS account: backups and WAL then exist on this server only
+      BACKUP_LOCAL_ONLY: ${BACKUP_LOCAL_ONLY:-0}
+    # OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_REGION, BACKUP_BUCKET, BACKUP_PREFIX: this
+    # service and the next only
+    env_file: &backup-account
       - path: ./secrets/oss-backup.env
         required: false
     volumes:
       - ./backups:/backups
+    depends_on: *needs-database
+
+  # Unhealthy when nothing could be archived for 5 minutes; a deploy then stops (AC-PLAT-69).
+  mrp-wal-upload:
+    <<: *common
+    image: *backup-image
+    entrypoint: ["wal-upload.sh"]
+    environment: *backup-env
+    env_file: *backup-account
+    volumes:
+      - wal:/wal
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/healthy -mmin -5 | grep -q ."]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 1s
     depends_on: *needs-database
 
   mrp-fe-web-pc:
@@ -142,5 +181,6 @@ services:
 
 volumes:
   pgdata:
+  wal:
   caddy_data:
   caddy_config:

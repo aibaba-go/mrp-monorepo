@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fake psql for the backup scripts: FAKE_SYSTEM is the system identifier (empty: no database),
+# FAKE_ARCHIVE_FAILING=t says that PostgreSQL cannot archive.
+case "$*" in
+  *pg_control_system*) echo "${FAKE_SYSTEM-7001}" ;;
+  *pg_stat_archiver*) echo "${FAKE_ARCHIVE_FAILING:-f}" ;;
+esac

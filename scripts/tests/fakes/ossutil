@@ -1,4 +1,53 @@
 #!/usr/bin/env bash
-# Fake ossutil: records the call; FAKE_UPLOAD_FAIL=1 fails like a bucket without permission.
+# Fake ossutil: records the call. With FAKE_BUCKET, a directory, it stores and lists objects there
+# as far as our scripts need it. FAKE_UPLOAD_FAIL=1, or a file .down in the bucket, makes every
+# call fail like a bucket without permission.
+set -euo pipefail
 echo "ossutil $*" >>"${FAKE_LOG:-/dev/stderr}"
-[ "${FAKE_UPLOAD_FAIL:-0}" != "1" ] || { echo "AccessDenied" >&2; exit 1; }
+bucket="${FAKE_BUCKET:-}"
+if [ "${FAKE_UPLOAD_FAIL:-0}" = "1" ] || [ -e "$bucket/.down" ]; then
+  echo "AccessDenied" >&2
+  exit 1
+fi
+[ -n "$bucket" ] || exit 0
+
+command="$1"; shift
+recursive=0 after="" include='*' paths=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --recursive) recursive=1 ;;
+    --start-after) after="$2"; shift ;;
+    --include) include="$2"; shift ;;
+    --*) ;;
+    *) paths+=("$1") ;;
+  esac
+  shift
+done
+local_path() { case "$1" in oss://*) echo "$bucket/$(cut -d/ -f4- <<<"$1")" ;; *) echo "$1" ;; esac; }
+from="$(local_path "${paths[0]}")"
+
+case "$command" in
+  ls)
+    [ -d "$from" ] || exit 0
+    find "$from" -type f | sort | while read -r file; do
+      key="${file#"$bucket"/}"
+      # shellcheck disable=SC2053,SC2254  # include is a pattern
+      case "/$key" in $include) echo "oss://${paths[0]#oss://}" | cut -d/ -f1-3 | tr -d '\n'; echo "/$key" ;; esac
+    done
+    ;;
+  cp)
+    to="$(local_path "${paths[1]}")"
+    if [ "$recursive" = 0 ]; then
+      mkdir -p "$(dirname "$to")"
+      cp "$from" "$to"
+      exit
+    fi
+    mkdir -p "$to"
+    [ -d "$from" ] || exit 0
+    find "$from" -maxdepth 1 -type f -name "$include" | while read -r file; do
+      key="${file//\/\//\/}"
+      key="${key#"$bucket"/}"
+      if [[ -z "$after" || "$key" > "$after" ]]; then cp "$file" "$to"; fi
+    done
+    ;;
+esac

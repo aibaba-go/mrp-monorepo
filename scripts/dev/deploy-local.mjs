@@ -61,7 +61,14 @@ function deploy(ref) {
   }
 
   mkdirSync(join(target, "backups"), { recursive: true });
-  const files = ["compose.yaml", "Caddyfile", "db-roles.sql", "replace-api.sh", "remote-deploy.sh"];
+  const files = [
+    "compose.yaml",
+    "Caddyfile",
+    "db-roles.sql",
+    "pg_hba.conf",
+    "replace-api.sh",
+    "remote-deploy.sh",
+  ];
   for (const file of files) copyFileSync(join(source, "scripts/deploy", file), join(target, file));
   const override = join(source, "scripts/deploy/compose.local-test.yaml");
   copyFileSync(override, join(target, "compose.override.yaml"));
@@ -79,6 +86,7 @@ function deploy(ref) {
     DB_AUTH_PASSWORD: password(),
     APP_HOST: SITES["web-pc"],
     ADMIN_HOST: SITES["web-admin"],
+    BACKUP_LOCAL_ONLY: "1",
   };
   for (const [name, value] of Object.entries(values))
     if (!new RegExp(`^${name}=`, "m").test(current)) appendFileSync(envFile, `${name}=${value}\n`);

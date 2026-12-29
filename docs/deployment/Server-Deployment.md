@@ -3,10 +3,10 @@ doc_id: DEP-002
 title: "服务器部署"
 type: guide
 status: active
-version: 1.0.0
-updated: 2026-12-28
+version: 1.1.0
+updated: 2026-12-29
 doc_source: manual
-related: [DEP-001, ADR-003]
+related: [DEP-001, DEP-003, ADR-003]
 ---
 
 # 服务器部署
@@ -72,13 +72,11 @@ GitHub 的 Settings → Environments → `test`：
 
 ## 备份到 OSS
 
-目前 `.env` 中 `BACKUP_LOCAL_ONLY=1`：备份只在这台服务器上，服务器损坏时会一起丢失，**因此不要录入真实客户数据**。有了 OSS 之后：
-
-1. 按 `scripts/deploy/oss-backup.env.example` 建立 `/opt/mrp/secrets/oss-backup.env`（权限 600）。
-2. 把 `.env` 改为 `BACKUP_LOCAL_ONLY=0`，执行一次备份确认上传成功。
+做法见[备份与恢复](./Backup-And-Restore.md)。`.env` 中 `BACKUP_LOCAL_ONLY=1` 时，备份只在这台服务器上，服务器损坏时会一起丢失，**此时不要录入真实客户数据**。
 
 ## 版本记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.1.0 | 2026-12-29 | 备份内容移到 DEP-003 |
 | 1.0.0 | 2026-12-28 | 初版 |
