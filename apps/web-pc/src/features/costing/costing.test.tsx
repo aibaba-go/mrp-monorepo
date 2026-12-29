@@ -80,7 +80,7 @@ it("other quantities, at most five", async () => {
   const { asked } = setUp("/boms/bom");
   const cost = await section();
   const pieces = cost.getByLabelText("Quantities");
-  for (const wrong of ["", "0", "1,5,x", "1 2 3 4 5 6"]) {
+  for (const wrong of ["", "0", "1,500", "1 x", "1 2 3 4 5 6"]) {
     await userEvent.clear(pieces);
     if (wrong) await userEvent.type(pieces, wrong);
     await press("Calculate");

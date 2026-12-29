@@ -287,10 +287,9 @@ class Offer:
 
 
 async def terms_in_order(
-    db: AsyncSession, item_ids: Collection[uuid.UUID]
+    db: AsyncSession, item_ids: Collection[uuid.UUID], rates: Rates
 ) -> dict[uuid.UUID, list[Offer]]:
     """By item, the best first (BR-PUR-001)."""
-    rates = await settings.rates(db)
     rows = {row[0].id: row for row in await repository.terms_of_items(db, item_ids)}
     found: dict[uuid.UUID, list[Offer]] = {}
     for term in _in_order((row[0] for row in rows.values()), rates):

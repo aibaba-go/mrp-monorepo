@@ -88,7 +88,7 @@ const en = {
   "cost.perPiece": "For one piece",
   "cost.pieces": "Quantities",
   "cost.pieces.one": "Pieces",
-  "cost.pieces.wrong": "Enter 1 to {most} quantities above 0, like 1, 10, 100.",
+  "cost.pieces.wrong": "Enter 1 to {most} quantities above 0, like 1, 10, 1500, with a space after each comma.",
   "cost.problem.no_bom": "it is made here, but has no BOM",
   "cost.problem.no_rate": "there is no exchange rate for {currency}",
   "cost.problem.no_terms": "it has no purchase terms",

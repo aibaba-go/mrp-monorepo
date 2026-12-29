@@ -57,3 +57,10 @@ def test_ac_ven_21_other_currencies():
     assert yuan_2 < baht_12
     unknown = rank(10, Decimal("2.1"), ONE, None, OLD)
     assert baht_12 < unknown < rank(9, Decimal(1), ONE, ONE, OLD)
+    # between two that are not known their own numbers count
+    cheaper = rank(10, Decimal(2), ONE, None, NEW)
+    assert cheaper < unknown
+
+
+def test_an_absurd_rate_is_no_error():
+    assert rank(1, Decimal(1000), Decimal("0.00000001"), Decimal(999_999_999_999), OLD)[2] > 10**22

@@ -2,13 +2,11 @@
 
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Context, Decimal
+from decimal import Decimal
 from typing import Protocol
 
-from app.domain.recipes import part_quantity
-
-_EXACT = Context(prec=500, rounding=ROUND_HALF_UP)
-_FOUR = Decimal("0.0001")
+from app.domain import exact
+from app.domain.recipes import exact_quantity
 
 
 @dataclass(frozen=True)
@@ -22,7 +20,8 @@ def needed[K: Hashable](
     product: K, pieces: Decimal, parts_of: Mapping[K, Sequence[Part[K]]]
 ) -> dict[K, Decimal]:
     """How much of every item, over all levels, the product itself first. An item that is used in
-    several places counts once with the sum. `parts_of` has no loops (BR-MFG-005)."""
+    several places counts once with the sum. Not rounded: 0.00004 kg of a dye have a price.
+    `parts_of` has no loops (BR-MFG-005)."""
     waiting: dict[K, int] = {product: 0}  # item: in how many lines above that are not done yet
     todo = [product]
     while todo:
@@ -39,8 +38,8 @@ def needed[K: Hashable](
         item = ready.pop()
         done[item] = amounts[item]
         for part in parts_of.get(item, ()):
-            amount = part_quantity(part.per_piece, amounts[item], part.conversion)
-            amounts[part.item] = _EXACT.add(amounts[part.item], amount)
+            amount = exact_quantity(part.per_piece, amounts[item], part.conversion)
+            amounts[part.item] = exact.add(amounts[part.item], amount)
             waiting[part.item] -= 1
             if waiting[part.item] == 0:
                 ready.append(part.item)
@@ -65,8 +64,7 @@ def term_for[T: Term](terms: Sequence[T], quantity: Decimal) -> T:
 
 def bought(quantity: Decimal, price: Decimal, rate: Decimal, conversion: Decimal) -> Decimal:
     """What `quantity` stock units cost; the price is for `conversion` of them."""
-    exact = _EXACT.divide(_EXACT.multiply(_EXACT.multiply(quantity, price), rate), conversion)
-    return exact.quantize(_FOUR, context=_EXACT)
+    return exact.rounded(exact.divide(exact.multiply(quantity, price, rate), conversion), 4)
 
 
 @dataclass(frozen=True)
@@ -85,22 +83,22 @@ def operation(work: Work, quantity: Decimal) -> tuple[Decimal, Decimal]:
     if work.waits:
         return work.cycle_minutes, Decimal(0)
     cycles = quantity
-    if work.capacity > 1:
-        cycles = _EXACT.divide(quantity, work.capacity).to_integral_value(ROUND_CEILING, _EXACT)
-    minutes = _EXACT.add(work.setup_minutes, _EXACT.multiply(work.cycle_minutes, cycles))
+    if work.capacity != 1:
+        cycles = exact.whole_up(exact.divide(quantity, work.capacity))
+    minutes = exact.add(work.setup_minutes, exact.multiply(work.cycle_minutes, cycles))
     if work.hourly_rate is not None:
-        cost = _EXACT.divide(_EXACT.multiply(work.hourly_rate, minutes), Decimal(60))
+        cost = exact.divide(exact.multiply(work.hourly_rate, minutes), Decimal(60))
     else:
-        cost = _EXACT.add(work.fixed_cost, _EXACT.multiply(work.variable_cost, cycles))
-    return minutes.quantize(_FOUR, context=_EXACT), cost.quantize(_FOUR, context=_EXACT)
+        cost = exact.add(work.fixed_cost, exact.multiply(work.variable_cost, cycles))
+    return exact.rounded(minutes, 4), exact.rounded(cost, 4)
 
 
 def total(amounts: Sequence[Decimal]) -> Decimal:
     result = Decimal(0)
     for amount in amounts:
-        result = _EXACT.add(result, amount)
+        result = exact.add(result, amount)
     return result
 
 
 def per_piece(amount: Decimal, pieces: Decimal) -> Decimal:
-    return _EXACT.divide(amount, pieces).quantize(_FOUR, context=_EXACT)
+    return exact.rounded(exact.divide(amount, pieces), 4)

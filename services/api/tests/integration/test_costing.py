@@ -113,7 +113,17 @@ async def test_ac_cst_05_the_sum_decides_the_price(office):
     ]
 
 
-async def test_ac_cst_09_10_what_is_not_known(office):
+async def test_a_deleted_bom_has_no_estimate(office):
+    """Its product may be a part of its own parts now."""
+    a, b = await office.add("a"), await office.add("b")
+    first = await office.bom(a, (b, "2"))
+    await office.delete(first, path=BOMS)
+    await office.bom(b, (a, "3"))
+    refused = await office.send("GET", f"/boms/{first['id']}/cost?quantity=1")
+    assert code_of(refused) == (409, "record_deleted")
+
+
+async def test_ac_cst_09_ac_cst_10_what_is_not_known(office):
     table, top, leg, _, bom = await tables(office)
     leg = (await office.change(leg, {"source": "made"})).json()
     chinese = await office.vendor("Shenzhen", country="CN", currency="CNY")

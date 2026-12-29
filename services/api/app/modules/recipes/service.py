@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import AppError
 from app.domain.costing import Work
 from app.modules.recipes import boms, common, repository
 from app.modules.recipes.models import Bom, Operation, Routing, WorkCenter
@@ -69,6 +70,8 @@ class Structure:
 async def structure(db: AsyncSession, bom_id: uuid.UUID) -> Structure:
     """The BOM, and below it the first BOM of every made part; each with its first routing."""
     bom, product = await common.find(db, Bom, bom_id)
+    if bom.deleted_at is not None:  # others may contain its product now, which would be a loop
+        raise AppError(409, "record_deleted", "error.record_deleted")
     lines, made_with = await boms.below(db, bom_id)
     used = {product.id: UsedItem(product.id, product.code, product.name, "", True)}
     for view in (view for views in lines.values() for view in views):

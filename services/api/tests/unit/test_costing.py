@@ -15,9 +15,9 @@ class Term:
     conversion: D = D(1)
 
 
-def test_ac_cst_04_gc_pur_01_term_for_a_quantity():
-    terms = [Term(D(4), D(100)), Term(D("4.5"), D(100)), Term(D(5), D(20)), Term(D(6), D(0))]
-    assert [term_for(terms, D(q)).price for q in (150, 50, 10)] == [4, 5, 6]
+def test_ac_cst_04_no_term_fits_better():
+    terms = [Term(D(4), D(100)), Term(D(5), D(20)), Term(D(6), D(0))]
+    assert [term_for(terms, D(q)).price for q in (100, 99, 20, 19)] == [4, 5, 5, 6]
 
 
 def test_no_minimum_is_reached():
@@ -33,10 +33,21 @@ def work(**more) -> Work:
     return Work(**{**zero, **rest, **more})
 
 
-def test_ac_cst_07_gc_cst_08_full_cycles():
-    paint = {"cycle_minutes": D(30), "capacity": D(80), "fixed_cost": D(1), "variable_cost": D(6)}
-    assert operation(work(**paint), D(100)) == (60, 13)
-    assert operation(work(**paint, hourly_rate=D(60)), D(100)) == (60, 60)
+@pytest.mark.parametrize(("capacity", "quantity", "cycles"), [("80", 81, 2), ("0.5", 10, 20)])
+def test_ac_cst_07_cycles(capacity, quantity, cycles):
+    one = {"capacity": D(capacity), "cycle_minutes": D(10), "variable_cost": D(1)}
+    assert operation(work(**one), D(quantity)) == (10 * cycles, cycles)
+
+
+def test_thirds_do_not_make_a_cycle_more():
+    third = needed("a", D(2), {"a": [Part("b", D(1), D(3))], "b": [Part("c", D(3))]})["c"]
+    assert operation(work(capacity=D("0.5"), variable_cost=D(1)), third)[1] == 4
+
+
+def test_ac_cst_01_very_little_has_a_price_too():
+    """0.04 g of a dye that is kept in kg."""
+    amount = needed("cloth", D(1), {"cloth": [Part("dye", D("0.04"), D(1000))]})["dye"]
+    assert bought(amount, D(1_000_000), D(1), D(1)) == 40
 
 
 @pytest.mark.parametrize(("quantity", "minutes"), [("1", 32), ("200", 430), ("0.5", 31)])

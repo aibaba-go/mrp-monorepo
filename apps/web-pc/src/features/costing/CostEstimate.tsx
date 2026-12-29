@@ -20,7 +20,8 @@ const plain = (text: string) =>
 const split = (text = "") => [
   ...new Set(
     text
-      .split(/[\s,;]+/)
+      // 1,500 is one number, which is refused, and not 1 and 500
+      .split(/[\s;]+|,(?=\s|$)/)
       .filter(Boolean)
       .map(plain),
   ),

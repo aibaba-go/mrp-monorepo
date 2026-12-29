@@ -8,7 +8,7 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.domain import costing
+from app.domain import costing, exact
 from app.modules.purchasing import service as purchasing
 from app.modules.recipes import service as recipes
 from app.modules.settings import service as settings
@@ -89,8 +89,9 @@ async def estimate(
 ) -> list[Estimate]:
     async with database.begin() as db:
         made = await recipes.structure(db, bom_id)
-        offers = await purchasing.terms_in_order(db, made.items.keys() - made.recipes.keys())
         rates = await settings.rates(db)
+        bought = made.items.keys() - made.recipes.keys()
+        offers = await purchasing.terms_in_order(db, bought, rates)
     return [_estimate(made, offers, rates, quantity) for quantity in quantities]
 
 
@@ -131,7 +132,7 @@ def _worked(
                 routing_code=routing.code,
                 work_center_name=one.work_center_name,
                 description=one.description,
-                quantity=quantity,
+                quantity=exact.rounded(quantity, 4),
                 minutes=minutes,
                 cost=cost,
             )
@@ -145,7 +146,8 @@ def _bought(
     offers: Sequence[purchasing.Offer],
     rates: Mapping[str, Decimal],
 ) -> PartCost:
-    known = (item.id, item.code, item.name, item.unit_name, quantity)
+    shown = exact.rounded(quantity, 4)
+    known = (item.id, item.code, item.name, item.unit_name, shown)
     if item.is_made:
         return PartCost(*known, problem="no_bom")
     if not offers:

@@ -161,7 +161,7 @@ export function BomEditor(props: { bom?: Bom; original?: Bom; item?: Item }) {
         )}
         <NotesField />
       </RecordPage>
-      {base && can("costs:read") && <CostEstimate bom={base} unsaved={changed} />}
+      {base && !base.deleted && can("costs:read") && <CostEstimate bom={base} unsaved={changed} />}
       {base && <BomTree key={`${base.id} ${base.version}`} bom={base} />}
       {base && (
         <Versions<Schemas["BomVersion"]>
