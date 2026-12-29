@@ -97,18 +97,17 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
       void queryClient.invalidateQueries({ queryKey: key(name) });
     void queryClient.invalidateQueries({ queryKey: key(list, "list") });
   };
-  /** Something else on the page has changed the record, of which `own` are its fields. What is being
-   * typed stays. If somebody else has changed the same field, the form keeps its version: the next
-   * save then shows both values. */
-  const refreshed = (saved: R, own: (keyof V)[] = []) => {
+  /** Something else on the page has changed the record. What is being typed stays, except for the
+   * fields that were `decided` there. If a field has changed that is being typed here, and it is not
+   * in `mineAnyway`, the form keeps its version: the next save then shows both values. */
+  const refreshed = (saved: R, decided: (keyof V)[] = [], mineAnyway: (keyof V)[] = []) => {
     const mine = editedSince(valuesOf(base!));
+    for (const name of decided) delete mine[name];
     const [before, now] = [clean(valuesOf(base!)), clean(valuesOf(saved))];
-    const names = (Object.keys(mine) as (keyof V & string)[]).filter(
-      (name) => !same(before[name], now[name]),
+    const both = (Object.keys(mine) as (keyof V & string)[]).filter(
+      (name) => !same(before[name], now[name]) && !mineAnyway.includes(name),
     );
-    if (names.some((name) => !own.includes(name))) return;
-    for (const name of names) delete mine[name];
-    show(saved, mine);
+    if (both.length === 0) show(saved, mine);
   };
   /** Runs a change of an existing record; after a conflict it shows what the others saved. */
   const orConflict = async (mine: Record<string, unknown>, change: () => Promise<unknown>) => {

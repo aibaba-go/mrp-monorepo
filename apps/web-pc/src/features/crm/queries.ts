@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useCompany } from "../../layout/company";
 
-/** The members who can look after a customer. */
+/** The members who look after customers; only the active ones can get more. */
 export function useManagers() {
   const { api, key } = useCompany();
   return useQuery({
@@ -11,3 +11,6 @@ export function useManagers() {
     queryFn: () => call(api.GET("/api/v1/customer-managers")),
   });
 }
+
+export const readCustomer = (api: ReturnType<typeof useCompany>["api"], id: string) =>
+  call(api.GET("/api/v1/customers/{customer_id}", { params: { path: { customer_id: id } } }));

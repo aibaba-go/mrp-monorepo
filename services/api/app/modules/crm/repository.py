@@ -2,10 +2,10 @@
 
 import uuid
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Date, Row, delete, func, insert, literal, select
+from sqlalchemy import ColumnElement, Date, Row, delete, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.lists import ListQuery, read_page
@@ -134,6 +134,11 @@ async def interaction_by_id(
     return (await db.execute(statement)).scalar_one_or_none()
 
 
-async def last_contact(db: AsyncSession, customer_id: uuid.UUID) -> Any:
+async def last_contact(db: AsyncSession, customer_id: uuid.UUID) -> datetime | None:
     newest = select(func.max(Interaction.happened_at))
     return (await db.execute(newest.where(Interaction.customer_id == customer_id))).scalar_one()
+
+
+async def set_last_contact(db: AsyncSession, customer_id: uuid.UUID, at: datetime | None) -> None:
+    """A statement of its own does not raise the version."""
+    await db.execute(update(Customer).where(Customer.id == customer_id).values(last_contact_at=at))

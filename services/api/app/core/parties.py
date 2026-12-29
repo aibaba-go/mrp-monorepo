@@ -14,9 +14,10 @@ def _blank_is_nothing(value: Any) -> Any:
     return None if isinstance(value, str) and not value.strip() else value
 
 
-PartyName = Annotated[
+RequiredLine = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=PRINTABLE)
 ]
+PartyName = RequiredLine
 OptionalEmail = Annotated[Email | None, BeforeValidator(_blank_is_nothing)]
 Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]  # ISO 3166
 PaymentDays = Annotated[int, Field(ge=0, le=365)]

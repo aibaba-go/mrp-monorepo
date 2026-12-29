@@ -2410,6 +2410,11 @@
       },
       "Manager": {
         "properties": {
+          "active": {
+            "description": "Only these can get more customers",
+            "title": "Active",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2422,7 +2427,8 @@
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "active"
         ],
         "title": "Manager",
         "type": "object"
@@ -2944,7 +2950,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of the customer; left out it stays as it is",
+            "description": "Of the customer. Left out, a day to come stays; one that has come is over",
             "title": "Next Contact On"
           },
           "status": {
@@ -9385,6 +9391,63 @@
           }
         },
         "summary": "Delete Interaction",
+        "tags": [
+          "crm"
+        ]
+      },
+      "get": {
+        "operationId": "getInteraction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "interaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Interaction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interaction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Interaction",
         "tags": [
           "crm"
         ]

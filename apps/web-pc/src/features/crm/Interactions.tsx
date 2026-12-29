@@ -15,16 +15,16 @@ import { RowActions } from "../../components/RowActions";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { KINDS, type Customer, type Interaction } from "./fields";
-import { InteractionDialog } from "./InteractionDialog";
+import { InteractionDialog, type Decided } from "./InteractionDialog";
 
 type Dialog = { kind: "new" } | { kind: "edit" | "delete"; interaction: Interaction };
 const FILTERS = ["q"] as const;
 
 /** What was talked about, on the page of a customer (FR-CRM-04). `onChanged` gets the customer as
- * it is afterwards: its dates and its version change with every interaction. */
+ * it is afterwards, and what was decided about it. */
 export function Interactions(props: {
   customer: Customer;
-  onChanged: (customer: Customer) => void;
+  onChanged: (customer: Customer, decided: Decided) => void;
 }) {
   const { customer, onChanged } = props;
   const t = useT();
@@ -120,7 +120,10 @@ export function Interactions(props: {
               path: { interaction_id: id },
               header: { "if-match": `"${version}"` },
             };
-            onChanged(await send(api.DELETE("/api/v1/interactions/{interaction_id}", { params })));
+            onChanged(
+              await send(api.DELETE("/api/v1/interactions/{interaction_id}", { params })),
+              [],
+            );
             close();
           }}
           onClose={close}

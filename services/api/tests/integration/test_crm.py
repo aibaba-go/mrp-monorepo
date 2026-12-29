@@ -94,7 +94,8 @@ async def test_somebody_inactive_becomes_no_manager_but_stays_one(office):
     other = await office.customer("Other")
     refused = await office.change(other, {"manager_id": customer["manager_id"]}, path=CUSTOMERS)
     assert code_of(refused) == WRONG
-    assert [m["name"] for m in await office.get("/customer-managers")] == ["Ann"]
+    managers = await office.get("/customer-managers")
+    assert [(m["name"], m["active"]) for m in managers] == [("Ann", True), ("Sales", False)]
 
 
 async def test_an_operator_is_no_manager(office):
@@ -182,18 +183,54 @@ async def test_ac_crm_01_ac_crm_02_a_call(office):
     [listed] = (await office.get("/customers?q=World"))["items"]
     assert listed["last_note"] == "Wants 200 tables"
     [talk] = await office.talks(world)
+    assert await office.get(f"/interactions/{talk['id']}") == talk
     assert (talk["kind"], talk["author_name"], talk["text"]) == ("call", "Ann", "Wants 200 tables")
     [entry] = await office.log("kind=interaction")
     assert entry["record_name"] == "CU00001 Furniture World"
-    assert entry["changes"]["next_contact_on"] == [day(-1), day(7)]
+    assert "next_contact_on" not in entry["changes"]
+    [entry, *_] = await office.log("kind=customer")
+    assert entry["record_name"] == "CU00001 Furniture World"
+    assert entry["changes"] == {
+        "status": ["no_contact", "interested"],
+        "next_contact_on": [day(-1), day(7)],
+    }
 
 
-async def test_what_is_left_out_stays(office):
-    world = await office.customer(next_contact_on=day(-1), status="regular")
+async def test_a_day_to_come_stays_and_one_that_has_come_is_over(office):
+    world = await office.customer(next_contact_on=day(3), status="regular")
     called = await office.talk(world)
-    assert (called["next_contact_on"], called["status"]) == (day(-1), "regular")
-    called = await office.talk(world, next_contact_on=None)
-    assert called["next_contact_on"] is None
+    assert (called["next_contact_on"], called["status"]) == (day(3), "regular")
+    assert (await office.talk(world, next_contact_on=None))["next_contact_on"] is None
+    today = await office.customer("Today", next_contact_on=day(0))
+    assert (await office.talk(today))["next_contact_on"] is None
+
+
+async def test_ac_crm_16_a_call_is_no_conflict_for_somebody_who_edits(office):
+    world = await office.customer()
+    called = await office.talk(world)
+    assert called["version"] == world["version"] and called["last_contact_at"]
+    changed = await office.change(world, {"notes": "Pays late"}, path=CUSTOMERS)
+    assert changed.status_code == 200
+    # what comes next is a change of the customer, and the conflict names who made it
+    bob = await office.member("sales")
+    await office.talk(world, bob, next_contact_on=day(7))
+    late = await office.change(changed.json(), {"notes": "x"}, path=CUSTOMERS)
+    assert code_of(late) == (409, "version_conflict")
+    assert late.json()["details"]["name"] == "Sales"
+
+
+async def test_no_discount_is_a_discount_too(office):
+    world = await office.customer(discount="0")
+    assert world["discount"] == "0"
+    world = (await office.change(world, {"discount": "5.5"}, path=CUSTOMERS)).json()
+    world = (await office.change(world, {"discount": "0"}, path=CUSTOMERS)).json()
+    assert world["discount"] == "0"
+    [entry, *_] = await office.log("kind=customer")
+    assert entry["changes"]["discount"] == ["5.5", "0"]
+
+
+async def test_no_name_has_a_nul(office):
+    assert await office.found("name=%00") == []
 
 
 async def test_ac_crm_15_an_earlier_one_later(office):

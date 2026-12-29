@@ -1,104 +1,122 @@
 import { call, type components } from "@mrp/api-client";
-import { FormDialog, useSend, useSubmissionKey } from "@mrp/ui";
+import { fromMomentField, momentField, useMoment, useSend } from "@mrp/ui";
 import { AutoComplete, Form, Input, Select } from "antd";
 import { useState } from "react";
 
+import { textOrNull } from "../../components/partyValues";
+import { RecordDialog } from "../../components/RecordDialog";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { DayField } from "./DayField";
-import {
-  fromLocalMoment,
-  KINDS,
-  localMoment,
-  STATUSES,
-  type Customer,
-  type Interaction,
-  type Status,
-} from "./fields";
+import { KINDS, STATUSES, type Customer, type Interaction, type Status } from "./fields";
 
 type Schemas = components["schemas"];
+/** Empty fields are "". The last two are there for a new one only. */
 interface Values {
   kind: Interaction["kind"];
   happened_at: string;
-  contact_name?: string;
+  contact_name: string;
   text: string;
   next_contact_on?: string;
   status?: Status;
 }
+/** What the dialog itself has set of the customer. */
+export type Decided = ("status" | "next_contact_on")[];
+
+const valuesOf = (interaction: Interaction): Values => ({
+  kind: interaction.kind,
+  happened_at: momentField(interaction.happened_at),
+  contact_name: interaction.contact_name ?? "",
+  text: interaction.text,
+});
+const clean = (values: Values): Values => ({
+  ...values,
+  contact_name: values.contact_name?.trim() ?? "",
+  text: values.text.trim(),
+});
+/** As the server takes them; only what `values` has. */
+const bodyOf = ({ kind, text, contact_name, happened_at }: Partial<Values>) => ({
+  ...(kind !== undefined && { kind }),
+  ...(text !== undefined && { text }),
+  ...(contact_name !== undefined && { contact_name: textOrNull(contact_name) }),
+  ...(happened_at !== undefined && { happened_at: fromMomentField(happened_at) }),
+});
 
 /** PG-CRM-04: a call, a visit or a message; a new one also says what comes next. */
 export function InteractionDialog(props: {
   customer: Pick<Customer, "id" | "status" | "next_contact_on" | "is_due" | "contacts">;
   interaction?: Interaction;
-  onSaved: (customer: Customer) => void;
+  onSaved: (customer: Customer, decided: Decided) => void;
   onClose: () => void;
 }) {
   const { customer, interaction, onSaved, onClose } = props;
   const t = useT();
+  const moment = useMoment();
   const { api, key } = useCompany();
   const send = useSend(key("interactions"));
-  const submissionKey = useSubmissionKey();
-  const [initial] = useState<Values>(() =>
-    interaction
-      ? {
-          kind: interaction.kind,
-          happened_at: localMoment(new Date(interaction.happened_at)),
-          contact_name: interaction.contact_name ?? "",
-          text: interaction.text,
-        }
-      : {
-          kind: "call",
-          happened_at: localMoment(new Date()),
-          contact_name: "",
-          text: "",
-          // the day that has come is over with this contact
-          next_contact_on: (!customer.is_due && customer.next_contact_on) || "",
-          status: customer.status,
-        },
-  );
+  const [opened] = useState(() => new Date().toISOString());
+  const [initial] = useState<Values>(() => ({
+    kind: "call",
+    happened_at: momentField(opened),
+    contact_name: "",
+    text: "",
+    // the day that has come is over with this contact
+    next_contact_on: (!customer.is_due && customer.next_contact_on) || "",
+    status: customer.status,
+  }));
 
-  const save = async (values: Values) => {
-    const contact_name = values.contact_name?.trim() || null;
-    const said = { kind: values.kind, text: values.text.trim(), contact_name };
-    // the minute that the dialog was opened in is "now" for the server
-    const moment = values.happened_at !== initial.happened_at && {
-      happened_at: fromLocalMoment(values.happened_at),
+  const create = async (values: Values, submissionKey: string) => {
+    // only what was changed here: somebody else may have set another day meanwhile
+    const next_contact_on = values.next_contact_on || "";
+    const decided: Decided = [
+      ...(values.status !== initial.status ? ["status" as const] : []),
+      ...(next_contact_on !== initial.next_contact_on ? ["next_contact_on" as const] : []),
+    ];
+    const body = {
+      ...bodyOf(values),
+      // with its seconds, as long as nobody has chosen another moment
+      ...(values.happened_at === initial.happened_at && { happened_at: opened }),
+      ...(decided.includes("status") && { status: values.status }),
+      ...(decided.includes("next_contact_on") && { next_contact_on: next_contact_on || null }),
+    } as Schemas["NewInteraction"];
+    const params = {
+      path: { customer_id: customer.id },
+      header: { "idempotency-key": submissionKey },
     };
-    if (interaction) {
-      const params = {
-        path: { interaction_id: interaction.id },
-        header: { "if-match": `"${interaction.version}"` },
-      };
-      const body: Schemas["InteractionChange"] = { ...said, ...moment };
-      onSaved(await send(api.PATCH("/api/v1/interactions/{interaction_id}", { params, body })));
-    } else {
-      const body: Schemas["NewInteraction"] = {
-        ...said,
-        ...moment,
-        next_contact_on: values.next_contact_on || null,
-        ...(values.status !== customer.status && { status: values.status }),
-      };
-      const params = {
-        path: { customer_id: customer.id },
-        header: { "idempotency-key": submissionKey(body) },
-      };
-      onSaved(
-        await send(
-          api.POST("/api/v1/customers/{customer_id}/interactions", {
-            params,
-            body,
-          }),
-        ),
-      );
-    }
-    onClose();
+    const path = "/api/v1/customers/{customer_id}/interactions";
+    onSaved(await send(api.POST(path, { params, body })), decided);
   };
+  const text = (value?: string) => value || "–";
   return (
-    <FormDialog<Values>
+    <RecordDialog<Interaction, Values>
       title={t(interaction ? "interaction.edit" : "interaction.new")}
       action={t("interaction.save")}
+      record={interaction}
       initialValues={initial}
-      submit={save}
+      valuesOf={valuesOf}
+      clean={clean}
+      create={create}
+      change={async ({ id, version }, changes) => {
+        const params = { path: { interaction_id: id }, header: { "if-match": `"${version}"` } };
+        const body = bodyOf(changes);
+        onSaved(
+          await send(api.PATCH("/api/v1/interactions/{interaction_id}", { params, body })),
+          [],
+        );
+      }}
+      read={async () => {
+        const params = { path: { interaction_id: interaction!.id } };
+        return [await call(api.GET("/api/v1/interactions/{interaction_id}", { params }))];
+      }}
+      fields={{
+        text: { label: t("interaction.text"), show: text },
+        kind: { label: t("interaction.kind"), show: (kind) => t(KINDS[kind]) },
+        contact_name: { label: t("interaction.contact"), show: text },
+        happened_at: {
+          label: t("interaction.when"),
+          show: (at) => moment(fromMomentField(at)),
+        },
+      }}
       onClose={onClose}
     >
       <Form.Item
@@ -111,10 +129,7 @@ export function InteractionDialog(props: {
       </Form.Item>
       <Form.Item name="kind" label={t("interaction.kind")}>
         <Select
-          options={Object.entries(KINDS).map(([value, text]) => ({
-            value,
-            label: t(text),
-          }))}
+          options={Object.entries(KINDS).map(([value, label]) => ({ value, label: t(label) }))}
         />
       </Form.Item>
       <Form.Item name="contact_name" label={t("interaction.contact")}>
@@ -139,26 +154,14 @@ export function InteractionDialog(props: {
           <DayField name="next_contact_on" label={t("customer.nextContact")} />
           <Form.Item name="status" label={t("customer.status")}>
             <Select
-              options={Object.entries(STATUSES).map(([value, text]) => ({
+              options={Object.entries(STATUSES).map(([value, label]) => ({
                 value,
-                label: t(text),
+                label: t(label),
               }))}
             />
           </Form.Item>
         </>
       )}
-    </FormDialog>
-  );
-}
-
-/** For lists: reads the customer first, as they have no contacts. */
-export async function readCustomer(
-  api: ReturnType<typeof useCompany>["api"],
-  id: string,
-): Promise<Customer> {
-  return call(
-    api.GET("/api/v1/customers/{customer_id}", {
-      params: { path: { customer_id: id } },
-    }),
+    </RecordDialog>
   );
 }

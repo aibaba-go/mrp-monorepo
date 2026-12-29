@@ -1,6 +1,7 @@
 import { call, type components } from "@mrp/api-client";
 import {
   DataList,
+  dayFromToday,
   ErrorAlert,
   known,
   ListFilters,
@@ -20,8 +21,8 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import "./crm.css";
 import { STATUSES, type Customer, type CustomerInList } from "./fields";
-import { InteractionDialog, readCustomer } from "./InteractionDialog";
-import { useManagers } from "./queries";
+import { InteractionDialog } from "./InteractionDialog";
+import { readCustomer, useManagers } from "./queries";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const sorted = (sort: string | undefined, by: string[]) =>
@@ -34,9 +35,10 @@ function Mail({ address }: { address?: string | null }) {
   return address ? <a href={`mailto:${address}`}>{address}</a> : "–";
 }
 function NextContact({ customer }: { customer: CustomerInList }) {
-  const { next_contact_on: day, is_due } = customer;
+  const day = customer.next_contact_on;
   if (!day) return "–";
-  return is_due ? <Typography.Text type="danger">{day}</Typography.Text> : day;
+  const late = day < dayFromToday();
+  return late ? <Typography.Text type="danger">{day}</Typography.Text> : day;
 }
 
 const FILTERS = ["q", "status", "manager", "state"] as const;

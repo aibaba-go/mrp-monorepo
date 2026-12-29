@@ -1,10 +1,10 @@
-import { call } from "@mrp/api-client";
 import { Loading, QueryView } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 
 import { useCompany } from "../../layout/company";
 import { CustomerEditor } from "./CustomerEditor";
+import { readCustomer } from "./queries";
 
 /** PG-CRM-02, new */
 export const NewCustomerPage = () => <CustomerEditor />;
@@ -19,12 +19,7 @@ function OneCustomer({ id }: { id: string }) {
   const { api, key } = useCompany();
   const query = useQuery({
     queryKey: key("customers", "one", id),
-    queryFn: () =>
-      call(
-        api.GET("/api/v1/customers/{customer_id}", {
-          params: { path: { customer_id: id } },
-        }),
-      ),
+    queryFn: () => readCustomer(api, id),
   });
   // Never edit what an earlier page has read: it may be out of date.
   if (!query.isFetchedAfterMount) return <Loading />;

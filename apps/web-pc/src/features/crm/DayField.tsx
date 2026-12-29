@@ -1,7 +1,7 @@
+import { dayFromToday } from "@mrp/ui";
 import { Button, Form, Input, Space } from "antd";
 
 import { useT } from "../../i18n";
-import { dayFromToday } from "./fields";
 
 /** A day to come, with the usual ones one press away. */
 export function DayField({ name, label }: { name: string; label: string }) {

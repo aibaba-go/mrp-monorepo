@@ -28,18 +28,13 @@ from app.core.parties import (
     PartyName,
     PaymentDays,
     PaymentFrom,
+    RequiredLine,
 )
 
 Status = Literal["no_contact", "no_interest", "interested", "regular"]
 DocumentLanguage = Literal["th", "en"]
 Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2), *DECIMAL_TEXT]
 AddressKind = Literal["billing", "shipping", "other"]
-RequiredLine = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$"
-    ),
-]
 
 
 class Address(BaseModel):
@@ -144,6 +139,7 @@ class CustomerChange(_MayBeEmpty):
 class Manager(BaseModel):
     id: uuid.UUID
     name: str
+    active: bool = Field(description="Only these can get more customers")
 
 
 class ContactInList(Contact):
@@ -181,7 +177,8 @@ class NewInteraction(BaseModel):
     happened_at: AwareDatetime | None = Field(default=None, description="Empty: now")
     contact_name: Line100 | None = None
     next_contact_on: date | None = Field(
-        default=None, description="Of the customer; left out it stays as it is"
+        default=None,
+        description="Of the customer. Left out, a day to come stays; one that has come is over",
     )
     status: Status = Field(default=LEFT_OUT, description="Of the customer")
 

@@ -87,7 +87,7 @@ const CODES: Record<string, string> = {
 /** Those that mean something else in records of these kinds. */
 const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   customer: { status: "customer.status", language: "customer.language" },
-  interaction: { status: "customer.status", kind: "interaction.kind" },
+  interaction: { kind: "interaction.kind" },
 };
 const MOMENTS = ["last_action", "happened_at"];
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;

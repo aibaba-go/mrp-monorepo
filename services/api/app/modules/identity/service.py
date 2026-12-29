@@ -128,11 +128,25 @@ def _checked_permissions(actor: Access, permissions: Iterable[str]) -> list[str]
 # ---- members
 
 
-async def names_of_members(db: AsyncSession, *, active: bool = False) -> dict[uuid.UUID, str]:
-    """By membership, in the order of the names. For other modules, which may show who looks
-    after something to people who may not see the list of members."""
+@dataclass(frozen=True)
+class MemberName:
+    """For other modules, which may show who looks after something to people who may not see the
+    list of members."""
+
+    id: uuid.UUID  # of the membership
+    name: str
+    active: bool
+
+
+async def member_names(db: AsyncSession) -> list[MemberName]:
+    """In the order of the names."""
     members = await repository.list_members(db)
-    return {m.id: name for m, _, _, name in members if m.status == "active" or not active}
+    return [MemberName(m.id, name, m.status == "active") for m, _, _, name in members]
+
+
+async def member_name(db: AsyncSession, member_id: uuid.UUID) -> MemberName | None:
+    row = await repository.member_by_id(db, member_id)
+    return MemberName(row[0].id, row[3], row[0].status == "active") if row else None
 
 
 async def list_members(database: Database) -> list[MemberView]:

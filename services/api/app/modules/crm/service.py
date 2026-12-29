@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from enum import Enum
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_
@@ -104,8 +105,9 @@ def _in_words(view: CustomerView) -> dict[str, Any]:
     """A customer as the action log shows it."""
     state = {name: getattr(view.customer, name) for name in _FIELDS}
     del state["manager_id"]
-    state["discount"] = state["discount"] and plain(state["discount"])
-    state["next_contact_on"] = state["next_contact_on"] and state["next_contact_on"].isoformat()
+    if state["discount"] is not None:  # 0 as well
+        state["discount"] = plain(state["discount"])
+    state["next_contact_on"] = _day(state["next_contact_on"])
 
     def words(part: Mapping[str, Any]) -> str:
         shown = {name: value for name, value in part.items() if name not in ("kind", "is_default")}
@@ -135,10 +137,10 @@ def _settled_addresses(addresses: Sequence[dict[str, Any]]) -> list[dict[str, An
     return settled
 
 
-async def list_managers(database: Database) -> dict[uuid.UUID, str]:
-    """Members who can look after customers, by name."""
+async def list_managers(database: Database) -> list[identity.MemberName]:
+    """Members who look after customers, or can do so."""
     async with database.begin() as db:
-        return await identity.names_of_members(db, active=True)
+        return await identity.member_names(db)
 
 
 async def _check_manager(
@@ -146,7 +148,8 @@ async def _check_manager(
 ) -> None:
     if manager_id is None or manager_id == before:
         return
-    if manager_id not in await identity.names_of_members(db, active=True):
+    member = await identity.member_name(db, manager_id)
+    if member is None or not member.active:
         raise wrong("manager_id")
 
 
@@ -167,19 +170,17 @@ async def list_customers(
             or_(Customer.manager_id == actor.membership_id, Customer.manager_id.is_(None))
         )
     if wanted.name is not None:
-        conditions.append(func.lower(Customer.name) == wanted.name.strip().lower())
+        conditions.append(
+            func.lower(Customer.name) == wanted.name.replace("\x00", "").strip().lower()
+        )
     async with database.begin() as db:
         rows, total, more = await repository.list_customers(db, conditions, query)
-        names = await identity.names_of_members(db)
+        names = {member.id: member.name for member in await identity.member_names(db)}
     return (
-        [CustomerView(c, _name(names, c), last_note=note) for c, note in rows],
+        [CustomerView(c, names.get(c.manager_id or c.id), last_note=note) for c, note in rows],
         total,
         more,
     )
-
-
-def _name(names: Mapping[uuid.UUID, str], customer: Customer) -> str | None:
-    return names.get(customer.manager_id) if customer.manager_id else None
 
 
 async def list_contacts(
@@ -202,9 +203,11 @@ async def _customer(
     customer = await repository.customer_by_id(db, customer_id, lock=lock)
     if customer is None:
         raise not_found()
+    manager_id = customer.manager_id
+    manager = await identity.member_name(db, manager_id) if manager_id else None
     return CustomerView(
         customer,
-        _name(await identity.names_of_members(db), customer),
+        manager.name if manager else None,
         await repository.parts_of(db, CustomerAddress, customer_id),
         await repository.parts_of(db, CustomerContact, customer_id),
     )
@@ -309,14 +312,30 @@ def _refusal(error: IntegrityError) -> Exception:
             return error
 
 
-# ---- interactions; each answer has the customer, whose dates and version change with them
+# ---- interactions; each answer has the customer, whose dates change with them
+
+
+class _LeftAlone(Enum):
+    ONE = 1
+
+
+LEFT_ALONE = _LeftAlone.ONE
+
+
+async def get_interaction(database: Database, interaction_id: uuid.UUID) -> Interaction:
+    async with database.begin() as db:
+        found = await repository.interaction_by_id(db, interaction_id)
+    if found is None:
+        raise not_found()
+    return found
 
 
 async def list_interactions(
     database: Database, customer_id: uuid.UUID, query: ListQuery
 ) -> tuple[list[Interaction], int, bool]:
     async with database.begin() as db:
-        await _customer(db, customer_id)
+        if await repository.customer_by_id(db, customer_id) is None:
+            raise not_found()
         return await repository.list_interactions(db, customer_id, query)
 
 
@@ -330,19 +349,29 @@ def _logged(interaction: Interaction) -> dict[str, Any]:
     return state | {"happened_at": interaction.happened_at.isoformat()}
 
 
-async def _contacted(
-    db: AsyncSession, customer: Customer, *, status: str | None, next_on: date | None, sets: bool
-) -> Changes:
-    """The customer after its interactions have changed."""
-    before = {"status": customer.status, "next_contact_on": _day(customer.next_contact_on)}
+async def _set_last_contact(db: AsyncSession, customer: Customer) -> None:
+    """Without another version: somebody who edits the customer meanwhile has no conflict."""
     await db.flush()
-    customer.last_contact_at = await repository.last_contact(db, customer.id)
+    newest = await repository.last_contact(db, customer.id)
+    if newest != customer.last_contact_at:
+        await repository.set_last_contact(db, customer.id, newest)
+
+
+async def _record_next(
+    db: AsyncSession, customer: Customer, status: str | None, next_on: date | None | _LeftAlone
+) -> None:
+    """What comes after a new interaction is a change of the customer."""
+    before = {"status": customer.status, "next_contact_on": _day(customer.next_contact_on)}
     if status is not None:
         customer.status = status
-    if sets:
+    planned = customer.next_contact_on
+    if not isinstance(next_on, _LeftAlone):
         customer.next_contact_on = next_on
+    elif planned is not None and planned <= local_today():
+        customer.next_contact_on = None  # this was it
     after = {"status": customer.status, "next_contact_on": _day(customer.next_contact_on)}
-    return changed(before, after)
+    if differences := changed(before, after):
+        await record(db, "update", "customer", customer.id, _label(customer), differences)
 
 
 def _day(day: date | None) -> str | None:
@@ -353,7 +382,7 @@ async def create_interaction(
     database: Database, customer_id: uuid.UUID, sent: Submission, values: dict[str, Any]
 ) -> CustomerView:
     """`values` has `next_contact_on` and `status` only if they are to be set."""
-    sets, next_on = "next_contact_on" in values, values.pop("next_contact_on", None)
+    next_on = values.pop("next_contact_on", LEFT_ALONE)
     status = values.pop("status", None)
     values["happened_at"] = values.get("happened_at") or utcnow()
     _check_moment(values["happened_at"])
@@ -369,10 +398,11 @@ async def create_interaction(
         db.add(interaction)
         await db.flush()
         await remember(db, sent, interaction.id)
-        others = await _contacted(db, customer, status=status, next_on=next_on, sets=sets)
+        await _set_last_contact(db, customer)
         content: Changes = {k: (None, v) for k, v in _logged(interaction).items() if v is not None}
         name = _label(customer)
-        await record(db, "create", "interaction", interaction.id, name, {**content, **others})
+        await record(db, "create", "interaction", interaction.id, name, content)
+        await _record_next(db, customer, status, next_on)
         return await _customer(db, customer_id)
 
 
@@ -401,7 +431,7 @@ async def update_interaction(
         before = _logged(interaction)
         for name, value in values.items():
             setattr(interaction, name, value)
-        await _contacted(db, customer, status=None, next_on=None, sets=False)
+        await _set_last_contact(db, customer)
         if differences := changed(before, _logged(interaction)):
             name = _label(customer)
             await record(db, "update", "interaction", interaction_id, name, differences)
@@ -414,6 +444,6 @@ async def delete_interaction(
     async with database.begin() as db:
         interaction, customer = await _own_interaction(db, interaction_id, version)
         await db.delete(interaction)
-        await _contacted(db, customer, status=None, next_on=None, sets=False)
+        await _set_last_contact(db, customer)
         await record(db, "delete", "interaction", interaction_id, _label(customer))
         return await _customer(db, customer.id)

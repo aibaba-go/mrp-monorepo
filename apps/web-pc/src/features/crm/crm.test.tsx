@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { dayFromToday, fromMomentField, momentField } from "@mrp/ui";
 
-import { ALL, ANN, Backend, cleanUp, company, open, startFresh } from "../../test/app";
-import { dayFromToday, fromLocalMoment, localMoment, type Customer } from "./fields";
+import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
+import type { Customer } from "./fields";
 
 beforeEach(startFresh);
 afterEach(cleanUp);
@@ -93,8 +94,8 @@ function setUp(
     "POST /customers": note("create", () => customer),
     "PATCH /customers/world": note("change", change),
     "GET /customer-managers": () => [
-      { id: "m-ann", name: "Ann" },
-      { id: "m-bob", name: "Bob" },
+      { id: "m-ann", name: "Ann", active: true },
+      { id: "m-bob", name: "Bob", active: false },
     ],
     "GET /customer-contacts": ({ query }) => {
       asked.push(Object.fromEntries(query));
@@ -125,7 +126,7 @@ function setUp(
     companies: [company("a", "Company A", permissions, "manager")],
   };
   open(`/c/a${path}`);
-  return { asked, sent, others: change };
+  return { asked, backend, sent, others: change };
 }
 
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
@@ -240,10 +241,82 @@ it("AC-CRM-02 a call says what comes next", async () => {
     kind: "call",
     text: "Called back",
     contact_name: null,
+    happened_at: expect.any(String) as string,
     next_contact_on: dayFromToday(7),
   };
   expect(sent).toEqual([["talk", body, null]]);
   expect(screen.getByLabelText("Next contact")).toHaveValue(dayFromToday(7));
+});
+
+it("only what was chosen in the dialog is sent; a day typed in the form stays", async () => {
+  const { sent } = setUp("/customers/world");
+  const day = dayFromToday(5);
+  const field = await screen.findByLabelText("Next contact");
+  fireEvent.change(field, { target: { value: day } });
+  await talk();
+  await saveTalk();
+  expect(Object.keys(sent[0]![1]!)).toEqual(["kind", "text", "contact_name", "happened_at"]);
+  expect(field).toHaveValue(day);
+  await press("Save customer");
+  await waitFor(() => expect(sent.at(-1)).toEqual(["change", { next_contact_on: day }, '"2"']));
+});
+
+it("stores the moment that the dialog shows, however long the notes take", async () => {
+  const { sent } = setUp("/customers/world");
+  const inside = await talk();
+  const shown = (inside.getByLabelText("When") as HTMLInputElement).value;
+  vi.useFakeTimers({ now: Date.now() + 45 * 60_000, toFake: ["Date"] });
+  try {
+    await saveTalk();
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(momentField(sent[0]![1]!.happened_at as string)).toBe(shown);
+});
+
+it("somebody else has changed the entry meanwhile: both values, then mine", async () => {
+  const { sent, backend } = setUp("/customers/world");
+  const details = { actor: "member", name: "Bob", at: "2026-12-29T03:15:00Z" };
+  const save = backend.handlers["PATCH /interactions/talk"]!;
+  backend.handlers["PATCH /interactions/talk"] = (request) =>
+    request.headers.get("If-Match") === '"9"'
+      ? save(request)
+      : refusal(409, "version_conflict", { details });
+  backend.handlers["GET /interactions/talk"] = () => ({ ...TALK, kind: "visit", version: 9 });
+  const row = within(await screen.findByRole("row", { name: /Wants 200 tables/ }));
+  await userEvent.click(row.getByRole("button", { name: /Edit/ }));
+  await userEvent.type((await dialog()).getByLabelText("What was said"), " soon");
+  await press("Save contact");
+  expect(
+    await screen.findByRole("row", { name: "How Visit Not changed by you" }),
+  ).toBeInTheDocument();
+  await press("Keep mine and save");
+  await waitFor(() =>
+    expect(sent).toEqual([["edit talk", { text: "Wants 200 tables soon" }, '"9"']]),
+  );
+});
+
+it("only a day that is over is red", async () => {
+  setUp("/customers", { customer: { next_contact_on: dayFromToday(), is_due: true } });
+  const today = await screen.findByText(dayFromToday());
+  expect(today).not.toHaveClass("ant-typography-danger");
+  cleanUp();
+  await startFresh();
+  setUp("/customers");
+  expect(await screen.findByText("2020-01-01")).toHaveClass("ant-typography-danger");
+});
+
+it("the customers of somebody who is not active any more can be found", async () => {
+  setUp("/customers");
+  await userEvent.click(await screen.findByRole("combobox", { name: "Account manager" }));
+  expect(await screen.findByTitle("Bob")).toBeInTheDocument();
+});
+
+it("who is not active any more gets no more customers", async () => {
+  setUp("/customers/world");
+  await userEvent.click(await screen.findByRole("combobox", { name: "Account manager" }));
+  expect((await screen.findAllByTitle("Ann")).length).toBeGreaterThan(0);
+  expect(screen.queryByTitle("Bob")).toBeNull();
 });
 
 it("a day that is still to come stays", async () => {
@@ -271,11 +344,7 @@ it("AC-CRM-15 an entry is changed and deleted with its own version", async () =>
   expect(inside.getByLabelText("When")).toHaveValue("2026-12-28T10:15");
   await userEvent.type(inside.getByLabelText("What was said"), " soon");
   await saveTalk();
-  const body = {
-    kind: "call",
-    text: "Wants 200 tables soon",
-    contact_name: "Mali",
-  };
+  const body = { text: "Wants 200 tables soon" };
   expect(sent).toEqual([["edit talk", body, '"3"']]); // the moment keeps its seconds
   await userEvent.click(row.getByRole("button", { name: /Delete/ }));
   await userEvent.click((await dialog()).getByRole("button", { name: "Delete" }));
@@ -297,7 +366,7 @@ it("AC-CRM-01, 17 whom to contact today, first only one's own", async () => {
   await press("Done: Furniture World");
   await userEvent.type((await dialog()).getByLabelText("What was said"), "Agreed");
   await saveTalk();
-  expect(sent[0]![1]).toMatchObject({ text: "Agreed", next_contact_on: null });
+  expect(sent[0]![1]).toMatchObject({ text: "Agreed" });
 });
 
 it("AC-CRM-18 the list filters by manager on the server", async () => {
@@ -330,8 +399,8 @@ it("days and moments are those of Thailand", () => {
   try {
     expect(dayFromToday(1)).toBe("2027-02-01");
     expect(dayFromToday(0, 1)).toBe("2027-02-28"); // the 31st of a shorter month
-    expect(localMoment(new Date())).toBe("2027-01-31T01:00");
-    expect(fromLocalMoment("2027-01-31T01:00")).toBe("2027-01-31T01:00:00+07:00");
+    expect(momentField(new Date().toISOString())).toBe("2027-01-31T01:00");
+    expect(fromMomentField("2027-01-31T01:00")).toBe("2027-01-31T01:00:00+07:00");
   } finally {
     vi.useRealTimers();
   }

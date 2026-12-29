@@ -631,7 +631,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Interaction */
+        get: operations["getInteraction"];
         put?: never;
         post?: never;
         /** Delete Interaction */
@@ -2094,6 +2095,11 @@ export interface components {
         /** Manager */
         Manager: {
             /**
+             * Active
+             * @description Only these can get more customers
+             */
+            active: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -2281,7 +2287,7 @@ export interface components {
             kind: "call" | "visit" | "email" | "message" | "other";
             /**
              * Next Contact On
-             * @description Of the customer; left out it stays as it is
+             * @description Of the customer. Left out, a day to come stays; one that has come is over
              */
             next_contact_on?: string | null;
             /**
@@ -4996,6 +5002,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+        };
+    };
+    getInteraction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interaction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

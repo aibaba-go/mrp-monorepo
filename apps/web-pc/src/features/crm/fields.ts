@@ -160,25 +160,3 @@ export const CRM_LOG_FIELDS = {
   contact_name: "interaction.contact",
   text: "interaction.text",
 } satisfies Record<string, TextKey>;
-
-// ---- days and moments of the company, which is in Thailand until it can choose
-
-const OFFSET = "+07:00";
-const inThailand = (at: Date) =>
-  new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Bangkok",
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(at);
-
-/** "2026-12-30", so many days or months from today */
-export function dayFromToday(days: number, months = 0): string {
-  const [year, month, day] = inThailand(new Date()).slice(0, 10).split("-").map(Number);
-  // the 31st of a shorter month is its last day
-  const last = new Date(Date.UTC(year!, month! + months, 0)).getUTCDate();
-  const wanted = Date.UTC(year!, month! - 1 + months, Math.min(day!, months ? last : day!) + days);
-  return new Date(wanted).toISOString().slice(0, 10);
-}
-/** For `<input type="datetime-local">` */
-export const localMoment = (at: Date) => inThailand(at).replace(" ", "T");
-export const fromLocalMoment = (local: string) => `${local.slice(0, 16)}:00${OFFSET}`;

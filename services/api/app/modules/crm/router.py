@@ -117,8 +117,10 @@ async def list_contacts(reader: Reader, db: Db, listing: Listing) -> Page[schema
 
 @router.get("/customer-managers", operation_id="listCustomerManagers")
 async def list_managers(reader: Reader, db: Db) -> list[schemas.Manager]:
-    found = await service.list_managers(db)
-    return [schemas.Manager(id=member_id, name=name) for member_id, name in found.items()]
+    return [
+        schemas.Manager(id=member.id, name=member.name, active=member.active)
+        for member in await service.list_managers(db)
+    ]
 
 
 @router.get("/customers/{customer_id}", operation_id="getCustomer")
@@ -145,7 +147,7 @@ async def restore_customer(
     return _customer(await service.restore_customer(db, customer_id, version))
 
 
-# ---- interactions; the answers are the customer, whose dates and version change with them
+# ---- interactions; the answers to changes are the customer, whose dates change with them
 
 
 @router.get("/customers/{customer_id}/interactions", operation_id="listInteractions")
@@ -169,6 +171,11 @@ async def create_interaction(
     customer_id: uuid.UUID, body: schemas.NewInteraction, actor: Editor, sent: Sent, db: Db
 ) -> schemas.CustomerDetails:
     return _customer(await service.create_interaction(db, customer_id, sent, _sent(body)))
+
+
+@router.get("/interactions/{interaction_id}", operation_id="getInteraction")
+async def get_interaction(interaction_id: uuid.UUID, reader: Reader, db: Db) -> schemas.Interaction:
+    return schemas.Interaction.model_validate(await service.get_interaction(db, interaction_id))
 
 
 @router.patch("/interactions/{interaction_id}", operation_id="updateInteraction")

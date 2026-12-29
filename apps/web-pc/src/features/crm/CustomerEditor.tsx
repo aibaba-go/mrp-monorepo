@@ -25,7 +25,7 @@ import {
   type Values,
 } from "./fields";
 import { Interactions } from "./Interactions";
-import { useManagers } from "./queries";
+import { readCustomer, useManagers } from "./queries";
 
 type Schemas = components["schemas"];
 
@@ -49,12 +49,7 @@ export function CustomerEditor(props: { customer?: Customer }) {
     dependents: ["customer-contacts"],
     saved: t("customer.saved"),
     requests: {
-      read: (id) =>
-        call(
-          api.GET("/api/v1/customers/{customer_id}", {
-            params: { path: { customer_id: id } },
-          }),
-        ),
+      read: (id) => readCustomer(api, id),
       create: (values, submissionKey) => {
         // without a choice the server takes the person who is signed in
         const filled = Object.entries(clean(values)).filter(([, value]) => value != null);
@@ -86,16 +81,11 @@ export function CustomerEditor(props: { customer?: Customer }) {
   const { base, initial, form, editable } = editor;
   const thai = (Form.useWatch("country", form) ?? initial.country) === "TH";
   const paymentDays = Form.useWatch("payment_days", form) ?? initial.payment_days;
-  const choices = [
-    ...(managers.data ?? []).map(({ id, name }) => ({
-      value: id,
-      label: name,
-    })),
-    // somebody who is not active any more
-    ...(base?.manager_id && !managers.data?.some(({ id }) => id === base.manager_id)
-      ? [{ value: base.manager_id, label: base.manager_name ?? "–" }]
-      : []),
-  ];
+  const choices = (managers.data ?? [])
+    .filter(({ id, active }) => active || id === base?.manager_id)
+    .map(({ id, name }) => ({ value: id, label: name }));
+  if (base?.manager_id && !managers.data)
+    choices.push({ value: base.manager_id, label: base.manager_name ?? "–" });
 
   const line = (name: keyof typeof CUSTOMER_FIELDS, longest: number, extra?: string) => (
     <Form.Item name={name} label={t(CUSTOMER_FIELDS[name])} extra={extra}>
@@ -203,7 +193,11 @@ export function CustomerEditor(props: { customer?: Customer }) {
       {base && (
         <Interactions
           customer={base}
-          onChanged={(saved) => editor.refreshed(saved, ["status", "next_contact_on"])}
+          onChanged={(saved, decided) => {
+            // a day that is over goes by itself, which is no reason to lose the one being typed
+            const over = !saved.next_contact_on && !decided.includes("next_contact_on");
+            editor.refreshed(saved, decided, over ? ["next_contact_on"] : []);
+          }}
         />
       )}
     </>
