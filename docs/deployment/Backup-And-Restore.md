@@ -3,7 +3,7 @@ doc_id: DEP-003
 title: "备份与恢复"
 type: guide
 status: active
-version: 1.0.0
+version: 1.0.1
 updated: 2026-12-29
 doc_source: manual
 related: [DEP-002, ADR-003]
@@ -24,6 +24,8 @@ related: [DEP-002, ADR-003]
 - 恢复到任意时间点使用“物理备份 + 变更日志”；逻辑备份用于取出个别表。
 
 ## 两个 OSS 账号
+
+测试环境已于 2026-12-29 启用上传。
 
 | 账号 | 权限 | 放在哪里 |
 |---|---|---|
@@ -142,4 +144,5 @@ docker run --rm --env-file reader.env -v mrp_restored:/var/lib/postgresql \
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 1.0.1 | 2026-12-29 | 测试环境已启用上传 |
 | 1.0.0 | 2026-12-29 | 初版 |

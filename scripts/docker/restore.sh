@@ -128,9 +128,11 @@ fi
 grep -oE '(recovery stopping .*|last completed transaction .*)' "$work/postgres.log" || true
 if [ -n "${MAX_DATA_AGE_MINUTES:-}" ]; then
   last="$(sed -n 's/.*last completed transaction was at log time //p' "$work/postgres.log" | tail -n 1)"
-  age=$((($(date +%s) - $(date -d "${last:-1970-01-01}" +%s)) / 60))
+  # None since the base backup, which is itself a sign of life: the next one may not be due yet.
+  last="${last:-${newest:0:8} ${newest:9:2}:${newest:11:2}:${newest:13:2}Z}"
+  age=$((($(date +%s) - $(date -d "$last" +%s)) / 60))
   [ "$age" -le "$MAX_DATA_AGE_MINUTES" ] ||
-    fail "the last transaction in the archive is from ${last:-before the base backup}; the WAL archive has stopped"
+    fail "the last transaction in the archive is from $last; the WAL archive has stopped"
 fi
 version="$(run psql -XqtA -U "$superuser" -d "$database" \
   -c 'SELECT version_num FROM mrp.alembic_version')" || fail "the restored database has no MRP schema"

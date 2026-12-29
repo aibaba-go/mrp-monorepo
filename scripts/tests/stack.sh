@@ -184,6 +184,8 @@ restored() { # <query>: the answer of the restored database, started like any ot
   # not --rm: that removes it only some time after it has stopped, and the name is used again
   docker rm --force mrp-stack-restored >/dev/null
 }
+# shellcheck disable=SC2086  # options
+check "the check passes right after a backup" restore latest $dated=10
 query "CREATE TABLE public.drill (note text)" >/dev/null
 query "INSERT INTO public.drill VALUES ('kept')" >/dev/null
 sleep 2
