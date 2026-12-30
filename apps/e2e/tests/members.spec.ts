@@ -138,7 +138,8 @@ const focusShows = (page: Page) =>
 async function tabTo(page: Page, role: Parameters<Page["getByRole"]>[0], name: string) {
   const wanted = page.getByRole(role, { name, exact: true }).last();
   await expect(wanted).toBeVisible();
-  for (let i = 0; i < 40; i++) {
+  // the start page has every page twice: in the menu and as a tile
+  for (let i = 0; i < 100; i++) {
     if (await wanted.evaluate((element) => element === document.activeElement)) return;
     await page.keyboard.press("Tab");
   }

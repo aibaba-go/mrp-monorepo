@@ -59,9 +59,12 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
         known = await service.lot_called(db, code) if code else None
         entered = await service.lot_as_entered(db, known) if known else None
     try:
-        found = {"item_id": item.id, "location_id": (await _location(on, row)).id}
+        there = known is not None and on.planned != "created"
+        # A lot that is there needs no place: it may have been moved since.
+        place = known.location_id if known and there else (await _location(on, row)).id
+        found = {"item_id": item.id, "location_id": place}
         body = typed(schemas.NewLot, row, numbers=_NUMBERS, skip=("item", "location"), known=found)
-        if known is not None and on.planned != "created":
+        if known and there:
             # What is there now may be less, or elsewhere: goods are not imported twice.
             if known.item_id == item.id and entered == body["quantity"]:
                 return Outcome("unchanged", known.code, item.name)
