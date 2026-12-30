@@ -35,6 +35,13 @@ export const test = base.extend<{ windows: void }>({
       if (info.status === info.expectedStatus) return;
       for (const page of pages.filter((one) => !one.isClosed())) {
         const shown = await page.locator("body").ariaSnapshot({ timeout: 2000 }).catch(String);
+        const log = await page
+          .evaluate(() => (window as unknown as { log: string[] }).log.slice(-14).join("
+"))
+          .catch(String);
+        console.log(`EVENTS ${page.url()}
+${log}
+EVENTS-END`);
         console.log(`---- ${page.url().replace(/#.*/, "")}
 ${shown}`);
       }
@@ -50,6 +57,31 @@ export async function newPage(browser: Browser, options: object = {}): Promise<P
     ...options,
   });
   context.on("page", (page) => pages.push(page)); // also those that a test opens itself
+  await context.addInitScript(() => {
+    const log: string[] = ((window as unknown as { log: string[] }).log = []);
+    const name = (target: EventTarget | null) => {
+      const one = target as HTMLElement | null;
+      const button = one?.closest?.("button");
+      return button
+        ? `button:${button.textContent}`
+        : `${one?.tagName}.${String(one?.className).slice(0, 60)}`;
+    };
+    for (const kind of ["mousedown", "mouseup", "click", "submit"])
+      window.addEventListener(
+        kind,
+        (event) => {
+          const { clientX: x, clientY: y } = event as MouseEvent;
+          const modal = document.querySelector(".ant-modal");
+          const box = modal?.getBoundingClientRect();
+          log.push(
+            `${kind} ${Math.round(performance.now())} at ${x},${y} ${name(event.target)}` +
+              ` modal=${modal?.className ?? ""} ${box ? [box.x, box.y, box.width, box.height].map(Math.round).join(",") : ""}` +
+              ` page=${document.documentElement.scrollHeight}`,
+          );
+        },
+        true,
+      );
+  });
   return context.newPage();
 }
 

@@ -141,7 +141,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter "@mrp/e2e..."
       - run: pnpm --filter @mrp/e2e exec playwright install --with-deps chromium
       - name: both applications in a browser
-        run: pnpm --filter @mrp/e2e e2e inquiries orders purchases bookings --repeat-each=12
+        run: pnpm --filter @mrp/e2e e2e --repeat-each=5
         env:
           E2E_APP_URL: https://app.localhost:18443
           E2E_ADMIN_URL: https://admin.localhost:18443
