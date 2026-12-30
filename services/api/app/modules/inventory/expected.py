@@ -168,13 +168,17 @@ async def take_back(
 
 
 async def revalue(db: AsyncSession, lot_id: uuid.UUID, unit_cost: Decimal) -> None:
-    """It has cost something else than was thought: counts for what is still there."""
-    lot = await _lot(db, lot_id)
-    lot.unit_cost = unit_cost
-    value = rules.value_of(lot.remaining, unit_cost)
-    if more := value - lot.remaining_value:
-        lot.remaining_value = value
-        note(db, lot, Decimal(0), more, Reason("revaluation"))
+    """It has cost something else than was thought: counts for what is still there, also for parts
+    that were moved elsewhere, unless somebody has given them another cost."""
+    before = (await _lot(db, lot_id)).unit_cost
+    for lot in await repository.lot_with_parts(db, lot_id):
+        if lot.unit_cost != before:
+            continue
+        lot.unit_cost = unit_cost
+        value = rules.value_of(lot.remaining, unit_cost)
+        if more := value - lot.remaining_value:
+            lot.remaining_value = value
+            note(db, lot, Decimal(0), more, Reason("revaluation"))
     await db.flush()
 
 

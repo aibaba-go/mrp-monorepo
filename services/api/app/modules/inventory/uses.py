@@ -4,6 +4,7 @@ anything here holds the locks of the items."""
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import Subquery, func, select
@@ -53,9 +54,11 @@ async def _booked(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> Sequence
     return (await db.execute(fresh)).scalars().all()
 
 
-async def consume(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> None:
+async def consume(
+    db: AsyncSession, line_ids: Collection[uuid.UUID], *, at: datetime | None = None
+) -> None:
     """Takes everything out that is booked for these lines and is there; what is still coming
-    stays booked."""
+    stays booked. `at`: when that was, though never before the goods had come."""
     for booking in await _booked(db, line_ids):
         [lot] = await repository.lots_to_change(db, Lot.id == booking.lot_id)
         if lot.expected_quantity is not None:
@@ -63,7 +66,8 @@ async def consume(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> None:
         quantity = booking.quantity
         value = rules.value_out(quantity, lot.remaining, lot.remaining_value, lot.unit_cost)
         document = (booking.order_kind, booking.order_id)
-        take_out(db, lot, quantity, value, Reason("consumption", document))
+        moment = max(at, lot.received_at) if at else None
+        take_out(db, lot, quantity, value, Reason("consumption", document), at=moment)
         db.add(
             LotUse(
                 lot_id=lot.id,

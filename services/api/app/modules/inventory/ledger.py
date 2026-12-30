@@ -87,11 +87,19 @@ async def hold_place(db: AsyncSession, location_id: uuid.UUID) -> Location:
     return found
 
 
-def take_out(db: AsyncSession, lot: Lot, quantity: Decimal, value: Decimal, reason: Reason) -> None:
+def take_out(
+    db: AsyncSession,
+    lot: Lot,
+    quantity: Decimal,
+    value: Decimal,
+    reason: Reason,
+    *,
+    at: datetime | None = None,
+) -> None:
     """Out of the lot, which has that much; below 0: back into it."""
     lot.quantity_consumed += quantity
     lot.remaining_value -= value
-    note(db, lot, -quantity, -value, reason)
+    note(db, lot, -quantity, -value, reason, at=at)
 
 
 async def place_again(db: AsyncSession, lot: Lot) -> None:

@@ -18,6 +18,7 @@ from app.modules.recipes import service as recipes
 type Database = async_sessionmaker[AsyncSession]
 MOST_LEVELS = 9
 _NOTHING = Decimal(0)
+_LEAST = Decimal("0.0001")
 
 
 @dataclass(frozen=True)
@@ -138,16 +139,16 @@ async def _plan(
         names = [f"{o.code} {o.name}" for i, o in made.items.items() if i not in used]
         raise uses_deleted(names)
     free = await inventory.bookings.free(db, [i.id for i in used.values() if i.is_stocked])
+    with_bom = await recipes.first_boms(db, [i.id for i in used.values() if i.source == "made"])
     parts: list[PlannedPart] = []
     for one in recipe.parts:
         part, needed = used[one.item_id], part_quantity(one.quantity, quantity, one.conversion)
-        if not needed:  # less than 0.0001 of it
-            continue
+        needed = needed or _LEAST  # or it would be forgotten when more are made
         left = max(free.get(part.id, _NOTHING) - taken.get(part.id, _NOTHING), _NOTHING)
         there = min(left, needed)
         taken[part.id] = taken.get(part.id, _NOTHING) + there
         sub: Plan | None = None
-        can_make = part.source == "made" and part.is_stocked and part.state != "draft"
+        can_make = part.id in with_bom and part.is_stocked and part.state != "draft"
         if levels > 1 and can_make and needed > there:
             sub = await _plan(db, part, needed - there, None, taken, levels - 1)
         cost = await inventory.usual_cost(db, part.id, needed)

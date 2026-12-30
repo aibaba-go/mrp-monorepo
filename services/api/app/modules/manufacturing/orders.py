@@ -7,7 +7,7 @@ of customers.
 
 import uuid
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Any
@@ -58,6 +58,7 @@ class PartView:
     goods: inventory.bookings.Goods = bookings.NOTHING
     used: inventory.uses.Used = uses.NOTHING
     unit_cost: Decimal = _NOTHING  # of what is neither used nor booked
+    is_done: bool = False  # its order
 
     @property
     def open(self) -> Decimal:
@@ -66,6 +67,8 @@ class PartView:
 
     @property
     def missing(self) -> Decimal:
+        if self.is_done:  # the item may be kept in stock only since then
+            return self.goods.missing
         return self.open - self.goods.booked if self.item.is_stocked else _NOTHING
 
     @property
@@ -89,13 +92,14 @@ def parts_state(order: ManufacturingOrder, parts: Sequence[PartView]) -> str | N
         return None
     stocked = [one for one in parts if one.item.is_stocked]
     if order.status == "done":
-        return "owed" if any(one.open for one in stocked) else None
+        return "owed" if any(one.goods.booked or one.goods.missing for one in parts) else None
     if any(one.missing > 0 for one in stocked):
         return "missing"
-    days = [day for one in stocked if (day := one.goods.last_on)]
-    if not days:
+    last = [day for one in stocked if (day := one.goods.last_on)]
+    first = [day for one in stocked if (day := one.goods.first_on)]
+    if not last or not first:
         return "ready"
-    late = max(days) > order.parts_on or min(days) < local_today()
+    late = max(last) > order.parts_on or min(first) < local_today()
     return "delayed" if late else "expected"
 
 
@@ -212,6 +216,7 @@ async def _parts(
     rows = await repository.parts_of(db, order_ids)
     ids = {part.id for part, _, _ in rows}
     goods, used = await bookings.of_lines(db, ids), await uses.of_lines(db, ids)
+    done = await repository.done_of(db, order_ids)
     found: dict[uuid.UUID, list[PartView]] = {}
     for part, item, unit_name in rows:
         view = PartView(
@@ -220,13 +225,14 @@ async def _parts(
             unit_name,
             goods.get(part.id, bookings.NOTHING),
             used.get(part.id, uses.NOTHING),
+            is_done=part.order_id in done,
         )
         unknown = view.open - view.goods.booked
         if costs and unknown > 0:
             cost = part.owed_cost
             if cost is None:
                 cost = await inventory.usual_cost(db, item.id, unknown)
-            view = PartView(part, item, unit_name, view.goods, view.used, cost)
+            view = replace(view, unit_cost=cost)
         found.setdefault(part.order_id, []).append(view)
     return found
 
@@ -267,15 +273,18 @@ async def list_managers(database: Database) -> list[identity.MemberName]:
 
 async def get(database: Database, order_id: uuid.UUID) -> OrderView:
     async with database.begin() as db:
-        return await _view(db, order_id)
+        return await _view(db, order_id, costs=True)
 
 
-async def _view(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) -> OrderView:
+async def _view(
+    db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False, costs: bool = False
+) -> OrderView:
+    """`costs`: also what the parts that are missing may cost, which takes its time."""
     row = await repository.order_by_id(db, order_id, lock=lock)
     if row is None:
         raise not_found()
     order, item, unit_name = row
-    parts = (await _parts(db, {order_id}, costs=True)).get(order_id, [])
+    parts = (await _parts(db, {order_id}, costs=costs)).get(order_id, [])
     operations = [
         OperationView(one, *costing.operation(_work(one), order.quantity))
         for one in await repository.operations_of(db, order_id)
@@ -384,7 +393,7 @@ async def create(database: Database, sent: Submission, new: New) -> OrderView:
     try:
         async with database.begin() as db:
             if (earlier := await earlier_result(db, sent)) is not None:
-                return await _view(db, earlier)
+                return await _view(db, earlier, costs=True)
             await inventory.lock_items(db, guess.item_ids)
             await items.hold_items(db, guess.item_ids)
             await _check_manager(db, new.manager_id)
@@ -397,7 +406,7 @@ async def create(database: Database, sent: Submission, new: New) -> OrderView:
             order = await _make(db, plan, new, None, numbers)
             await expected.settle(db, plan.item_ids, ())
             await remember(db, sent, order.id)
-            return await _view(db, order.id)
+            return await _view(db, order.id, costs=True)
     except IntegrityError as error:
         raise _refusal(error) from None
 
@@ -514,7 +523,7 @@ async def _saved(
     db: AsyncSession, view: OrderView, before: Mapping[str, Any], *, touch: bool = True
 ) -> OrderView:
     await db.flush()
-    after = await _view(db, view.order.id)
+    after = await _view(db, view.order.id, costs=True)
     if differences := changed(before, _in_words(after)):
         if touch:
             repository.touch(after.order)
@@ -532,7 +541,8 @@ async def _want_again(db: AsyncSession, view: OrderView, was: Mapping[uuid.UUID,
         if not one.item.is_stocked:
             continue
         wanted, before = one.goods.booked + one.goods.missing, was.get(one.part.id)
-        if before is None or (wanted > 0 and before != one.open):
+        released = wanted == 0 and before
+        if before is None or (before != one.open and not released):
             await bookings.want(db, _need(view.order, one.part), one.open)
 
 
@@ -545,7 +555,7 @@ async def update(
         async with database.begin() as db:
             also = {one["item_id"] for one in parts or ()}
             view = await _open(db, order_id, version, "new", "in_progress", also=also)
-            order, before = view.order, _in_words(view)
+            order, before, touched = view.order, _in_words(view), _items_of(view) | also
             was = {one.part.id: one.open for one in view.parts}
             old_quantity = order.quantity
             if "manager_id" in values:
@@ -566,10 +576,10 @@ async def update(
             await _want_again(db, view, was)
             for one in view.parts:
                 await bookings.needed_on(db, one.part.id, order.parts_on)
-            view = await _view(db, order_id)
+            view = await _view(db, order_id, costs=True)
             coming = expected.Coming(order.quantity, view.per_piece, order.due_on)
             losers = await expected.change(db, order.lot_id, coming)
-            await expected.settle(db, _items_of(view) | also, losers)
+            await expected.settle(db, touched, losers)
             return await _saved(db, view, before)
     except IntegrityError as error:
         raise _refusal(error) from None
@@ -673,9 +683,12 @@ async def release(
 # ---- making the product
 
 
-def _begin(order: ManufacturingOrder) -> None:
+def _begin(order: ManufacturingOrder, at: datetime | None = None) -> None:
+    """`at`: when it is finished already on an earlier day."""
     if order.status == "new":
-        order.status, order.started_at = "in_progress", utcnow()
+        order.status, order.started_at = "in_progress", at or utcnow()
+    elif at is not None and order.started_at is not None:
+        order.started_at = min(order.started_at, at)
 
 
 async def start(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
@@ -725,9 +738,10 @@ async def finish(
     async with database.begin() as db:
         view = await _open(db, order_id, version, "new", "in_progress")
         order, before = view.order, _in_words(view)
-        if not order.lot_id:
-            raise _wrong_status()
-        await uses.consume(db, [one.part.id for one in view.parts])
+        for one in view.parts:  # also what somebody has released: it must have been used
+            if one.item.is_stocked and one.open > one.goods.booked:
+                await bookings.want(db, _need(order, one.part), one.open)
+        await uses.consume(db, [one.part.id for one in view.parts], at=moment)
         for one in (await _parts(db, {order_id}, costs=False)).get(order_id, []):
             if one.open:
                 cost = await inventory.usual_cost(db, one.item.id, one.open)
@@ -735,10 +749,10 @@ async def finish(
         await db.flush()
         losers: set[uuid.UUID] = set()
         if quantity < order.quantity:  # who counted on the others waits again
-            coming = expected.Coming(quantity, view.per_piece, order.due_on)
+            coming = expected.Coming(quantity, _NOTHING, order.due_on)
             losers = await expected.change(db, order.lot_id, coming)
-        _begin(order)
-        view = await _view(db, order_id)
+        _begin(order, moment)
+        view = await _view(db, order_id, costs=True)
         cost = view.materials + view.operation_costs
         order.cost, order.made_quantity = cost, quantity
         order.finished_at, order.status = moment, "done"
@@ -758,7 +772,7 @@ async def catch_up(database: Database, order_id: uuid.UUID, version: int) -> Ord
         if not any(one.goods.there for one in view.parts):
             raise AppError(409, "nothing_to_use", "error.nothing_to_use")
         await uses.consume(db, [one.part.id for one in view.parts])
-        view = await _view(db, order_id)
+        view = await _view(db, order_id, costs=True)
         order = view.order
         order.cost = cost = view.materials + view.operation_costs
         assert order.made_quantity is not None  # it is done
@@ -768,11 +782,19 @@ async def catch_up(database: Database, order_id: uuid.UUID, version: int) -> Ord
         return await _saved(db, view, before)
 
 
+def _check_goes_back(view: OrderView) -> None:
+    """What was used can only go back to what is kept in stock."""
+    for one in view.parts:
+        if one.used.quantity and not one.item.is_stocked:
+            raise AppError(409, "item_not_stocked", "error.item_not_stocked", ["parts"])
+
+
 async def undo_finish(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     """It is not finished after all, while nobody has used the product (FR-MFG-10)."""
     async with database.begin() as db:
         view = await _open(db, order_id, version, "done")
         order, before = view.order, _in_words(view)
+        _check_goes_back(view)
         await expected.take_back(db, order.lot_id, order.due_on, (KIND, order.id))
         needs = {one.part.id: _need(order, one.part) for one in view.parts}
         await uses.give_back(db, needs.keys(), needs)
@@ -781,7 +803,7 @@ async def undo_finish(database: Database, order_id: uuid.UUID, version: int) -> 
         order.status, order.cost = "in_progress", None
         order.made_quantity = order.finished_at = None
         await db.flush()
-        view = await _view(db, order_id)
+        view = await _view(db, order_id, costs=True)
         coming = expected.Coming(order.quantity, view.per_piece, order.due_on)
         losers = await expected.change(db, order.lot_id, coming)
         await expected.settle(db, _items_of(view), losers)
@@ -793,6 +815,7 @@ async def cancel(database: Database, order_id: uuid.UUID, version: int) -> Order
     async with database.begin() as db:
         view = await _open(db, order_id, version, "new", "in_progress")
         order, before = view.order, _in_words(view)
+        _check_goes_back(view)
         if names := await expected.booked_for(db, {order.lot_id}):
             raise in_use(names)
         await expected.forget(db, order.lot_id)

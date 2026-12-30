@@ -398,6 +398,105 @@ async def test_steps_that_do_not_fit(maker):
     assert code_of(await maker.do(begun, "book", part)) == WRONG
 
 
+async def test_what_is_taken_out_goes_to_who_waits(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    await maker.lot(top, "10")
+    order, waits = await maker.made(table), await maker.made(table, "5")
+    assert parts(waits)["Table top"][1] == "0"
+    await maker.altered(order, parts=[])
+    assert parts(await maker.order_of(waits))["Table top"] == ("5", "5", "0", "0")
+
+
+async def test_two_more_because_they_broke(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    await maker.lot(top, "10")
+    order = await maker.done(await maker.made(table, "4"), "use")
+    [part] = order["parts"]
+    more = {"id": part["id"], "item_id": top["id"], "quantity": "6"}
+    assert parts(await maker.altered(order, parts=[more]))["Table top"] == ("6", "2", "0", "4")
+
+
+async def test_parts_that_were_released_are_owed_too(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    await maker.ordered(maker.buy(top, "10"))
+    order = await maker.done(await maker.made(table), "release")
+    cover = await maker.made(table, "10")  # has the goods now
+    done = await maker.finish(order)
+    assert (done["parts_state"], parts(done)["Table top"]) == ("owed", ("10", "0", "10", "0"))
+    rows = (await maker.get("/requirements"))["requirements"]
+    assert [row["order_code"] for row in rows] == [order["code"]]
+    await maker.done(cover, "cancel")
+    assert parts(await maker.order_of(done))["Table top"] == ("10", "10", "0", "0")
+
+
+async def test_moved_goods_get_the_real_cost_too(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    order = await maker.finish(await maker.made(table))
+    [lot] = (await maker.get(f"/lots?item_id={table['id']}"))["items"]
+    assert (await maker.move(lot, "6", await maker.place("Elsewhere"))).status_code == 201
+    await maker.lot(top, "10", "8")
+    await maker.done(await maker.order_of(order), "catch-up")
+    assert (await maker.stock())["Table"] == ("10", "80")
+
+
+async def test_parts_without_a_bom_are_not_made(maker):
+    lamp, module = await maker.add("Lamp"), await maker.add("Module")
+    await maker.bom(lamp, (module, "1"))
+    order = await maker.made(lamp, "5", with_parts=True)
+    assert order["children"] == [] and parts(order)["Module"] == ("5", "0", "5", "0")
+    [gap] = (await maker.get("/requirements"))["requirements"]
+    assert gap["item_name"] == "Module"
+
+
+async def test_a_little_of_a_dye(maker):
+    table = await maker.add("Table")
+    dye = await maker.add("Dye", unit="kg", source="purchased")
+    await maker.bom(table, (dye, "0.0001"))
+    order = await maker.made(table, "0.1")
+    assert parts(order, "quantity") == {"Dye": ("0.0001",)}
+    assert parts(await maker.altered(order, quantity="1000"), "quantity") == {"Dye": ("0.1",)}
+
+
+async def test_an_overdue_delivery_shows(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    await maker.ordered(maker.buy(top, "5"), expected_on=soon(-1))
+    await maker.ordered(maker.buy(top, "5"), expected_on=soon(3))
+    assert (await maker.made(table))["parts_state"] == "delayed"
+
+
+async def test_finished_on_an_earlier_day(maker):
+    table, top = await maker.add("Table"), await maker.part()
+    await maker.bom(table, (top, "1"))
+    await maker.lot(top, "10", received_on=soon(-9))
+    body = {"quantity": "10", "location_id": maker.main, "finished_on": soon(-3)}
+    order = await maker.done(await maker.made(table), "finish", body)
+    assert order["started_at"] == order["finished_at"]
+    [out] = [one for one in await maker.moves() if one["reason"] == "consumption"]
+    [came] = [one for one in await maker.moves() if one["reason"] == "production"]
+    assert out["moved_at"] == came["moved_at"] == order["finished_at"]
+
+
+async def test_an_item_that_is_kept_in_stock_since(maker):
+    table, screw = await maker.add("Table"), await maker.part("Screw")
+    glue = await maker.part("Glue", is_stocked=False)
+    await maker.bom(table, (screw, "1"), (glue, "1"))
+    await maker.lot(screw, "10")
+    order = await maker.finish(await maker.made(table))
+    assert order["parts_state"] is None
+    for item, stocked in ((glue, True), (screw, False)):
+        assert (await maker.change(item, {"is_stocked": stocked})).status_code == 200
+    order = await maker.order_of(order)
+    assert (order["parts_state"], parts(order)["Glue"]) == (None, ("10", "0", "0", "0"))
+    assert code_of(await maker.do(order, "undo-finish")) == (409, "item_not_stocked")
+    assert (await maker.change(screw | {"version": 2}, {"is_stocked": True})).status_code == 200
+    assert (await maker.done(order, "undo-finish"))["status"] == "in_progress"
+
+
 # ---- who may do what
 
 

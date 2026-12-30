@@ -102,6 +102,11 @@ async def parts_of(
     return [(one, item, unit) for one, item, unit in (await db.execute(statement)).all()]
 
 
+async def done_of(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    done = select(ManufacturingOrder.id).where(ManufacturingOrder.status == "done")
+    return set((await db.scalars(done.where(ManufacturingOrder.id.in_(order_ids)))).all())
+
+
 async def operations_of(db: AsyncSession, order_id: uuid.UUID) -> Sequence[ManufacturingOperation]:
     mine = ManufacturingOperation.order_id == order_id
     statement = select(ManufacturingOperation).where(mine).order_by(ManufacturingOperation.place)

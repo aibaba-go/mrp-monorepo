@@ -89,6 +89,11 @@ class Goods:
         """When the last of what is still coming is expected."""
         return max((one.expected_on for one in self.kept if one.expected_on), default=None)
 
+    @property
+    def first_on(self) -> date | None:
+        """When the first of it is expected; before today: it is late."""
+        return min((one.expected_on for one in self.kept if one.expected_on), default=None)
+
 
 NOTHING = Goods()
 
