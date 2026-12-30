@@ -68,6 +68,9 @@ test("AC-SAL-02, 03, 36, AC-INV-08, 43, 44 goods are kept for orders", async ({ 
   await menu(page, "Stock");
   await expect(page.getByRole("row", { name: /Table.*20 pcs.*20.*3.*-3/ })).toBeVisible();
   expect(await fits(page)).toBe(true);
+  // as when an answer comes at once: the icon that says "loading" has to go all the same
+  const still = ".ant-btn-loading-icon-motion { transition: none !important }";
+  await page.addStyleTag({ content: still });
   await page.getByRole("button", { name: "Count: Table" }).click();
   await page.getByLabel("Counted quantity").fill("18");
   await inDialog(page, "Save count");
