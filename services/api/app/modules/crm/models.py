@@ -334,3 +334,102 @@ class QuotationPrice(TenantMixin, Base):
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric)
     cost_complete: Mapped[bool | None]
     without_routing: Mapped[bool | None]
+
+
+class CustomerOrder(VersionMixin, TenantMixin, Base):
+    """What a customer has confirmed to want (FR-SAL-01)."""
+
+    __tablename__ = "customer_order"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code"),
+        ForeignKeyConstraint(
+            ["tenant_id", "customer_id"], ["mrp.customer.tenant_id", "mrp.customer.id"]
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "quotation_id"], ["mrp.quotation.tenant_id", "mrp.quotation.id"]
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "manager_id"],
+            ["mrp.membership.tenant_id", "mrp.membership.id"],
+            ondelete="SET NULL (manager_id)",
+        ),
+        Index("ix_customer_order_customer_id", "tenant_id", "customer_id"),
+        Index("ix_customer_order_quotation_id", "tenant_id", "quotation_id"),
+        Index("ix_customer_order_manager_id", "tenant_id", "manager_id"),
+        Index("ix_customer_order_deliver_on", "tenant_id", "deliver_on"),
+        CheckConstraint("status IN ('draft', 'confirmed', 'canceled')", name="status"),
+        CheckConstraint("(quotation_id IS NULL) = (quotation_number IS NULL)", name="quotation"),
+        CheckConstraint("language IN ('th', 'en')", name="language"),
+        CheckConstraint("tax_rate BETWEEN 0 AND 100", name="tax_rate"),
+        CheckConstraint("discount BETWEEN 0 AND 100", name="discount"),
+        CheckConstraint("payment_days >= 0", name="payment_days"),
+        CheckConstraint("payment_from IN ('invoice_date', 'end_of_month')", name="payment_from"),
+        CheckConstraint("deleted_at IS NULL OR status = 'draft'", name="deleted"),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    customer_id: Mapped[uuid.UUID]  # stays for ever
+    quotation_id: Mapped[uuid.UUID | None]
+    quotation_number: Mapped[int | None]  # the version that was accepted
+    status: Mapped[str] = mapped_column(Text)
+    customer_reference: Mapped[str | None] = mapped_column(Text)  # their purchase order
+    manager_id: Mapped[uuid.UUID | None]  # a membership
+    contact_name: Mapped[str | None] = mapped_column(Text)
+    currency: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text)
+    tax_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent
+    discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent of all lines
+    deliver_on: Mapped[date | None]
+    delivery_terms: Mapped[str | None] = mapped_column(Text)
+    shipping_address: Mapped[str | None] = mapped_column(Text)  # as it was, in words
+    payment_days: Mapped[int | None]
+    payment_from: Mapped[str] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)  # for the customer
+    internal_notes: Mapped[str | None] = mapped_column(Text)
+    gross: Mapped[Decimal | None] = mapped_column(Numeric)  # for the list
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CustomerOrderLine(TenantMixin, Base):
+    """Keeps its ID while the order changes: what is made and booked for it refers to it."""
+
+    __tablename__ = "customer_order_line"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "order_id"],
+            ["mrp.customer_order.tenant_id", "mrp.customer_order.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["mrp.unit.tenant_id", "mrp.unit.id"]),
+        # The item keeps its unit as long as somebody has ordered so many of it.
+        ForeignKeyConstraint(
+            ["tenant_id", "item_id", "unit_id"],
+            ["mrp.item.tenant_id", "mrp.item.id", "mrp.item.unit_id"],
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "bom_id", "item_id"],
+            ["mrp.bom.tenant_id", "mrp.bom.id", "mrp.bom.item_id"],
+        ),
+        Index("ix_customer_order_line_order_id", "tenant_id", "order_id"),
+        Index("ix_customer_order_line_item_id", "tenant_id", "item_id"),
+        Index("ix_customer_order_line_unit_id", "tenant_id", "unit_id"),
+        Index("ix_customer_order_line_bom_id", "tenant_id", "bom_id"),
+        CheckConstraint("quantity > 0", name="quantity"),
+        CheckConstraint("price >= 0", name="price"),
+        CheckConstraint("discount BETWEEN 0 AND 100", name="discount"),
+        CheckConstraint("(bom_id IS NULL) = (bom_revision IS NULL)", name="bom"),
+    )
+
+    order_id: Mapped[uuid.UUID]
+    place: Mapped[int]
+    description: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[uuid.UUID | None]
+    unit_id: Mapped[uuid.UUID]
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))  # needed to confirm it
+    discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent
+    deliver_on: Mapped[date | None]  # empty: that of the order
+    # Since it was confirmed: what it is made by.
+    bom_id: Mapped[uuid.UUID | None]
+    bom_revision: Mapped[int | None]

@@ -468,6 +468,7 @@ async def test_ac_set_12_numbers_of_items(office):
         "customer",
         "inquiry",
         "quotation",
+        "customer_order",
         "bom",
         "routing",
         "work_center",

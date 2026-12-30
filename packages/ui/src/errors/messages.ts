@@ -47,7 +47,9 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
     "error.item_is_draft": "This item is a draft. Activate it first.",
     "error.item_not_draft": "An active item cannot become a draft again.",
+    "error.item_not_sellable": "This item is not for sale.",
     "error.item_not_stocked": "This item is not kept in stock.",
+    "error.items_are_drafts": "These items are still drafts: {names}. Activate them first.",
     "error.last_administrator": "A company needs at least one active administrator.",
     "error.line_twice": "The same is in line {line} already.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
@@ -80,6 +82,7 @@ export const errorCatalog: Catalog<MessageKey> = {
       "PDF files cannot be made here. This computer has not the software for it.",
     "error.prices_missing": "Something has no price yet, or there is nothing to offer.",
     "error.quantity_twice": "Each quantity can only be there once.",
+    "error.quotation_not_accepted": "The customer has not accepted quotation {name}.",
     "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
     "error.role_in_use":
