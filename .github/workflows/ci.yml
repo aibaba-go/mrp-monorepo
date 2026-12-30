@@ -141,11 +141,17 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter "@mrp/e2e..."
       - run: pnpm --filter @mrp/e2e exec playwright install --with-deps chromium
       - name: both applications in a browser
-        run: pnpm --filter @mrp/e2e e2e tmpclick
+        run: pnpm --filter @mrp/e2e e2e inquiries orders purchases bookings --repeat-each=12
         env:
           E2E_APP_URL: https://app.localhost:18443
           E2E_ADMIN_URL: https://admin.localhost:18443
           E2E_CLI: docker compose --project-directory temp/stack --project-name mrp-stack exec -T mrp-be-api-1 python -m app.cli
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: traces
+          path: temp/e2e
+          retention-days: 1
       - name: what the browser showed on failure
         if: failure()
         run: find temp/e2e -name error-context.md -exec cat {} + || true
