@@ -26,6 +26,7 @@ import {
 } from "./fields";
 import { InquiriesOfCustomer } from "./InquiryPages";
 import { QuotationsOf } from "./QuotationPages";
+import { OrdersOf } from "./OrderPages";
 import { Interactions } from "./Interactions";
 import { readCustomer, useManagers } from "./queries";
 
@@ -185,6 +186,7 @@ export function CustomerEditor(props: { customer?: Customer }) {
       </RecordPage>
       {base && can("inquiries:read") && <InquiriesOfCustomer customer={base} />}
       {base && can("quotations:read") && <QuotationsOf customer={base} unsaved={editor.changed} />}
+      {base && can("customer_orders:read") && <OrdersOf customer={base} unsaved={editor.changed} />}
       {base && (
         <Interactions
           customer={base}
