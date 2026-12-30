@@ -218,6 +218,10 @@ async def names_of(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UU
     return await own.codes(db, ids)
 
 
+async def with_vendor(db: AsyncSession, order_id: uuid.UUID) -> tuple[PurchaseOrder, Vendor] | None:
+    return await own.order_by_id(db, order_id)
+
+
 # ---- reading
 
 

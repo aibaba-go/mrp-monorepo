@@ -24,6 +24,9 @@ from app.modules.crm.importing import CUSTOMERS
 from app.modules.crm.order_router import router as orders_router
 from app.modules.crm.quotation_router import router as quotations_router
 from app.modules.crm.router import router as crm_router
+from app.modules.feedback import service as feedback
+from app.modules.feedback.router import orders_router as order_ends_router
+from app.modules.feedback.router import router as feedback_router
 from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
@@ -134,6 +137,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     crm.ask_before_undoing(shipping.open_of_order, shipping.open_with_lines)
     items.ask_before_deleting("shipping", shipping.users_of_item, shipping.users_of_unit)
     inventory.name_documents(shipping.KIND, shipping.names_of)
+    shipping.ask_before_undoing(feedback.about_shipment)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
@@ -157,6 +161,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(quotations_router)
     app.include_router(orders_router)
     app.include_router(shipping_router)
+    app.include_router(feedback_router)
+    app.include_router(order_ends_router)
     return app
 
 

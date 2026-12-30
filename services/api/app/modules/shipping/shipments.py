@@ -5,7 +5,7 @@ Locks: the goods of the items, the items, the order of the customer, then the sh
 """
 
 import uuid
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -20,7 +20,7 @@ from app.core.access import not_found
 from app.core.action_log import changed, record
 from app.core.clock import ZONE, local_today, moment_of, utcnow
 from app.core.db import broken_constraint
-from app.core.errors import AppError, wrong
+from app.core.errors import AppError, in_use, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -117,6 +117,15 @@ async def open_with_lines(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> 
 
 async def open_of_order(db: AsyncSession, order_id: uuid.UUID) -> list[str]:
     return await repository.open_of_order(db, order_id)
+
+
+# Feedback comes later; it tells the numbers of what is about a shipment.
+type About = Callable[[AsyncSession, uuid.UUID], Awaitable[list[str]]]
+_about: list[About] = []
+
+
+def ask_before_undoing(about: About) -> None:
+    _about[:] = [about]
 
 
 # ---- reading
@@ -425,6 +434,9 @@ async def undo(database: Database, shipment_id: uuid.UUID, version: int) -> Ship
         view, order = await _open(db, shipment_id, version, "shipped", goods=True)
         assert order is not None
         shipment, before = view.shipment, _in_words(view)
+        for about in _about:
+            if names := await about(db, shipment_id):
+                raise in_use(names)
         if shipment.delivered_on is not None:
             raise AppError(409, "shipment_delivered", "error.shipment_delivered")
         back: dict[uuid.UUID, Decimal] = {}
@@ -461,6 +473,10 @@ async def sign(
 ) -> ShipmentView:
     """The customer has got it; without a day: not after all (FR-SHP-12)."""
     async with database.begin() as db:
+        if delivered_on is None:  # a closed order has nothing that is still on its way
+            order = await crm.to_ship(db, (await _view(db, shipment_id)).order.id, lock=True)
+            if order.order.closed_at is not None:
+                raise AppError(409, "order_closed", "error.order_closed")
         view, _ = await _open(db, shipment_id, version, "shipped")
         shipment, before = view.shipment, _in_words(view)
         if delivered_on is not None:

@@ -42,6 +42,10 @@ Notes = Annotated[
     StringConstraints(strip_whitespace=True, max_length=5000, pattern=r"^[^\x00]*$"),
     AfterValidator(_or_nothing),
 ]
+Text5000 = Annotated[  # that somebody has to give
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=5000, pattern=r"^[^\x00]*$"),
+]
 Lines500 = Annotated[  # an address
     str,
     StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$"),

@@ -1,0 +1,41 @@
+.feedback-text {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feedback-text.ant-typography {
+  margin: 0;
+}
+
+.feedback-result {
+  max-width: none;
+}
+
+.feedback-links {
+  margin-bottom: 16px;
+}
+
+.feedback-facts {
+  display: grid;
+  gap: 8px 24px;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  margin: 0 0 16px;
+}
+
+.feedback-fact {
+  display: contents;
+}
+
+.feedback-facts dt {
+  color: var(--text-secondary);
+}
+
+.feedback-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.comparison .ant-table-wrapper {
+  max-width: 640px;
+}

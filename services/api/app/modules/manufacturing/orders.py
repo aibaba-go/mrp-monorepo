@@ -203,6 +203,18 @@ async def names_of(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UU
     return await repository.codes(db, ids)
 
 
+async def made_with(
+    db: AsyncSession, order_id: uuid.UUID
+) -> tuple[ManufacturingOrder, str | None] | None:
+    """An order, and the number of the BOM that it was made by."""
+    row = await repository.order_by_id(db, order_id)
+    if row is None:
+        return None
+    order = row[0]
+    boms = await recipes.boms_in_use(db, {order.bom_id} if order.bom_id else set())
+    return order, boms[order.bom_id].code if order.bom_id else None
+
+
 async def follow_goods(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> None:
     """Nothing to do: whether its parts are there is worked out when somebody looks."""
 

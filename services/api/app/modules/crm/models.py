@@ -396,13 +396,16 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     goods_booked: Mapped[bool] = mapped_column(server_default=false())  # perhaps still coming
     # All of it has left; the status stays `confirmed`, which the previous version knows.
     is_shipped: Mapped[bool] = mapped_column(server_default=false())
+    # Nothing is left to do for it (BR-SAL-013). Counts only while all of it has left: the
+    # previous version can take a shipment back, and does not know this column.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def state(self) -> str:
         """The status as people see it."""
         if self.is_shipped:
-            return "shipped"
+            return "shipped" if self.closed_at is None else "closed"
         if self.goods_ready:
             return "ready"
         return "preparing" if self.goods_booked else self.status

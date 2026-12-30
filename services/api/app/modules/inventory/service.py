@@ -239,6 +239,9 @@ async def lots_shown(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.
     }
 
 
+origin = repository.origin
+
+
 async def lot_code(db: AsyncSession, lot_id: uuid.UUID) -> str:
     return (await _view(db, lot_id)).lot.code
 

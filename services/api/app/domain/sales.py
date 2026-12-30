@@ -71,7 +71,11 @@ def margin(
 ) -> Decimal | None:
     """Percent of what the customer pays without tax; nothing for what is free."""
     paid = exact.multiply(price, _without(line_discount), _without(discount), rate)
+    return share_left(paid, unit_cost)
+
+
+def share_left(paid: Decimal, cost: Decimal) -> Decimal | None:
     if not paid:
         return None
-    share = exact.divide(exact.multiply(exact.add(paid, -unit_cost), _HUNDRED), paid)
+    share = exact.divide(exact.multiply(exact.add(paid, -cost), _HUNDRED), paid)
     return exact.rounded(share, 1)

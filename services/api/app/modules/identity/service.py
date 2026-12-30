@@ -49,6 +49,7 @@ _PRODUCTION = [
     f"manufacturing_orders:{action}" for action in ("create", "delete", "read", "update")
 ]
 _SHIPMENTS = [f"shipments:{action}" for action in ("create", "delete", "read", "update")]
+_FEEDBACK = [f"feedback:{action}" for action in ("create", "delete", "read", "update")]
 _STOCK = ["stock:create", "stock:delete", "stock:read", "stock:update"]
 _RECIPES = [
     f"{resource}:{action}"
@@ -60,6 +61,7 @@ _RECIPES = [
 PRESET_ROLES: dict[str, list[str]] = {
     "administrator": [],  # has every permission, also future ones
     "manager": [
+        *_FEEDBACK,
         *_SHIPMENTS,
         *_SEE_MEMBERS,
         *_ITEMS,
@@ -77,6 +79,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "settings:read",
     ],
     "sales": [
+        *_FEEDBACK,
         *_SHIPMENTS,
         "items:read",
         *_PRICES,
@@ -90,6 +93,8 @@ PRESET_ROLES: dict[str, list[str]] = {
         "stock:read",
     ],
     "engineering": [
+        "feedback:read",
+        "feedback:update",
         "shipments:read",
         *_ITEMS,
         *_RECIPES,
@@ -104,6 +109,8 @@ PRESET_ROLES: dict[str, list[str]] = {
         "stock:read",
     ],
     "planning": [
+        "feedback:read",
+        "feedback:update",
         "shipments:read",
         *_ITEMS,
         *_RECIPES,
@@ -118,6 +125,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "stock:update",
     ],
     "purchasing": [
+        "feedback:read",
         "shipments:read",
         "items:create",
         "items:read",
@@ -131,6 +139,9 @@ PRESET_ROLES: dict[str, list[str]] = {
         "stock:read",
     ],
     "warehouse": [
+        "feedback:create",
+        "feedback:read",
+        "feedback:update",
         *_SHIPMENTS,
         "items:read",
         "boms:read",
@@ -142,6 +153,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_STOCK,
     ],
     "viewer": [
+        "feedback:read",
         "shipments:read",
         *_SEE_MEMBERS,
         "items:read",

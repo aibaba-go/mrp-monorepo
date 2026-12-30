@@ -477,4 +477,11 @@ need_of = orders.need_of
 add_shipped = orders.add_shipped
 sides_of = orders.sides_of
 OrderView = orders.OrderView
+# For feedback.
+take_order_number = orders.take_order_number
+replacement = orders.replacement
+close_order = orders.close
+open_order_again = orders.open_again
+quoted = orders.quoted
+check_responsible = check_manager
 __all__ = ["Customer", "CustomerOrder", "CustomerOrderLine"]

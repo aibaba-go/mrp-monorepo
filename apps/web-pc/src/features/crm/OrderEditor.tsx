@@ -14,6 +14,7 @@ import { useRecordEditor, type EditedRecord } from "../../components/useRecordEd
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
+import { Comparison, FeedbackOfOrder, ReplacementFor } from "../feedback";
 import { ShipmentsOfOrder } from "../shipping";
 import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
@@ -45,7 +46,7 @@ export function OrderEditor(props: { order: Order }) {
   const managers = useManagers();
   const units = useUnits();
   const [chosenItems, setItems] = useState<LineItem[]>([]);
-  const { dialog, open, close } = useDialog<"confirm" | "cancel" | "boms">();
+  const { dialog, open, close } = useDialog<"confirm" | "cancel" | "boms" | "close">();
   const begin = useBeginOrder();
   const editor = useRecordEditor<Order, OrderValues>({
     record: props.order,
@@ -53,7 +54,8 @@ export function OrderEditor(props: { order: Order }) {
     valuesOf: orderValues,
     clean: cleanOrder,
     // whoever does not see the prices cannot change the order either
-    locked: ({ status }) => ["shipped", "canceled"].includes(status) || !can("prices:read"),
+    locked: ({ status }) =>
+      ["shipped", "closed", "canceled"].includes(status) || !can("prices:read"),
     list: "customer-orders",
     dependents: ["stock"],
     saved: t("order.saved"),
@@ -73,6 +75,7 @@ export function OrderEditor(props: { order: Order }) {
   const base = editor.base!;
   const { status, lines } = base;
   const isConfirmed = !["draft", "canceled"].includes(status);
+  const isShipped = ["shipped", "closed"].includes(status);
   const mayRemove = can("customer_orders:delete") && can("prices:read");
 
   const move = async (action: "confirm" | "reopen" | "cancel" | "current-boms") => {
@@ -86,6 +89,18 @@ export function OrderEditor(props: { order: Order }) {
     close(); // also after a conflict, which has a dialog of its own
   };
   const reopen = useSubmit(() => move("reopen"));
+  /** The end of the order, or not after all (FR-FBK-04). */
+  const end = async (action: "close" | "open-again") => {
+    await editor.orConflict({}, async () => {
+      await call(
+        api.POST(`/api/v1/customer-orders/{order_id}/${action}`, { params: params(base) }),
+      );
+      const path = { order_id: base.id };
+      editor.show(await call(api.GET("/api/v1/customer-orders/{order_id}", { params: { path } })));
+    });
+    close();
+  };
+  const openAgain = useSubmit(() => end("open-again"));
   const copy = useSubmit(() => begin({ copy_of_id: base.id }));
 
   const known = itemsBy([...chosenItems, ...itemsOf(lines)]);
@@ -157,7 +172,17 @@ export function OrderEditor(props: { order: Order }) {
                 </Button>
               </>
             )}
-            {mayRemove && isConfirmed && status !== "shipped" && (
+            {status === "shipped" && can("customer_orders:update") && (
+              <Button type="primary" onClick={() => open("close")}>
+                {t("order.close")}
+              </Button>
+            )}
+            {status === "closed" && can("customer_orders:update") && (
+              <Button loading={openAgain.pending} onClick={() => void openAgain.run()}>
+                {t("order.openAgain")}
+              </Button>
+            )}
+            {mayRemove && isConfirmed && !isShipped && (
               <Button danger {...saveFirst} onClick={() => open("cancel")}>
                 {t("order.cancel")}
               </Button>
@@ -169,7 +194,7 @@ export function OrderEditor(props: { order: Order }) {
           text: words(name, value, theirs),
         })}
       >
-        <ErrorAlert error={reopen.error ?? copy.error} />
+        <ErrorAlert error={reopen.error ?? copy.error ?? openAgain.error} />
         <Space size={[24, 4]} wrap className="quotation-links">
           <span>
             {t("customer")}:{" "}
@@ -192,6 +217,7 @@ export function OrderEditor(props: { order: Order }) {
               ({t("quotation.version", { n: base.quotation_number ?? "" })})
             </span>
           )}
+          <ReplacementFor orderId={base.id} />
         </Space>
         {editable ? (
           <Fields
@@ -207,6 +233,8 @@ export function OrderEditor(props: { order: Order }) {
       </RecordPage>
       {isConfirmed && <OrderGoods order={base} onChanged={(order) => editor.refreshed(order)} />}
       {isConfirmed && <ShipmentsOfOrder order={base} unsaved={changed} />}
+      {isConfirmed && <FeedbackOfOrder order={base} unsaved={changed} />}
+      {isShipped && <Comparison orderId={base.id} />}
       {dialog === "confirm" && (
         <ConfirmDialog
           title={t("order.confirm.title", { name: base.code })}
@@ -234,6 +262,16 @@ export function OrderEditor(props: { order: Order }) {
           onClose={close}
         >
           {t("order.cancel.text")}
+        </ConfirmDialog>
+      )}
+      {dialog === "close" && (
+        <ConfirmDialog
+          title={t("order.close.title", { name: base.code })}
+          action={t("order.close")}
+          onConfirm={() => end("close")}
+          onClose={close}
+        >
+          {t("order.close.text")}
         </ConfirmDialog>
       )}
       {dialog === "boms" && (

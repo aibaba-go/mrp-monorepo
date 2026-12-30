@@ -21,6 +21,7 @@ export function useMenu(): MenuEntry[] {
         ["/inquiries", "inquiries", "inquiry", "inquiries"],
         ["/quotations", "quotations", "quotation", "quotations"],
         ["/customer-orders", "orders", "order", "customer_orders"],
+        ["/feedback", "feedback", "feedback", "feedback"],
       ] as const
     ).map(([address, label, icon, resource]) => ({
       path: path(address),
