@@ -58,19 +58,32 @@ async def differences(db: AsyncSession) -> list[checks.Difference]:
     )
     booked = func.coalesce(needs.c.booked, False)
     ready = func.coalesce(needs.c.ready, False)
+    of_order = line.order_id == order.id
+    all_shipped = (
+        select(func.bool_and(line.shipped >= line.quantity) & func.bool_or(line.shipped > 0))
+        .where(of_order)
+        .scalar_subquery()
+    )
     status = (
         select(literal("order_status"), _KIND, order.id, order.code, null(), null())
         .outerjoin(needs, needs.c.order_id == order.id)
         .where(
             order.status == "confirmed",
-            or_(order.goods_booked != booked, order.goods_ready != ready),
+            or_(
+                order.goods_booked != booked,
+                order.goods_ready != ready,
+                order.is_shipped != all_shipped,
+            ),
         )
         .order_by(order.code)
     )
     has_goods = select(held.c.order_id).where(held.c.order_id == order.id).exists()
     not_released = (
         select(literal("order_released"), _KIND, order.id, order.code, null(), null())
-        .where(order.status != "confirmed", or_(order.goods_booked, order.goods_ready, has_goods))
+        .where(
+            order.status != "confirmed",
+            or_(order.goods_booked, order.goods_ready, order.is_shipped, has_goods),
+        )
         .order_by(order.code)
     )
     return await checks.differences(db, too_much, of_nothing, status, not_released)

@@ -131,7 +131,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)
     items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
-    crm.ask_before_undoing(shipping.open_of_order)
+    crm.ask_before_undoing(shipping.open_of_order, shipping.open_with_lines)
+    items.ask_before_deleting("shipping", shipping.users_of_item, shipping.users_of_unit)
     inventory.name_documents(shipping.KIND, shipping.names_of)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)

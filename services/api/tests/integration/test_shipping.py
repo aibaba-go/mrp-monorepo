@@ -236,6 +236,72 @@ async def test_ac_shp_11_some_of_it_is_there(sender):
     assert await sender.ready() == []
 
 
+async def test_goods_that_come_do_not_hide_those_that_are_there(sender):
+    chair = await sender.part("Chair")
+    await sender.lot(chair, "5")
+    await sender.ordered(sender.buy(chair, "5"))
+    order = await sender.sold(sender.want(chair, "10"))
+    late = next(one for one in await sender.shippable(order) if not one["is_there"])
+    line = {name: late[name] for name in ("order_line_id", "lot_id", "quantity")}
+    body = {"order_id": order["id"], "lines": [line]}
+    assert (await sender.send("POST", SHIPMENTS, body)).status_code == 201
+    assert await sender.ready() == [("CO00001", False)]
+
+
+async def test_two_shipments_of_a_service(sender):
+    text = {"description": "Assembly", "quantity": "1", "price": "100"}
+    order = await sender.confirmed(sender.want(**text))
+    results = await asyncio.gather(*(sender.pack(order) for _ in range(4)))
+    assert sorted(one.status_code for one in results) == [201, 409, 409, 409]
+    [made] = [one.json() for one in results if one.status_code == 201]
+    many = [sender.do(made, "ship") for _ in range(3)]
+    assert sorted(one.status_code for one in await asyncio.gather(*many)) == [200, 409, 409]
+    assert (await sender.shown(order))["status"] == "shipped"
+
+
+async def test_who_edits_the_order_has_no_conflict(sender):
+    table = await sender.add("Table")
+    await sender.lot(table, "10")
+    order = await sender.sold(sender.want(table, "10"))
+    before = await sender.shown(order)
+    await sender.done(await sender.packed(order, "4"), "ship")
+    assert (await sender.edit(before, notes="Ring twice")).status_code == 200
+    [shipped] = [
+        one for one in await sender.log("kind=customer_order") if "shipped" in one["changes"]
+    ]
+    assert shipped["changes"]["shipped"] == [None, "Table: 4 / 10"]
+
+
+async def test_a_line_that_is_to_leave_stays(sender):
+    table, chair = await sender.add("Table"), await sender.add("Chair")
+    await sender.lot(table, "5")
+    order = await sender.sold(sender.want(table, "5"), sender.want(chair, "1"))
+    shipment = await sender.packed(order)
+    seen = await sender.shown(order)
+    keys = ("id", "item_id", "unit_id", "description", "quantity", "price", "discount")
+    [_, other] = [{key: line[key] for key in keys} for line in seen["lines"]]
+    refused = await sender.edit(seen, lines=[other])
+    assert code_of(refused) == (409, "in_use") and "SH00001" in refused.text
+    await sender.done(shipment, "cancel")
+    assert (await sender.edit(seen, lines=[other])).status_code == 200
+
+
+async def test_a_canceled_shipment_outlives_its_order(sender, printed):
+    unit = (await sender.send("POST", "/units", {"name": "set"})).json()
+    line = {"description": "Tools", "quantity": "1", "price": "9", "unit_id": unit["id"]}
+    order = await sender.confirmed(sender.want(**line))
+    shipment = await sender.done(await sender.packed(order), "cancel")
+    draft = await sender.acted(await sender.shown(order), "reopen")
+    text = {"description": "Other", "quantity": "1", "price": "9"}
+    draft = (await sender.edit(draft, lines=[sender.want(**text)])).json()
+    refused = await sender.delete(unit, path="/units")
+    assert code_of(refused) == (409, "in_use") and "SH00001" in refused.text
+    await sender.delete(draft, path=ORDERS)
+    response = await sender.send("GET", f"{SHIPMENTS}/{shipment['id']}/document")
+    assert response.status_code == 200
+    assert "Tools" in printed[0]["body"] and "ยกเลิก" in printed[0]["body"]
+
+
 async def test_ac_shp_12_the_customer_has_it(sender):
     table = await sender.add("Table")
     await sender.lot(table, "5", received_on=soon(-9))
@@ -319,6 +385,11 @@ async def test_the_nightly_check_finds_what_is_wrong(sender):
     shipment = await sender.done(await sender.packed(order), "ship")
     assert shipment["status"] == "shipped"
     for damage, back, found in (
+        (
+            "customer_order SET is_shipped = false",
+            "is_shipped = true",
+            {"order_status CO00001 None None"},
+        ),
         (
             "customer_order_line SET shipped = 4",
             "shipped = 5",

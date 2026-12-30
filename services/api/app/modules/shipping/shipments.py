@@ -1,13 +1,13 @@
 """Shipments (FR-SHP). One that was not sent only says what is to leave: the goods stay booked for
 the order. Sending takes them out of the stock.
 
-Locks: the goods of the items, the items, the shipment, then the order of the customer.
+Locks: the goods of the items, the items, the order of the customer, then the shipment.
 """
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import paper
 from app.core.access import not_found
 from app.core.action_log import changed, record
-from app.core.clock import ZONE, local_today, utcnow
+from app.core.clock import ZONE, local_today, moment_of, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, wrong
 from app.core.fields import plain
@@ -98,6 +98,23 @@ async def names_of(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UU
     return await repository.codes(db, ids)
 
 
+async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    """Those that were not canceled; most of them are known by their orders already."""
+    line = ShipmentLine.item_id == item_id
+    return await repository.codes_with(db, line, Shipment.status != "canceled")
+
+
+async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
+    """Also canceled ones, which still count in their units."""
+    return await repository.codes_with(db, ShipmentLine.unit_id == unit_id), []
+
+
+async def open_with_lines(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> list[str]:
+    """Those that were not sent yet and have one of these lines of an order."""
+    mine = ShipmentLine.order_line_id.in_(line_ids)
+    return await repository.codes_with(db, mine, Shipment.status == "new")
+
+
 async def open_of_order(db: AsyncSession, order_id: uuid.UUID) -> list[str]:
     return await repository.open_of_order(db, order_id)
 
@@ -150,9 +167,11 @@ async def ready(database: Database) -> list[ReadyOrder]:
     async with database.begin() as db:
         rows = await repository.orders_with_goods(db)
         held = await repository.held(db, {order.id for order, *_ in rows})
+        lots = await inventory.lots_shown(db, {lot_id for _, lot_id in held if lot_id})
     in_shipments: dict[uuid.UUID, Decimal] = {}
-    for (line_id, _), quantity in held.items():
-        in_shipments[line_id] = in_shipments.get(line_id, _NOTHING) + quantity
+    for (line_id, lot_id), quantity in held.items():
+        if lot_id is not None and lots[lot_id].is_there:  # others may wait for what is coming
+            in_shipments[line_id] = in_shipments.get(line_id, _NOTHING) + quantity
     found: dict[uuid.UUID, ReadyOrder] = {}
     for order, customer, line_id, there in rows:
         if there > in_shipments.get(line_id, _NOTHING):
@@ -224,12 +243,15 @@ def _refusal(error: IntegrityError) -> Exception:
 
 
 async def _hold(db: AsyncSession, order_id: uuid.UUID) -> crm.OrderView:
-    """Nobody changes the goods of the order until the end of the transaction, so two shipments
+    """Nobody changes the order or its goods until the end of the transaction, so two shipments
     never have the same."""
     used = {one.item.id for one in (await crm.to_ship(db, order_id)).lines if one.item}
     await inventory.lock_items(db, used)
     await items.hold_items(db, used)
-    return await crm.to_ship(db, order_id)
+    order = await crm.to_ship(db, order_id, lock=True)
+    if not {one.item.id for one in order.lines if one.item} <= used:
+        raise AppError(409, "conflict", "error.conflict")  # another item since
+    return order
 
 
 def _checked(lines: Sequence[Line], possible: Sequence[Shippable]) -> list[dict[str, Any]]:
@@ -354,22 +376,11 @@ async def update(
         raise _refusal(error) from None
 
 
-def _moment(day: date | None) -> datetime:
-    """An earlier day counts from its beginning."""
-    if day is None or day == local_today():
-        return utcnow()
-    if day > local_today():
-        raise wrong("shipped_on", "in_future")
-    if day.year < 1900:
-        raise wrong("shipped_on")
-    return datetime.combine(day, time(), ZONE).astimezone(UTC)
-
-
 async def ship(
     database: Database, shipment_id: uuid.UUID, version: int, shipped_on: date | None
 ) -> ShipmentView:
     """All or nothing (BR-SHP-002)."""
-    moment = _moment(shipped_on)
+    moment = moment_of(shipped_on, "shipped_on")
     async with database.begin() as db:
         view, order = await _open(db, shipment_id, version, "new", goods=True)
         assert order is not None
@@ -471,7 +482,7 @@ async def document(database: Database, shipment_id: uuid.UUID) -> tuple[str, byt
     """(name of the file, PDF) of the delivery note, which has no prices (FR-DOC-11)."""
     async with database.begin() as db:
         view = await _view(db, shipment_id)
-        order = await crm.to_ship(db, view.order.id)
+        order = await crm.to_ship(db, view.order.id, also_deleted=True)
         sides = view.shipment.document or await crm.sides_of(db, order)
         logo = await settings.logo_of(db, sides["seller"])
     shipment, sold = view.shipment, order.order

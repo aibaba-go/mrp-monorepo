@@ -794,7 +794,7 @@ async def update(
                 shipped = {one.id: one.shipped for one in present}
                 # the same content is no change, whichever IDs came with it
                 if _contents(settled) != _contents([vars(one) for one in present]):
-                    _check_shipped(present, settled)
+                    await _check_shipped(db, present, settled)
                     await own.save_lines(db, order_id, settled, present)
                     order.is_shipped = _all_shipped(
                         [(one["quantity"], shipped.get(one["id"], Decimal(0))) for one in settled]
@@ -823,9 +823,20 @@ async def confirm(database: Database, order_id: uuid.UUID, version: int) -> Orde
         return await _saved(db, view, before)
 
 
-def _check_shipped(present: Sequence[CustomerOrderLine], after: Sequence[Line]) -> None:
-    """What has left stays in the order."""
+async def _check_shipped(
+    db: AsyncSession, present: Sequence[CustomerOrderLine], after: Sequence[Line]
+) -> None:
+    """What has left stays in the order, and what is to leave as long as its shipment is there."""
     kept = {line["id"]: line for line in after}
+    gone = {
+        line.id
+        for line in present
+        if line.id not in kept
+        or (kept[line.id]["item_id"], kept[line.id]["unit_id"]) != (line.item_id, line.unit_id)
+    }
+    for shipments_with in _shipments_with:
+        if gone and (names := await shipments_with(db, gone)):
+            raise in_use(names)
     for line in present:
         same = kept.get(line.id)
         if line.shipped and (
@@ -844,11 +855,14 @@ def _all_shipped(lines: Sequence[tuple[Decimal, Decimal]]) -> bool:
 
 # Of the module that ships, which comes later: the numbers of shipments that were not sent yet.
 type Shipments = Callable[[AsyncSession, uuid.UUID], Awaitable[list[str]]]
+type ShipmentsWith = Callable[[AsyncSession, Collection[uuid.UUID]], Awaitable[list[str]]]
 _shipments: list[Shipments] = []
+_shipments_with: list[ShipmentsWith] = []
 
 
-def ask_before_undoing(shipments_of: Shipments) -> None:
-    _shipments[:] = [shipments_of]
+def ask_before_undoing(shipments_of: Shipments, shipments_with: ShipmentsWith) -> None:
+    """Of an order, and with one of these lines."""
+    _shipments[:], _shipments_with[:] = [shipments_of], [shipments_with]
 
 
 async def _check_undo(db: AsyncSession, view: OrderView) -> None:
@@ -941,9 +955,11 @@ def _refusal(error: IntegrityError) -> Exception:
 # ---- for shipments
 
 
-async def to_ship(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) -> OrderView:
+async def to_ship(
+    db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False, also_deleted: bool = False
+) -> OrderView:
     view = await _view(db, order_id, lock=lock)
-    if view.order.deleted_at is not None:
+    if view.order.deleted_at is not None and not also_deleted:
         raise AppError(409, "record_deleted", "error.record_deleted")
     return view
 
@@ -956,17 +972,21 @@ def need_of(view: OrderView, line_id: uuid.UUID) -> inventory.bookings.Need:
 async def add_shipped(
     db: AsyncSession, order_id: uuid.UUID, quantities: Mapping[uuid.UUID, Decimal]
 ) -> None:
-    """So many more of each line have left, below 0: have come back. Another version, as what can
-    be changed is another thing now; the status follows."""
+    """So many more of each line have left, below 0: have come back; the status follows. No other
+    version: who edits the order meanwhile has no conflict, and saving checks what has left."""
     view = await _view(db, order_id, lock=True)
     order, before = view.order, _in_words(view)
     for one in view.lines:
         one.line.shipped += quantities.get(one.line.id, Decimal(0))
-    order.is_shipped = _all_shipped([(one.line.quantity, one.line.shipped) for one in view.lines])
+    all_ = _all_shipped([(one.line.quantity, one.line.shipped) for one in view.lines])
     await db.flush()
-    found = await _by_goods(db, {order_id})
-    order.goods_booked, order.goods_ready = found.get(order_id, (False, False))
-    await _saved(db, view, before)
+    booked, ready = (await _by_goods(db, {order_id})).get(order_id, (False, False))
+    await own.set_goods(db, order_id, booked=booked, ready=ready, shipped=all_)
+    await db.refresh(order)
+    after = await _view(db, order_id)
+    if differences := changed(before, _in_words(after)):
+        shown = _hidden(differences)
+        await record(db, "update", "customer_order", order_id, _label(order, view.customer), shown)
 
 
 # ---- on paper

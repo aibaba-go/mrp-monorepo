@@ -8,7 +8,7 @@ of customers.
 import uuid
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import not_found
 from app.core.action_log import Changes, changed, record
-from app.core.clock import ZONE, local_today, utcnow
+from app.core.clock import local_today, moment_of, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
@@ -714,17 +714,6 @@ async def consume(
         return await _saved(db, view, before)
 
 
-def _moment(day: date | None) -> datetime:
-    """An earlier day counts from its beginning."""
-    if day is None or day == local_today():
-        return utcnow()
-    if day > local_today():
-        raise wrong("finished_on", "in_future")
-    if day.year < 1900:
-        raise wrong("finished_on")
-    return datetime.combine(day, time(), ZONE).astimezone(UTC)
-
-
 async def finish(
     database: Database,
     order_id: uuid.UUID,
@@ -734,7 +723,7 @@ async def finish(
     finished_on: date | None,
 ) -> OrderView:
     """Uses the parts that are there; those that are not are owed (FR-MFG-09, 18)."""
-    moment = _moment(finished_on)
+    moment = moment_of(finished_on, "finished_on")
     async with database.begin() as db:
         view = await _open(db, order_id, version, "new", "in_progress")
         order, before = view.order, _in_words(view)

@@ -132,4 +132,5 @@ export const ORDER_LOG_FIELDS: Record<string, TextKey> = {
   manager: "customer.manager",
   prices: "order.prices",
   goods: "order.goods",
+  shipped: "order.shipped",
 };

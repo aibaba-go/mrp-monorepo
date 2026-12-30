@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Collection, Sequence
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Row, func, select
+from sqlalchemy import ColumnElement, Row, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -70,6 +70,13 @@ async def shipment_has_code(db: AsyncSession, code: str) -> bool:
 async def codes(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
     found = select(Shipment.id, Shipment.code).where(Shipment.id.in_(ids))
     return {one: code for one, code in (await db.execute(found)).all()}
+
+
+async def codes_with(db: AsyncSession, *conditions: ColumnElement[bool]) -> list[str]:
+    """Of up to eleven shipments with such a line: ten are shown."""
+    mine = (ShipmentLine.tenant_id == Shipment.tenant_id, ShipmentLine.shipment_id == Shipment.id)
+    found = select(Shipment.code).join(ShipmentLine, and_(*mine)).where(*conditions).distinct()
+    return list((await db.scalars(found.order_by(Shipment.code).limit(11))).all())
 
 
 async def open_of_order(db: AsyncSession, order_id: uuid.UUID) -> list[str]:
