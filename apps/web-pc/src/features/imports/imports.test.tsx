@@ -1,7 +1,17 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
+import {
+  ALL,
+  ANN,
+  Backend,
+  cleanUp,
+  company,
+  open,
+  refusal,
+  savedFiles,
+  startFresh,
+} from "../../test/app";
 
 beforeEach(startFresh);
 afterEach(cleanUp);
@@ -211,23 +221,13 @@ it("AC-COM-52 the result has the texts of this page", async () => {
   const { sent } = setUp("/import/items/job", {
     job: { phase: "checked", counts: { refused: 2 } },
   });
-  const saved: string[] = [];
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    saved.push(this.download);
-  });
-  vi.stubGlobal(
-    "URL",
-    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
-  );
+  const saved = savedFiles();
   expect(await screen.findByRole("button", { name: "Import 0 rows" })).toBeDisabled();
   await press("Download result");
   await waitFor(() => expect(saved).toEqual(["items – result.xlsx"]));
   const body = sent[0]![1] as { statuses: Body; messages: Record<string, string> };
   expect(body.statuses.refused).toBe("With a problem");
   expect(body.messages["error.not_there"]).toContain("{value}");
-  click.mockRestore();
 });
 
 it("rows are filtered on the server", async () => {

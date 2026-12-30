@@ -24,6 +24,7 @@ from app.core.fields import (
     Positive,
     Quantity,
 )
+from app.core.files import PDF, pdf_answer
 from app.core.lists import Listing, Page
 from app.core.once import Submission, submission
 from app.core.versions import based_on
@@ -394,7 +395,7 @@ async def get_order(order_id: uuid.UUID, reader: Reader, db: Db) -> PurchaseOrde
     "/{order_id}/document",
     operation_id="getPurchaseOrderDocument",
     response_class=Response,
-    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF"}},
+    responses=PDF,
 )
 async def get_document(
     order_id: uuid.UUID,
@@ -406,8 +407,7 @@ async def get_document(
 ) -> Response:
     """For the vendor."""
     name, content = await service.document(db, order_id, language)
-    headers = {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"}
-    return Response(content, media_type="application/pdf", headers=headers)
+    return pdf_answer(name, content)
 
 
 @router.patch("/{order_id}", operation_id="updatePurchaseOrder", response_model_exclude_unset=True)

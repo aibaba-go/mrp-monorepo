@@ -193,12 +193,17 @@ async def test_ac_doc_17_the_confirmation_of_an_order(buyer, printed):
     customer = await buyer.get(f"{CUSTOMERS}/{order['customer_id']}")
     renamed = await buyer.change(customer, {"name": "Renamed"}, path=CUSTOMERS)
     assert renamed.status_code == 200
+    unit = next(one for one in await buyer.get("/units") if one["name"] == "pcs")
+    new = {"name": "sets", "conversions": []}
+    assert (await buyer.change(unit, new, path="/units")).status_code == 200
+    await buyer.api.sql("UPDATE mrp.app_user SET name = 'Anna' RETURNING 1")
     await buyer.send("GET", path)
     assert printed[0] == printed[1]
+    assert "Ann" in printed[0]["body"] and "pcs" in printed[0]["body"]
     # but not when it is confirmed again
     reopened = await buyer.acted(order, "reopen")
     await buyer.send("GET", path)
-    for text in ("DRAFT", "Other Ltd.", "Renamed"):
+    for text in ("DRAFT", "Other Ltd.", "Renamed", "sets", "Anna"):
         assert text in printed[2]["body"], text
     canceled = await buyer.acted(await buyer.acted(reopened, "confirm"), "cancel")
     assert canceled["status"] == "canceled"
@@ -237,6 +242,26 @@ async def test_ac_doc_18_a_purchase_order_for_the_vendor(buyer, printed):
     await buyer.did(order, "reopen")
     await buyer.send("GET", path)
     assert "ฉบับร่าง" in printed[3]["body"] and "Tiger" in printed[3]["body"]  # and in Thai now
+
+
+async def test_more_has_come_than_was_ordered(buyer, printed):
+    """The paper says what was ordered, not what is in stock now."""
+    order = await buyer.ordered(buyer.buy(await buyer.part(), "100"))
+    path = f"{PURCHASES}/{order['id']}/document?language=en"
+    await buyer.send("GET", path)
+    came = await buyer.receive(order, "105")
+    assert came["lines"][0]["quantity"] == "105"
+    await buyer.send("GET", path)
+    assert printed[0] == printed[1] and "500.00 THB" in printed[1]["body"]
+
+
+async def test_somebody_else_is_responsible_since(buyer, printed):
+    order = await buyer.ordered(buyer.buy(quantity="1"))
+    bob = next(one for one in await buyer.get(f"{PURCHASES}/managers"))
+    path = f"{PURCHASES}/{order['id']}/document"
+    assert (await buyer.revise(order, manager_id=None)).status_code == 200
+    await buyer.send("GET", path)
+    assert bob["name"] in printed[0]["body"]  # as it was given out
 
 
 async def test_in_the_language_of_the_country(buyer, printed):

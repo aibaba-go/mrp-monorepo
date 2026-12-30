@@ -633,7 +633,7 @@ async def place(database: Database, order_id: uuid.UUID, version: int) -> OrderV
             _check_complete(view)
             await _held(db, _items_of(view))
             view.order.status, view.order.ordered_on = "ordered", local_today()
-            view.order.document = await _sides(db, view.vendor)
+            view.order.document = await _sides(db, view)
             await _follow_lines(db, view, codes)
             await expected.settle(db, _items_of(view), ())
             return await _saved(db, view, before)
@@ -703,12 +703,8 @@ async def restore(database: Database, order_id: uuid.UUID, version: int) -> Orde
 # ---- on paper
 
 
-async def _sides(db: AsyncSession, vendor: Vendor) -> dict[str, Any]:
-    places = (vendor.district, " ".join(filter(None, [vendor.province, vendor.postcode])))
-    country = vendor.country if vendor.country != "TH" else None
-    lines = [vendor.address_line1, vendor.address_line2, ", ".join(filter(None, places)), country]
-    # a country alone is no address
-    address = "\n".join(filter(None, lines)) if any(lines[:3]) else None
+async def _sides(db: AsyncSession, view: OrderView) -> dict[str, Any]:
+    vendor = view.vendor
     return {
         "seller": await settings.letterhead(db),
         "buyer": {
@@ -716,8 +712,20 @@ async def _sides(db: AsyncSession, vendor: Vendor) -> dict[str, Any]:
             "other_name": vendor.other_name,
             "tax_id": vendor.tax_id,
             "branch_code": vendor.branch_code,
-            "address": address,
+            "address": paper.address(
+                vendor.address_line1,
+                vendor.address_line2,
+                district=vendor.district,
+                province=vendor.province,
+                postcode=vendor.postcode,
+                country=vendor.country,
+            ),
         },
+        **paper.kept_names(
+            view.order.manager_id,
+            view.manager_name,
+            {one.line.unit_id: one.unit_name for one in view.lines},
+        ),
         "language": "th" if vendor.country == "TH" else "en",
         "payment": [vendor.payment_days, vendor.payment_from],
     }
@@ -729,12 +737,21 @@ async def document(
     """(name of the file, PDF) for the vendor (FR-DOC-10). `language`: else that of its country."""
     async with database.begin() as db:
         view = await _view(db, order_id)
-        sides = view.order.document or await _sides(db, view.vendor)
+        sides = view.order.document or await _sides(db, view)
         logo = await settings.logo_of(db, sides["seller"])
     order = view.order
     spoken: str = language or sides["language"]
     dated = order.ordered_on or local_today()
     days, start = sides["payment"]
+    # What was ordered, also when more has come.
+    lines = [(one, one.line.ordered_quantity or one.line.quantity) for one in view.lines]
+    amounts, sums, _ = calculate(
+        currency=order.currency,
+        discount=order.discount,
+        tax_rate=order.tax_rate,
+        fees=order.fees,
+        lines=[{"quantity": quantity, "price": one.line.price} for one, quantity in lines],
+    )
     several = any(one.line.expected_on not in (None, order.expected_on) for one in view.lines)
     content = paper.Content(
         kind="purchase",
@@ -757,23 +774,24 @@ async def document(
         lines=[
             paper.Line(
                 one.line.description,
-                one.line.vendor_unit or one.unit_name,
+                one.line.vendor_unit or sides["units"].get(str(one.line.unit_id), one.unit_name),
                 Decimal(0),
-                [paper.Offer(one.line.quantity, one.line.price, view.amount(one.line))],
+                [paper.Offer(quantity, one.line.price, amount)],
                 part_no=one.line.vendor_part_no,
                 day=view.day(one.line) if several else None,
             )
-            for one in view.lines
+            for (one, quantity), amount in zip(lines, amounts, strict=True)
         ],
-        sums=view.sums,
+        sums=sums,
         fees=order.fees,
     )
-    made = await pdf.pdf(
-        paper.body(content, {**sides, "code": order.code, "manager": view.manager_name}, logo),
-        style=paper.STYLE,
-        language=spoken,
+    manager = paper.manager_in(sides, order.manager_id, view.manager_name)
+    made = await pdf.document(
+        content,
+        {**sides, "code": order.code, "manager": manager},
+        logo,
         title=f"{order.code} {sides['buyer']['name']}",
-        made_at=datetime.combine(dated, time(), ZONE).astimezone(UTC),
+        made_at=datetime.combine(dated, time(), ZONE),
         identifier=order.id.hex + spoken,
     )
     return f"{paper.file_name(order.code, 'purchase-order')}.pdf", made

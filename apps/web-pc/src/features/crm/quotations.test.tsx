@@ -1,7 +1,18 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
+import {
+  ALL,
+  ANN,
+  Backend,
+  cleanUp,
+  company,
+  open,
+  pdfNamed,
+  refusal,
+  savedFiles,
+  startFresh,
+} from "../../test/app";
 import type { Calculation, Quotation } from "./quotationFields";
 
 beforeEach(startFresh);
@@ -404,27 +415,11 @@ it("AC-SET-16, 17 about the company, with a logo", async () => {
 
 it("AC-DOC-10 saves the paper of a version", async () => {
   const { backend } = setUp("/quotations/q", { quotation: SENT });
-  const saved: string[] = [];
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    saved.push(`${this.download} ${this.href}`);
-  });
-  vi.stubGlobal(
-    "URL",
-    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
-  );
-  backend.handlers["GET /quotations/q/versions/1/document"] = () =>
-    new Response("%PDF-", {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": 'inline; filename="QT00001-v1.pdf"',
-      },
-    });
+  const saved = savedFiles();
+  backend.handlers["GET /quotations/q/versions/1/document"] = () => pdfNamed("QT00001-v1.pdf");
   await press("PDF");
-  await waitFor(() => expect(saved).toEqual(["QT00001-v1.pdf blob:x"]));
+  await waitFor(() => expect(saved).toEqual(["QT00001-v1.pdf"]));
   backend.handlers["GET /quotations/q/versions/1/document"] = () => refusal(503, "pdf_unavailable");
   await press("PDF");
   expect(await screen.findByText(/PDF files cannot be made here/)).toBeInTheDocument();
-  click.mockRestore();
 });

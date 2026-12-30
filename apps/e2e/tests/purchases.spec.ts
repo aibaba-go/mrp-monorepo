@@ -95,7 +95,7 @@ test("AC-PUR-01, 03, 04, 17, 20, 22, 24 goods are ordered and arrive in parts", 
   // only the image has the software to make it
   if (process.env.E2E_APP_URL) {
     const loaded = page.waitForEvent("download");
-    await page.getByRole("button", { name: "PDF" }).click();
+    await page.getByRole("button", { name: "PDF in Thai or English" }).click();
     await page.getByRole("menuitem", { name: "Thai" }).click();
     const download = await loaded;
     expect(download.suggestedFilename()).toBe("PO00001.pdf");

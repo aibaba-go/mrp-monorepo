@@ -22,6 +22,7 @@ from app.core.fields import (
     Positive,
     Quantity,
 )
+from app.core.files import PDF, pdf_answer
 from app.core.lists import Listing, Page
 from app.core.once import Submission, submission
 from app.core.parties import PaymentDays, PaymentFrom, RequiredLine
@@ -457,13 +458,12 @@ async def get_version(
     "/{quotation_id}/versions/{number}/document",
     operation_id="getQuotationDocument",
     response_class=Response,
-    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF"}},
+    responses=PDF,
 )
 async def get_document(quotation_id: uuid.UUID, number: int, reader: Reader, db: Db) -> Response:
     """For the customer, in the language of the version. It has no costs."""
     name, content = await service.document(db, quotation_id, number)
-    headers = {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"}
-    return Response(content, media_type="application/pdf", headers=headers)
+    return pdf_answer(name, content)
 
 
 @router.patch("/{quotation_id}", operation_id="updateQuotation", response_model_exclude_unset=True)

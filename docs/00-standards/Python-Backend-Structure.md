@@ -89,7 +89,7 @@ services/api/
 | 数量、金额 | 接口模型用 `core/fields.py` 的 `Quantity`：JSON 中为文本，不接受数字与超过 4 位的小数 |
 | 可恢复的删除 | 表中加 `deleted_at`；列表默认不含已删除的；修改已删除的记录时返回 `record_deleted` |
 | 重复与使用中 | 由数据库约束发现；用 `broken_constraint` 判断是哪一条，再用 `wrong`、`in_use` 说明原因。不先查后写 |
-| PDF | `integrations/pdf.py` 的 `pdf`；内容由各模块生成 HTML，**所有文字用 `escape`**，图片与字体内嵌；已发出的单据保存当时会变化的资料。样例：`crm/quotation_document.py` |
+| PDF | 给客户与供应商的单据共用 `core/paper.py` 的版式，新种类加在 `_KINDS`；由 `integrations/pdf.py` 的 `document` 生成，接口用 `core/files.py` 的 `pdf_answer`。**所有文字用 `escape`**，图片与字体内嵌；发出时保存以后会变化的资料（名称、地址、负责人、单位）。样例：`crm/orders.py` 的 `document` |
 | 单据编号 | 前缀写入 `core/numbers.py` 的 `PREFIXES`；**在保存数据的事务之前**调用 `take_number` |
 | 通知其他模块 | 事务中调用 `EVENTS.publish`；接收方在 `workers/registry.py` 登记，用传入的 `db` 处理，重复送达不会再次执行 |
 

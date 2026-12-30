@@ -8,7 +8,7 @@ are booked in the inventory (`bookings`), and the status of a confirmed order fo
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -884,6 +884,11 @@ async def _sides(db: AsyncSession, view: OrderView) -> dict[str, Any]:
     return {
         "seller": await settings.letterhead(db),
         "buyer": await quotations.printed_customer(db, view.customer),
+        **paper.kept_names(
+            view.order.manager_id,
+            view.manager_name,
+            {one.line.unit_id: one.unit_name for one in view.lines},
+        ),
     }
 
 
@@ -919,7 +924,7 @@ async def document(database: Database, order_id: uuid.UUID) -> tuple[str, bytes]
         lines=[
             paper.Line(
                 one.line.description,
-                one.unit_name,
+                sides["units"].get(str(one.line.unit_id), one.unit_name),
                 one.line.discount,
                 [paper.Offer(one.line.quantity, one.line.price, view.amount(one.line))],
                 day=one.needed_on if several else None,
@@ -928,12 +933,13 @@ async def document(database: Database, order_id: uuid.UUID) -> tuple[str, bytes]
         ],
         sums=view.sums,
     )
-    made = await pdf.pdf(
-        paper.body(content, {**sides, "code": order.code, "manager": view.manager_name}, logo),
-        style=paper.STYLE,
-        language=order.language,
+    manager = paper.manager_in(sides, order.manager_id, view.manager_name)
+    made = await pdf.document(
+        content,
+        {**sides, "code": order.code, "manager": manager},
+        logo,
         title=f"{order.code} {sides['buyer']['name']}",
-        made_at=made_at.astimezone(UTC),
+        made_at=made_at,
         identifier=order.id.hex,
     )
     return f"{paper.file_name(order.code, 'order')}.pdf", made

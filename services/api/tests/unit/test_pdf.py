@@ -6,6 +6,7 @@ import re
 from datetime import UTC, date, datetime
 from decimal import Decimal as D
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 from pypdf import PdfReader
@@ -168,6 +169,23 @@ def test_ac_doc_18_a_purchase_order():
     evil = "<b>x</b>"
     shown = order("purchase", line={"part_no": evil}, reference=evil, ship_to=evil, quotation=evil)
     assert evil not in paper.body(shown, kept, None)
+
+
+def test_who_is_responsible():
+    ann, bob = uuid4(), uuid4()
+    kept = paper.kept_names(ann, "Ann", {})
+    assert paper.manager_in(kept, ann, "Anna") == "Ann"
+    assert paper.manager_in(kept, None, None) == "Ann"
+    assert paper.manager_in(kept, bob, "Bob") == "Bob"
+    assert paper.manager_in(paper.kept_names(None, None, {}), None, None) is None
+
+
+def test_addresses():
+    place = {"district": "Bang Na", "province": "Bangkok", "postcode": "10260"}
+    assert paper.address("1 Road", None, **place, country="TH") == "1 Road\nBang Na, Bangkok 10260"
+    nowhere = dict.fromkeys(place)
+    assert paper.address("1 Road", **nowhere, country="SG") == "1 Road\nSG"
+    assert paper.address(None, **nowhere, country="SG") is None
 
 
 def test_names_of_files():

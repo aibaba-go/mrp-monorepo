@@ -8,7 +8,7 @@ inquiry, quotation.
 import uuid
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -562,12 +562,16 @@ async def printed_customer(db: AsyncSession, customer: Customer) -> dict[str, An
     }
 
 
-def address_text(address: CustomerAddress) -> str:
-    """In up to five lines."""
-    places = (address.district, " ".join(filter(None, [address.province, address.postcode])))
-    country = address.country if address.country != "TH" else None
-    lines = (address.recipient, address.line1, address.line2, ", ".join(filter(None, places)))
-    return "\n".join(filter(None, [*lines, country]))
+def address_text(address: CustomerAddress) -> str | None:
+    return paper.address(
+        address.recipient,
+        address.line1,
+        address.line2,
+        district=address.district,
+        province=address.province,
+        postcode=address.postcode,
+        country=address.country,
+    )
 
 
 async def document(database: Database, quotation_id: uuid.UUID, number: int) -> tuple[str, bytes]:
@@ -609,12 +613,12 @@ async def document(database: Database, quotation_id: uuid.UUID, number: int) -> 
         lines=lines,
         sums=shown.sums_of(lambda line: line.prices),
     )
-    made = await pdf.pdf(
-        paper.body(content, kept, logo),
-        style=paper.STYLE,
-        language=found.language,
+    made = await pdf.document(
+        content,
+        kept,
+        logo,
         title=f"{kept['code']} {kept['title']}",
-        made_at=made_at.astimezone(UTC),
+        made_at=made_at,
         identifier=found.id.hex,
     )
     return f"{paper.file_name(kept['code'], 'quotation')}-v{number}.pdf", made

@@ -1,6 +1,6 @@
 import { call } from "@mrp/api-client";
 import { ErrorAlert, useSubmit } from "@mrp/ui";
-import { Button, Dropdown } from "antd";
+import { Button, Dropdown, Space } from "antd";
 
 import { useT } from "../i18n";
 import { save } from "./saveFile";
@@ -17,7 +17,7 @@ export function PdfButton(props: {
   ) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
   /** What was typed and not saved would not be in it. */
   unsaved?: boolean;
-  /** Lets people choose another language than the usual one. */
+  /** Lets people choose another language than the usual one, which the server knows. */
   languages?: boolean;
 }) {
   const { request, unsaved, languages } = props;
@@ -33,29 +33,32 @@ export function PdfButton(props: {
     );
     save(file as Blob, name);
   });
-  const shared = {
-    disabled: unsaved,
-    title: unsaved ? t("quotation.saveFirst") : undefined,
-  };
+  const shared = { disabled: unsaved, title: unsaved ? t("quotation.saveFirst") : undefined };
+  const usual = (
+    <Button loading={pending} {...shared} onClick={() => void run()}>
+      {t("quotation.pdf")}
+    </Button>
+  );
   return (
     <>
       {languages ? (
-        <Dropdown
-          disabled={unsaved || pending}
-          trigger={["click"]}
-          menu={{
-            items: LANGUAGES.map((key) => ({ key, label: t(`customer.language.${key}`) })),
-            onClick: ({ key }) => void run(key as Language),
-          }}
-        >
-          <Button loading={pending} {...shared}>
-            {t("quotation.pdf")}
-          </Button>
-        </Dropdown>
+        <Space.Compact>
+          {usual}
+          <Dropdown
+            disabled={unsaved || pending}
+            trigger={["click"]}
+            menu={{
+              items: LANGUAGES.map((key) => ({ key, label: t(`customer.language.${key}`) })),
+              onClick: ({ key }) => void run(key as Language),
+            }}
+          >
+            <Button {...shared} aria-label={t("pdf.languages")}>
+              ▾
+            </Button>
+          </Dropdown>
+        </Space.Compact>
       ) : (
-        <Button loading={pending} {...shared} onClick={() => void run()}>
-          {t("quotation.pdf")}
-        </Button>
+        usual
       )}
       <ErrorAlert error={error} />
     </>

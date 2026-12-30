@@ -7,6 +7,7 @@ without a new look for those that are sent from then on (FR-DOC-07).
 """
 
 import re
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -223,6 +224,36 @@ class Content:
     deliver_on: date | None = None
     ship_to: str | None = None
     fees: Decimal = Decimal(0)  # on top of the sums
+
+
+def address(
+    *lines: str | None,
+    district: str | None,
+    province: str | None,
+    postcode: str | None,
+    country: str,
+) -> str | None:
+    """In a few lines; a country alone is none."""
+    places = ", ".join(filter(None, (district, " ".join(filter(None, [province, postcode])))))
+    known = [line for line in (*lines, places) if line]
+    if not known:
+        return None
+    return "\n".join(known if country == "TH" else [*known, country])
+
+
+def kept_names(
+    manager_id: uuid.UUID | None, manager_name: str | None, units: Mapping[uuid.UUID, str]
+) -> dict[str, Any]:
+    """What an order that is given out says and may be renamed later, as JSON."""
+    manager = {"id": str(manager_id), "name": manager_name} if manager_id else None
+    return {"manager": manager, "units": {str(one): name for one, name in units.items()}}
+
+
+def manager_in(kept: Mapping[str, Any], now: uuid.UUID | None, name: str | None) -> str | None:
+    """Who is responsible: as it was, unless somebody else is since. Of a member who was removed
+    the order knows nothing any more."""
+    was = kept["manager"]
+    return was["name"] if was and (now is None or str(now) == was["id"]) else name
 
 
 def file_name(code: str, otherwise: str) -> str:
