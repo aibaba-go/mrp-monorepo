@@ -146,6 +146,9 @@ jobs:
           E2E_APP_URL: https://app.localhost:18443
           E2E_ADMIN_URL: https://admin.localhost:18443
           E2E_CLI: docker compose --project-directory temp/stack --project-name mrp-stack exec -T mrp-be-api-1 python -m app.cli
+      - name: what the browser showed on failure
+        if: failure()
+        run: find temp/e2e -name error-context.md -exec cat {} + || true
       - name: logs on failure
         if: failure()
         working-directory: temp/stack

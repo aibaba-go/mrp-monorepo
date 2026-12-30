@@ -16,6 +16,7 @@ import { DocumentTotals } from "../../components/DocumentTotals";
 import { PercentField } from "../../components/fields";
 import { CurrencyField } from "../../components/party";
 import { isDecimal, isPercent, plainNumber } from "../../components/quantities";
+import { PdfButton } from "../../components/PdfButton";
 import { RecordPage } from "../../components/RecordPage";
 import { useAnswer } from "../../components/useAnswer";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
@@ -162,6 +163,18 @@ export function PurchaseEditor(props: { order: Purchase }) {
         tag={<PurchaseStatusTag status={status} is_overdue={base.is_overdue} />}
         actions={
           <>
+            {costs && (
+              <PdfButton
+                languages
+                unsaved={changed}
+                request={(language) =>
+                  api.GET("/api/v1/purchase-orders/{order_id}/document", {
+                    params: { path: { order_id: base.id }, query: { language } },
+                    parseAs: "blob",
+                  })
+                }
+              />
+            )}
             {editable && status === "new" && (
               <Button type="primary" {...saveFirst} onClick={() => open({ kind: "order" })}>
                 {t("purchase.order")}

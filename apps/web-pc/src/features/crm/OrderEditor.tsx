@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { DocumentTotals } from "../../components/DocumentTotals";
 import { PercentField } from "../../components/fields";
 import { CurrencyField, PaymentFields } from "../../components/party";
+import { PdfButton } from "../../components/PdfButton";
 import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT, type TextKey } from "../../i18n";
@@ -122,6 +123,17 @@ export function OrderEditor(props: { order: Order }) {
         tag={<OrderStatusTag status={status} is_overdue={base.is_overdue} />}
         actions={
           <>
+            {can("prices:read") && (
+              <PdfButton
+                unsaved={changed}
+                request={() =>
+                  api.GET("/api/v1/customer-orders/{order_id}/document", {
+                    params: { path: { order_id: base.id } },
+                    parseAs: "blob",
+                  })
+                }
+              />
+            )}
             {can("customer_orders:create") && can("prices:read") && (
               <Button loading={copy.pending} {...saveFirst} onClick={() => void copy.run()}>
                 {t("order.copy")}

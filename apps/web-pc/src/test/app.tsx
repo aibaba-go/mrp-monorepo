@@ -40,3 +40,26 @@ export class Backend extends FakeBackend<Me> {
 
 export const open = (path: string) => openApp(routes, path);
 export const signIn = (email: string, password?: string) => signInAs("Email", email, password);
+
+/** Files that are given to the person. */
+export function savedFiles(): string[] {
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+  );
+  return saved;
+}
+
+export const pdfNamed = (name: string) =>
+  new Response("%PDF-", {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${name}"`,
+    },
+  });

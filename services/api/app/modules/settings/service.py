@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from decimal import Decimal
 from typing import Any
@@ -19,6 +20,7 @@ from app.core.numbers import PREFIXES, Series, change_series, read_series
 from app.core.parties import settled_tax
 from app.core.tenant_tables import Tenant
 from app.core.versions import check_version
+from app.integrations import pdf
 from app.modules.settings.models import CompanyLogo, CompanySettings, ExchangeRate
 
 type Database = async_sessionmaker[AsyncSession]
@@ -144,6 +146,13 @@ async def logo(db: AsyncSession, logo_id: uuid.UUID) -> tuple[str, bytes]:
     """(media type, content)"""
     found = (await db.execute(select(CompanyLogo).where(CompanyLogo.id == logo_id))).scalar_one()
     return found.media_type, found.content
+
+
+async def logo_of(db: AsyncSession, letter: Mapping[str, Any]) -> str | None:
+    """The picture on a `letterhead` as an address, for a file."""
+    if not letter["logo_id"]:
+        return None
+    return pdf.data_address(*await logo(db, uuid.UUID(letter["logo_id"])))
 
 
 async def read_company_settings(

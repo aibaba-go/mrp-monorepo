@@ -2,7 +2,18 @@ import { dayFromToday } from "@mrp/ui";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
+import {
+  ALL,
+  ANN,
+  Backend,
+  cleanUp,
+  company,
+  open,
+  pdfNamed,
+  refusal,
+  savedFiles,
+  startFresh,
+} from "../../test/app";
 import type { Purchase, PurchaseLine } from "./orderFields";
 
 beforeEach(startFresh);
@@ -211,7 +222,7 @@ it("a new order for a vendor", async () => {
   await waitFor(() => expect(sent[0]?.[1]).toEqual({ vendor_id: "wood" }));
 });
 
-it("AC-PUR-26 the warehouse receives without seeing prices", async () => {
+it("AC-PUR-26 AC-DOC-19 the warehouse receives without seeing prices", async () => {
   const hidden = { ...LINE };
   delete hidden.price;
   delete hidden.amount;
@@ -222,6 +233,22 @@ it("AC-PUR-26 the warehouse receives without seeing prices", async () => {
   expect(await screen.findByRole("button", { name: "Receive goods" })).toBeInTheDocument();
   expect(screen.getByText(/You cannot see prices/)).toBeInTheDocument();
   expect(screen.queryByText(/THB/)).toBeNull();
-  for (const name of ["Save purchase order", "Not ordered yet", "Cancel order"])
+  for (const name of ["Save purchase order", "Not ordered yet", "Cancel order", /PDF/])
     expect(screen.queryByRole("button", { name })).toBeNull();
+});
+
+it("AC-DOC-18 saves the purchase order in the chosen language", async () => {
+  const saved = savedFiles();
+  const asked: (string | null)[] = [];
+  const { backend } = setUp("/purchase-orders/o", { order: { status: "ordered" } });
+  backend.handlers["GET /purchase-orders/o/document"] = ({ query }) => {
+    asked.push(query.get("language"));
+    return pdfNamed("PO00001.pdf");
+  };
+  await userEvent.click(await screen.findByRole("button", { name: "PDF" }));
+  await waitFor(() => expect(saved).toEqual(["PO00001.pdf"]));
+  await userEvent.click(screen.getByRole("button", { name: "PDF in Thai or English" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "English" }));
+  await waitFor(() => expect(saved).toHaveLength(2));
+  expect(asked).toEqual([null, "en"]); // the usual one is known to the server
 });

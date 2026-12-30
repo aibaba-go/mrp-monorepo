@@ -649,6 +649,7 @@ const en = {
   "password.new": "New password",
   "password.repeat": "Repeat the password",
   "password.rule": "At least 10 characters.",
+  "pdf.languages": "PDF in Thai or English",
   "percent.wrong": "Enter a number from 0 to 100, with at most 2 decimals.",
   permissions: "Permissions",
   production: "Production",

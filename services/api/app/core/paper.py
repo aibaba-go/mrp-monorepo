@@ -1,16 +1,19 @@
-"""The paper that a customer gets of a quotation, in Thai or English (FR-DOC-01).
+"""What customers and vendors get on paper, in Thai or English (FR-DOC-01, 09, 10): quotations,
+confirmations of orders, and purchase orders.
 
-Everything printed here is either part of the version, which never changes after it was sent, or in
-its `document`, which was kept at that moment.
+What a sent quotation prints is either part of the version, which never changes after that, or in
+its `document`, which was kept at that moment. So nothing here may change what quotations look like
+without a new look for those that are sent from then on (FR-DOC-07).
 """
 
 import re
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from html import escape
-from typing import Any
+from typing import Any, Literal
 
 from app.core.fields import plain
 from app.domain import sales
@@ -23,12 +26,18 @@ _MONTHS = {
 _TEXTS: dict[str, dict[str, str]] = {
     "en": {
         "quotation": "Quotation",
+        "confirmation": "Order confirmation",
+        "purchase": "Purchase order",
         "draft": "DRAFT",
+        "canceled": "CANCELED",
         "number": "Number",
         "version": "Version",
         "date": "Date",
         "valid": "Valid until",
+        "reference": "Your reference",
+        "deliver_on": "Delivery date",
         "customer": "Customer",
+        "vendor": "Vendor",
         "tax_id": "Tax ID",
         "head_office": "Head office",
         "branch": "Branch {n}",
@@ -37,6 +46,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "subject": "Subject",
         "no": "No.",
         "description": "Description",
+        "part_no": "Part no. {n}",
+        "day": "Delivery date",
         "quantity": "Quantity",
         "unit": "Unit",
         "price": "Unit price",
@@ -46,6 +57,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         "discount_of": "Discount {n}%",
         "net": "After discount",
         "tax_of": "VAT {n}%",
+        "fees": "Freight and other costs",
         "gross": "Total",
         "choose": "Please choose a quantity. VAT {n}% is not included.",
         "choose_discount": "A discount of {n}% on the total is not yet taken off.",
@@ -53,21 +65,31 @@ _TEXTS: dict[str, dict[str, str]] = {
         "invoice_date": "Within {n} days of the invoice date",
         "end_of_month": "Within {n} days of the end of the month of the invoice",
         "at_once": "On receipt of the invoice",
+        "ship_to": "Deliver to",
         "delivery": "Delivery",
         "notes": "Notes",
         "offered_by": "Offered by",
         "accepted_by": "Accepted by the customer",
+        "confirmed_by": "Confirmed by",
+        "ordered_by": "Ordered by",
+        "vendor_accepts": "Accepted by the vendor",
         "signed_on": "Date",
         "page": "Page",
     },
     "th": {
         "quotation": "ใบเสนอราคา",
+        "confirmation": "ใบยืนยันคำสั่งซื้อ",
+        "purchase": "ใบสั่งซื้อ",
         "draft": "ฉบับร่าง",
+        "canceled": "ยกเลิก",
         "number": "เลขที่",
         "version": "ฉบับที่",
         "date": "วันที่",
         "valid": "ยืนราคาถึงวันที่",
+        "reference": "เลขที่อ้างอิงของท่าน",
+        "deliver_on": "วันที่ส่งมอบ",
         "customer": "ลูกค้า",
+        "vendor": "ผู้ขาย",
         "tax_id": "เลขประจำตัวผู้เสียภาษี",
         "head_office": "สำนักงานใหญ่",
         "branch": "สาขาที่ {n}",
@@ -76,6 +98,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "subject": "เรื่อง",
         "no": "ลำดับ",
         "description": "รายการ",
+        "part_no": "รหัสสินค้า {n}",
+        "day": "วันที่ส่งมอบ",
         "quantity": "จำนวน",
         "unit": "หน่วย",
         "price": "ราคาต่อหน่วย",
@@ -85,6 +109,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         "discount_of": "ส่วนลด {n}%",
         "net": "ยอดหลังหักส่วนลด",
         "tax_of": "ภาษีมูลค่าเพิ่ม {n}%",
+        "fees": "ค่าขนส่งและค่าใช้จ่ายอื่น",
         "gross": "จำนวนเงินรวมทั้งสิ้น",
         "choose": "กรุณาเลือกจำนวนที่ต้องการ ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม {n}%",
         "choose_discount": "ราคาข้างต้นยังไม่ได้หักส่วนลด {n}% จากยอดรวม",
@@ -92,13 +117,23 @@ _TEXTS: dict[str, dict[str, str]] = {
         "invoice_date": "ภายใน {n} วัน นับจากวันที่ในใบแจ้งหนี้",
         "end_of_month": "ภายใน {n} วัน นับจากวันสิ้นเดือนของใบแจ้งหนี้",
         "at_once": "ชำระเมื่อได้รับใบแจ้งหนี้",
+        "ship_to": "สถานที่ส่งมอบ",
         "delivery": "การส่งมอบ",
         "notes": "หมายเหตุ",
         "offered_by": "ผู้เสนอราคา",
         "accepted_by": "ลูกค้าผู้อนุมัติ",
+        "confirmed_by": "ผู้ยืนยัน",
+        "ordered_by": "ผู้สั่งซื้อ",
+        "vendor_accepts": "ผู้ขายผู้รับคำสั่งซื้อ",
         "signed_on": "วันที่",
         "page": "หน้า",
     },
+}
+# What the other side is called, and who signs: we, and they.
+_KINDS = {
+    "quotation": ("customer", "offered_by", "accepted_by"),
+    "confirmation": ("customer", "confirmed_by", "accepted_by"),
+    "purchase": ("vendor", "ordered_by", "vendor_accepts"),
 }
 STYLE = """
 @page { size: A4; margin: 14mm 14mm 18mm;
@@ -161,11 +196,13 @@ class Line:
     unit_name: str
     discount: Decimal
     offers: Sequence[Offer]
+    part_no: str | None = None
+    day: date | None = None  # when it is delivered, if not all on the same day
 
 
 @dataclass(frozen=True)
 class Content:
-    number: int
+    number: int | None  # the version, if there are several
     is_draft: bool
     language: str
     currency: str
@@ -180,6 +217,55 @@ class Content:
     notes: str | None
     lines: Sequence[Line]
     sums: sales.Sums | None
+    kind: Literal["quotation", "confirmation", "purchase"] = "quotation"
+    is_canceled: bool = False
+    quotation: str | None = None  # that it follows
+    reference: str | None = None  # how the other side calls it
+    deliver_on: date | None = None
+    ship_to: str | None = None
+    fees: Decimal = Decimal(0)  # on top of the sums
+
+
+def address(
+    *lines: str | None,
+    district: str | None,
+    province: str | None,
+    postcode: str | None,
+    country: str,
+) -> str | None:
+    """In a few lines; a country alone is none."""
+    places = ", ".join(filter(None, (district, " ".join(filter(None, [province, postcode])))))
+    known = [line for line in (*lines, places) if line]
+    if not known:
+        return None
+    return "\n".join(known if country == "TH" else [*known, country])
+
+
+def kept_names(
+    manager_id: uuid.UUID | None, manager_name: str | None, units: Mapping[uuid.UUID, str]
+) -> dict[str, Any]:
+    """What an order that is given out says and may be renamed later, as JSON."""
+    manager = {"id": str(manager_id), "name": manager_name} if manager_id else None
+    return {"manager": manager, "units": {str(one): name for one, name in units.items()}}
+
+
+def manager_in(kept: Mapping[str, Any], now: uuid.UUID | None, name: str | None) -> str | None:
+    """Who is responsible: as it was, unless somebody else is since. Of a member who was removed
+    the order knows nothing any more."""
+    was = kept["manager"]
+    return was["name"] if was and (now is None or str(now) == was["id"]) else name
+
+
+def file_name(code: str, otherwise: str) -> str:
+    """Without an ending; what somebody has made up as a number may not be fit for it."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", code).strip("-.") or otherwise
+
+
+def _short_day(day: date, language: str) -> str:
+    """29 Dec 2026, 29/12/2569"""
+    if language == "th":
+        return f"{day:%d/%m}/{day.year + 543}"
+    return f"{day.day} {_MONTHS['en'].split()[day.month - 1][:3]} {day.year}"
 
 
 def day_in_words(day: date, language: str) -> str:
@@ -230,7 +316,8 @@ def _list(rows: Sequence[tuple[str, str | None]]) -> str:
 
 
 def body(content: Content, kept: Mapping[str, Any], logo: str | None) -> str:
-    """`kept`: number, title, manager, and what both sides are called; `logo` as an address."""
+    """`kept`: number, manager, what both sides are called (`buyer` is the other one), and the
+    title if there is one; `logo` as an address."""
     language, texts = content.language, _TEXTS[content.language]
     seller, buyer = kept["seller"], kept["buyer"]
     first, second = ("th", "en") if language == "th" else ("en", "th")
@@ -239,14 +326,17 @@ def body(content: Content, kept: Mapping[str, Any], logo: str | None) -> str:
     reach = [f"{texts['phone']} {seller['phone']}" if seller["phone"] else None]
     reach += [seller["email"], seller["website"]]
     picture = f'<img src="{escape(logo)}" alt="">' if logo else ""
-    code = f"{kept['code']} · {texts['version']} {content.number}"
-    facts = [
-        (texts["number"], kept["code"]),
-        (texts["version"], str(content.number)),
-        (texts["date"], day_in_words(content.dated, language)),
-    ]
+    code = kept["code"]
+    facts: list[tuple[str, str | None]] = [(texts["number"], code)]
+    if content.number is not None:
+        code += f" · {texts['version']} {content.number}"
+        facts.append((texts["version"], str(content.number)))
+    facts.append((texts["date"], day_in_words(content.dated, language)))
     if content.valid_until:
         facts.append((texts["valid"], day_in_words(content.valid_until, language)))
+    facts += [(texts["quotation"], content.quotation), (texts["reference"], content.reference)]
+    if content.deliver_on:
+        facts.append((texts["deliver_on"], day_in_words(content.deliver_on, language)))
     head = (
         f'<span class="running">{escape(code)}</span>'
         f'<span class="word">{escape(texts["page"])}</span>'
@@ -258,31 +348,36 @@ def body(content: Content, kept: Mapping[str, Any], logo: str | None) -> str:
                 " · ".join(one for one in reach if one),
             ]
         )
-        + f"</div><div><h1>{escape(texts['quotation'])}</h1>"
+        + f"</div><div><h1>{escape(texts[content.kind])}</h1>"
         f'<dl class="facts">{_list(facts)}</dl></div></div>'
     )
-    attention = content.contact_name
+    attention, title = content.contact_name, kept.get("title")
+    partner = _KINDS[content.kind][0]
     to = (
-        f'<div class="buyer"><span class="small">{escape(texts["customer"])}</span>'
+        f'<div class="buyer"><span class="small">{escape(texts[partner])}</span>'
         f"<p><b>{escape(name_in(language, buyer['name'], buyer['other_name']))}</b></p>"
         + _paragraphs(
             [
                 buyer["address"],
                 _tax_id(texts, buyer),
                 f"{texts['attention']}: {attention}" if attention else None,
-                f"{texts['subject']}: {kept['title']}",
+                f"{texts['subject']}: {title}" if title else None,
             ]
         )
         + "</div>"
     )
-    draft = f'<div class="draft">{escape(texts["draft"])}</div>' if content.is_draft else ""
-    return draft + head + to + _table(content, texts) + _end(content, texts, kept)
+    across = "draft" if content.is_draft else "canceled" if content.is_canceled else None
+    mark = f'<div class="draft">{escape(texts[across])}</div>' if across else ""
+    return mark + head + to + _table(content, texts) + _end(content, texts, kept)
 
 
 def _table(content: Content, texts: Mapping[str, str]) -> str:
     decimals = sales.decimals_of(content.currency)
     discounts = any(line.discount for line in content.lines)
-    titles = [("no", ""), ("description", ""), ("quantity", "n"), ("unit", ""), ("price", "n")]
+    days = any(line.day for line in content.lines)
+    titles = [("no", ""), ("description", "")]
+    titles += [("day", "")] if days else []
+    titles += [("quantity", "n"), ("unit", ""), ("price", "n")]
     titles += [("discount", "n")] if discounts else []
     titles += [("amount", "n")]
     offers = [offer for line in content.lines for offer in line.offers]
@@ -290,6 +385,7 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
         "quantity": _width([_money(one.quantity, 0) for one in offers], 15),
         "price": _width([_money(one.price, decimals) for one in offers], 23),
         "amount": _width([_money(one.amount, decimals) for one in offers], 29),
+        "day": 24,
     }
 
     def title(name: str, kind: str) -> str:
@@ -302,9 +398,18 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
     for number, line in enumerate(content.lines, 1):
         for n, offer in enumerate(line.offers):
             first = n == 0
+            said = escape(line.description)
+            if line.part_no:
+                part_no = escape(texts["part_no"].format(n=line.part_no))
+                said += f'<br><span class="small">{part_no}</span>'
             cells = [
                 f"<td>{number if first else ''}</td>",
-                f'<td class="lines">{escape(line.description) if first else ""}</td>',
+                f'<td class="lines">{said if first else ""}</td>',
+            ]
+            if days:
+                day = _short_day(line.day, content.language) if line.day else "–"
+                cells.append(f"<td>{day}</td>")
+            cells += [
                 f'<td class="n">{_money(offer.quantity, 0)}</td>',
                 f"<td>{escape(line.unit_name)}</td>",
                 f'<td class="n">{_money(offer.price, decimals)}</td>',
@@ -331,12 +436,14 @@ def _end(content: Content, texts: Mapping[str, str], kept: Mapping[str, Any]) ->
             rows += [(texts["discount_of"].format(n=discount), -sums.discount)]
             rows += [(texts["net"], sums.net)]
         rows += [(texts["tax_of"].format(n=tax), sums.tax)]
+        if content.fees:
+            rows += [(texts["fees"], content.fees)]
         shown = "".join(
             f'<tr><td>{escape(name)}</td><td class="n">'
             f"{'−' if value < 0 else ''}{_money(abs(value), decimals)}</td></tr>"
             for name, value in rows
         )
-        gross = f"{_money(sums.gross, decimals)} {content.currency}"
+        gross = f"{_money(sums.gross + content.fees, decimals)} {content.currency}"
         total = (
             f'<table class="sums">{shown}<tr class="gross"><td>{escape(texts["gross"])}</td>'
             f'<td class="n">{gross}</td></tr></table>'
@@ -356,14 +463,16 @@ def _end(content: Content, texts: Mapping[str, str], kept: Mapping[str, Any]) ->
     terms = _list(
         [
             (texts["payment"], payment),
+            (texts["ship_to"], content.ship_to),
             (texts["delivery"], content.delivery),
             (texts["notes"], content.notes),
         ]
     )
+    _, ours, theirs = _KINDS[content.kind]
     manager = f"<br>{escape(kept['manager'])}" if kept["manager"] else ""
     blank = f'<br><span class="small">{escape(texts["signed_on"])} ____ / ____ / ________</span>'
     return (
         f'<div class="end">{total}</div><dl class="terms">{terms}</dl>'
-        f'<div class="signs"><div>{escape(texts["offered_by"])}{manager}{blank}</div>'
-        f"<div>{escape(texts['accepted_by'])}{blank}</div></div>"
+        f'<div class="signs"><div>{escape(texts[ours])}{manager}{blank}</div>'
+        f"<div>{escape(texts[theirs])}{blank}</div></div>"
     )

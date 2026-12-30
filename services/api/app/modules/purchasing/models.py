@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -149,6 +151,8 @@ class PurchaseOrder(VersionMixin, TenantMixin, Base):
     discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent of all lines
     fees: Mapped[Decimal] = mapped_column(Numeric(16, 2))  # freight and others, without tax
     ordered_on: Mapped[date | None]
+    # What both sides were called at that moment, and how it is paid, for the paper (FR-DOC-07).
+    document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     expected_on: Mapped[date | None]  # of the lines that say nothing else
     notes: Mapped[str | None] = mapped_column(Text)  # for the vendor
     internal_notes: Mapped[str | None] = mapped_column(Text)

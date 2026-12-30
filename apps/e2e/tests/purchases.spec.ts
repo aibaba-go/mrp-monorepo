@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
@@ -90,6 +92,19 @@ test("AC-PUR-01, 03, 04, 17, 20, 22, 24 goods are ordered and arrive in parts", 
   await page.getByRole("button", { name: "Mark as ordered" }).click();
   await inDialog(page, "Mark as ordered");
   await closed(page);
+  // only the image has the software to make it
+  if (process.env.E2E_APP_URL) {
+    const loaded = page.waitForEvent("download");
+    await page.getByRole("button", { name: "PDF in Thai or English" }).click();
+    await page.getByRole("menuitem", { name: "Thai" }).click();
+    const download = await loaded;
+    expect(download.suggestedFilename()).toBe("PO00001.pdf");
+    expect(
+      readFileSync(await download.path())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe("%PDF-");
+  }
   await menu(page, "Stock");
   await expect(page.getByRole("row", { name: /Table top.* 0 pcs.*100.*50/ })).toBeVisible();
   expect(await fits(page)).toBe(true);

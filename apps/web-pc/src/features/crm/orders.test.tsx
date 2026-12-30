@@ -1,7 +1,18 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
+import {
+  ALL,
+  ANN,
+  Backend,
+  cleanUp,
+  company,
+  open,
+  pdfNamed,
+  refusal,
+  savedFiles,
+  startFresh,
+} from "../../test/app";
 import type { Order, OrderInList, OrderLine } from "./orderFields";
 
 beforeEach(startFresh);
@@ -372,4 +383,18 @@ it("AC-SAL-32 without prices there is only something to read", async () => {
   expect(screen.getByText(/You cannot see prices/)).toBeInTheDocument();
   for (const name of ["Save order", "Confirm order", "Copy", "Delete order"])
     expect(screen.queryByRole("button", { name })).toBeNull();
+});
+
+it("AC-DOC-17 saves the confirmation", async () => {
+  const saved = savedFiles();
+  const { backend } = setUp("/customer-orders/o", { order: { status: "confirmed" } });
+  backend.handlers["GET /customer-orders/o/document"] = () => pdfNamed("CO00001.pdf");
+  await userEvent.click(await screen.findByRole("button", { name: "PDF" }));
+  await waitFor(() => expect(saved).toEqual(["CO00001.pdf"]));
+});
+
+it("AC-DOC-19 there is no paper without the prices", async () => {
+  setUp("/customer-orders/o", { permissions: ["customer_orders:read"] });
+  expect(await screen.findByRole("heading", { name: /CO00001/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
 });

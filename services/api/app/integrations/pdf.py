@@ -6,12 +6,14 @@ and every other address is refused, on this server as well as on the network.
 
 import asyncio
 import base64
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from functools import cache
 from html import escape
 from pathlib import Path
 from typing import Any
 
+from app.core import paper
 from app.core.errors import AppError
 
 _FONTS = Path(__file__).parent.parent / "assets/fonts"
@@ -46,6 +48,26 @@ async def pdf(
     )
     async with _AT_ONCE:
         return await asyncio.to_thread(_made, document, identifier.encode())
+
+
+async def document(
+    content: paper.Content,
+    kept: Mapping[str, Any],
+    logo: str | None,
+    *,
+    title: str,
+    made_at: datetime,
+    identifier: str,
+) -> bytes:
+    """A paper for a customer or a vendor; `kept` and `logo` as for `paper.body`."""
+    return await pdf(
+        paper.body(content, kept, logo),
+        style=paper.STYLE,
+        language=content.language,
+        title=title,
+        made_at=made_at.astimezone(UTC),
+        identifier=identifier,
+    )
 
 
 def _made(document: str, identifier: bytes) -> bytes:
