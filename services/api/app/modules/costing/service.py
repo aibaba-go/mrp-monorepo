@@ -157,6 +157,14 @@ async def unit_costs(
     return result
 
 
+async def usual_cost(db: AsyncSession, item_id: uuid.UUID, quantity: Decimal) -> Decimal | None:
+    """What one piece costs when so many are bought or made; None while something in it is not
+    known (BR-CST-002)."""
+    found = await unit_costs(db, {(item_id, quantity)}, await settings.rates(db))
+    one = found.get((item_id, quantity))
+    return one.per_piece if one and one.complete else None
+
+
 def _estimate(
     made: recipes.Structure,
     offers: Mapping[uuid.UUID, Sequence[purchasing.Offer]],

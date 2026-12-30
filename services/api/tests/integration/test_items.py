@@ -471,6 +471,8 @@ async def test_ac_set_12_numbers_of_items(office):
         "routing",
         "work_center",
         "vendor",
+        "lot",
+        "write_off",
     }
     assert series["item"] == {
         "kind": "item",
@@ -523,7 +525,7 @@ def test_decimals_are_text_in_the_contract(settings):
 
 
 async def test_the_account_that_creates_companies_reads_no_items(office):
-    for table in ("unit", "item_group", "item"):
+    for table in ("unit", "item_group", "item", "location", "lot"):
         async with office.api.auth() as session:
             with pytest.raises(ProgrammingError, match="permission denied"):
                 await session.execute(text(f"SELECT * FROM mrp.{table}"))

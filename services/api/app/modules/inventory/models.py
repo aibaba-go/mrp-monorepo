@@ -1,0 +1,165 @@
+"""Locations, lots, write-offs and the stock ledger (FR-INV)."""
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKeyConstraint,
+    Index,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    case,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+from app.core.tenant_tables import TenantMixin
+from app.core.versions import VersionMixin
+
+QUANTITY = Numeric(18, 4)  # BR-GEN-001
+UNIT_COST = Numeric(18, 6)  # A-04
+VALUE = Numeric(30, 2)
+
+
+def _part_of(column: str, table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["tenant_id", column], [f"mrp.{table}.tenant_id", f"mrp.{table}.id"]
+    )
+
+
+class Location(VersionMixin, TenantMixin, Base):
+    __tablename__ = "location"
+    __table_args__ = (
+        # the number of a deleted one can be used again
+        Index(
+            "uq_location_tenant_id_code",
+            "tenant_id",
+            "code",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Lot(VersionMixin, TenantMixin, Base):
+    """Goods of one item with one source, cost and place. Its quantities change only together with
+    a row of the ledger."""
+
+    __tablename__ = "lot"
+    __table_args__ = (
+        # the item cannot change its unit while a lot counts in it
+        ForeignKeyConstraint(
+            ["tenant_id", "item_id", "unit_id"],
+            ["mrp.item.tenant_id", "mrp.item.id", "mrp.item.unit_id"],
+        ),
+        _part_of("location_id", "location"),
+        _part_of("split_from_id", "lot"),
+        UniqueConstraint("tenant_id", "code"),
+        Index("ix_lot_item_id", "tenant_id", "item_id", "received_at"),
+        Index("ix_lot_location_id", "tenant_id", "location_id"),
+        Index("ix_lot_split_from_id", "tenant_id", "split_from_id"),
+        CheckConstraint("status IN ('received', 'canceled')", name="status"),
+        CheckConstraint("source IN ('manual', 'count')", name="source"),
+        CheckConstraint("quantity >= 0", name="quantity"),
+        CheckConstraint("quantity_consumed BETWEEN 0 AND quantity", name="consumed"),  # INV-02
+        CheckConstraint("unit_cost >= 0", name="unit_cost"),
+        CheckConstraint(
+            "remaining_value >= 0 AND (remaining_value = 0 OR "
+            "(quantity_consumed < quantity AND status <> 'canceled'))",
+            name="remaining_value",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    item_id: Mapped[uuid.UUID]
+    unit_id: Mapped[uuid.UUID]
+    location_id: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    quantity_consumed: Mapped[Decimal] = mapped_column(QUANTITY)
+    unit_cost: Mapped[Decimal] = mapped_column(UNIT_COST)
+    remaining_value: Mapped[Decimal] = mapped_column(VALUE)
+    source: Mapped[str] = mapped_column(Text)
+    split_from_id: Mapped[uuid.UUID | None]
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def remaining(self) -> Decimal:
+        """BR-INV-001"""
+        if self.status == "canceled":
+            return Decimal(0)
+        return self.quantity - self.quantity_consumed
+
+
+REMAINING = case((Lot.status == "canceled", 0), else_=Lot.quantity - Lot.quantity_consumed)
+
+
+class WriteOff(TenantMixin, Base):
+    """Goods taken out for no order (BR-INV-015)."""
+
+    __tablename__ = "write_off"
+    __table_args__ = (
+        _part_of("lot_id", "lot"),
+        UniqueConstraint("tenant_id", "code"),
+        Index("ix_write_off_lot_id", "tenant_id", "lot_id"),
+        CheckConstraint(
+            "kind IN ('damaged', 'lost', 'sample', 'internal', 'count', 'other')", name="kind"
+        ),
+        CheckConstraint("status IN ('valid', 'canceled')", name="status"),
+        CheckConstraint("quantity > 0", name="quantity"),
+    )
+
+    code: Mapped[str] = mapped_column(Text)
+    lot_id: Mapped[uuid.UUID]
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    unit_cost: Mapped[Decimal] = mapped_column(UNIT_COST)  # of the lot at that time
+    value: Mapped[Decimal] = mapped_column(VALUE)
+    kind: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    written_off_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class StockMove(TenantMixin, Base):
+    """The stock ledger (BR-INV-017). Rows are only added: the backend has no right to change or
+    delete them."""
+
+    __tablename__ = "stock_move"
+    __table_args__ = (
+        _part_of("lot_id", "lot"),
+        _part_of("item_id", "item"),
+        _part_of("location_id", "location"),
+        Index("ix_stock_move_lot_id", "tenant_id", "lot_id"),
+        Index("ix_stock_move_item_id", "tenant_id", "item_id", "moved_at"),
+        Index("ix_stock_move_location_id", "tenant_id", "location_id"),
+        Index("ix_stock_move_moved_at", "tenant_id", "moved_at"),
+        CheckConstraint(
+            "reason IN ('manual', 'count', 'cancel', 'write_off', 'undo', 'relocation', "
+            "'revaluation')",
+            name="reason",
+        ),
+        CheckConstraint("(document_kind IS NULL) = (document_id IS NULL)", name="document"),
+    )
+    needs_record = False  # the use case records what it did
+
+    lot_id: Mapped[uuid.UUID]
+    item_id: Mapped[uuid.UUID]
+    location_id: Mapped[uuid.UUID]
+    moved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)  # 0: only the value changes
+    value: Mapped[Decimal] = mapped_column(VALUE)
+    reason: Mapped[str] = mapped_column(Text)
+    document_kind: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[uuid.UUID | None]
+    actor_kind: Mapped[str] = mapped_column(Text)
+    actor_name: Mapped[str | None] = mapped_column(Text)

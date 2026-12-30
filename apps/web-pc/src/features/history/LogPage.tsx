@@ -9,17 +9,17 @@ import {
   useMoment,
 } from "@mrp/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Input, Select } from "antd";
-import { useState } from "react";
+import { Select } from "antd";
 
+import { DayFilter } from "../../components/DayFilter";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
 import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, QUOTATION_LOG_FIELDS } from "../crm";
+import { STOCK_LOG_FIELDS } from "../inventory";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
-import "./LogPage.css";
 
 type Entry = components["schemas"]["LogEntry"];
 type Kind = Entry["record_kind"];
@@ -55,6 +55,9 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
+  location: { label: "location", needs: "stock:read" },
+  lot: { label: "lot", needs: "stock:read" },
+  write_off: { label: "log.kind.write_off", needs: "stock:read" },
   role: { label: "log.kind.role", needs: "roles:read" },
   account: { label: "log.kind.account", needs: "members:read" },
   company: { label: "log.kind.company", needs: "members:read" },
@@ -82,6 +85,8 @@ const FIELDS: Record<string, TextKey> = {
 /** Those that have another name in records of these kinds. */
 const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   inquiry: INQUIRY_LOG_FIELDS,
+  lot: STOCK_LOG_FIELDS,
+  write_off: { ...STOCK_LOG_FIELDS, kind: "off.kind" },
   quotation: QUOTATION_LOG_FIELDS,
   company_settings: {
     name_th: "companySettings.nameTh",
@@ -111,10 +116,11 @@ const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   inquiry: { status: "inquiry.status" },
   quotation: { status: "quotation.status", language: "customer.language" },
   interaction: { kind: "interaction.kind" },
+  lot: { status: "lot.state" },
+  write_off: { kind: "off.kind", status: "off.status" },
 };
 const MOMENTS = ["last_action", "happened_at"];
 const FILTERS = ["q", "actor", "action", "kind", "since", "until"] as const;
-
 
 /** PG-IAM-08: who did what (FR-IAM-22). */
 export function LogPage() {
@@ -176,14 +182,12 @@ export function LogPage() {
           options={kinds.map((value) => ({ value, label: t(KINDS[value].label) }))}
         />
         {(["since", "until"] as const).map((name) => (
-          <label key={name} className="log-filters__day">
-            {t(`log.${name}`)}
-            <DayField
-              key={filters[name]}
-              value={filters[name]}
-              onChosen={(day) => filter({ [name]: day })}
-            />
-          </label>
+          <DayFilter
+            key={name}
+            label={t(`log.${name}`)}
+            value={filters[name]}
+            onChosen={(day) => filter({ [name]: day })}
+          />
         ))}
       </ListFilters>
       <DataList<Entry>
@@ -201,11 +205,13 @@ export function LogPage() {
           {
             title: t("log.record"),
             render: (_, { record_kind, record_name }) =>
-              !record_name ? t(KINDS[record_kind].label) : `${t(KINDS[record_kind].label)}: ${
-                record_kind === "number_series"
-                  ? t(`numbers.${record_name}` as TextKey)
-                  : text(record_kind, "name", record_name)
-              }`,
+              !record_name
+                ? t(KINDS[record_kind].label)
+                : `${t(KINDS[record_kind].label)}: ${
+                    record_kind === "number_series"
+                      ? t(`numbers.${record_name}` as TextKey)
+                      : text(record_kind, "name", record_name)
+                  }`,
           },
           {
             title: t("log.changes"),
@@ -220,24 +226,6 @@ export function LogPage() {
         ]}
       />
     </>
-  );
-}
-
-/** Counts when the field is left or with Enter: while a year is typed, 0002 is a date as well. */
-function DayField(props: { value?: string; onChosen: (day?: string) => void }) {
-  const { value = "", onChosen } = props;
-  const [typed, setTyped] = useState(value);
-  const choose = () => typed !== value && onChosen(typed || undefined);
-  return (
-    <Input
-      type="date"
-      min="1900-01-01"
-      max="2999-12-31"
-      value={typed}
-      onChange={(event) => setTyped(event.target.value)}
-      onPressEnter={choose}
-      onBlur={choose}
-    />
   );
 }
 

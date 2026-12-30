@@ -64,7 +64,9 @@ function Upload({ kind }: { kind: ImportName }) {
   return (
     <>
       <PageHeader title={t(IMPORTS[kind].title)} />
-      <Typography.Paragraph>{t("import.rules")}</Typography.Paragraph>
+      <Typography.Paragraph>
+        {t(kind === "stock" ? "import.rules.stock" : "import.rules")}
+      </Typography.Paragraph>
       {kind === "boms" && <Typography.Paragraph>{t("import.rules.boms")}</Typography.Paragraph>}
       <Space direction="vertical" size={16}>
         <Button loading={template.pending} onClick={() => void template.run()}>
@@ -283,13 +285,13 @@ function Mapping(props: {
           </tbody>
         </table>
       </div>
-      {kind === "items" && (
+      {(kind === "items" || kind === "stock") && (
         <Checkbox
           checked={missing}
           disabled={busy}
           onChange={(event) => setMissing(event.target.checked)}
         >
-          {t("import.createMissing")}
+          {t(kind === "stock" ? "import.createMissing.locations" : "import.createMissing")}
         </Checkbox>
       )}
       {lacking.length > 0 && (

@@ -19,7 +19,11 @@ Db = Annotated[Any, Depends(database)]
 # Which of them is needed depends on the kind; the service looks at that.
 Importer = Annotated[
     Access,
-    Depends(requires_any("items:create", "vendors:create", "customers:create", "boms:create")),
+    Depends(
+        requires_any(
+            "items:create", "vendors:create", "customers:create", "boms:create", "stock:create"
+        )
+    ),
 ]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 _FILE: dict[int | str, dict[str, Any]] = {200: {"content": {XLSX: {}}, "description": "A table"}}

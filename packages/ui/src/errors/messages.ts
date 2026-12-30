@@ -31,8 +31,10 @@ export const errorCatalog: Catalog<MessageKey> = {
       "The currency cannot change: there are purchase terms with prices in it.",
     "error.email_unavailable": "This system cannot send email at the moment.",
     "error.file_empty": "There is nothing in this file below the titles.",
-    "error.file_too_large": "This file is too large. Split it, or remove pictures and other sheets.",
-    "error.file_unreadable": "This is not an Excel file (.xlsx) or CSV file. Save it as one of them.",
+    "error.file_too_large":
+      "This file is too large. Split it, or remove pictures and other sheets.",
+    "error.file_unreadable":
+      "This is not an Excel file (.xlsx) or CSV file. Save it as one of them.",
     "error.forbidden": "Your role does not allow this.",
     "error.http": "The server did not accept this request.",
     "error.in_future": "This is in the future.",
@@ -40,12 +42,17 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.in_use": "This is still in use: {users}.",
     "error.in_use_by_deleted":
       "Deleted items still have this, and could not be restored without it: {users}.",
+    "error.insufficient_stock": "Only {left} are left in this lot.",
     "error.internal": "Something went wrong on the server.",
     "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
+    "error.item_is_draft": "This item is a draft. Activate it first.",
     "error.item_not_draft": "An active item cannot become a draft again.",
+    "error.item_not_stocked": "This item is not kept in stock.",
     "error.last_administrator": "A company needs at least one active administrator.",
     "error.line_twice": "The same is in line {line} already.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
+    "error.lot_in_use":
+      "Something was taken out of this lot already. Count the stock, or write goods off.",
     "error.method_not_allowed": "The server did not accept this request.",
     "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",
     "error.name_taken": "This name is already in use.",
@@ -69,16 +76,20 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",
     "error.password.same_as_name": "The password must differ from your email and company name.",
-    "error.pdf_unavailable": "PDF files cannot be made here. This computer has not the software for it.",
+    "error.pdf_unavailable":
+      "PDF files cannot be made here. This computer has not the software for it.",
     "error.prices_missing": "Something has no price yet, or there is nothing to offer.",
     "error.quantity_twice": "Each quantity can only be there once.",
     "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
     "error.role_in_use":
       "Members or open invitations still use this role. Give them another role first.",
+    "error.same_location": "The goods are there already.",
     "error.same_name": "There is already {record}. It will be added once more.",
     "error.several": "There are several of “{value}”. Use the number.",
     "error.sign_in_first": "Sign in to your account first.",
+    "error.stock_changed":
+      "The stock has changed meanwhile: now {on_hand} are there. Check your count.",
     "error.submission_required": "This page is out of date. Reload it, then try again.",
     "error.submission_reused": "This was already sent with other content. Reload the page.",
     "error.tax_id_check_digit":
@@ -101,7 +112,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.visit_link_invalid":
       "This link has been used already or is too old. Enter the company again from the platform administration.",
     "error.wrong_password": "This is not your current password.",
-    "error.wrong_status": "This is not possible any more, or not yet. Reload the page to see the present state.",
+    "error.wrong_status":
+      "This is not possible any more, or not yet. Reload the page to see the present state.",
   },
   th: {},
   zh: {},

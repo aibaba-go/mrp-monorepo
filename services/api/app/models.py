@@ -9,6 +9,7 @@ import app.core.tenant_tables  # noqa: F401
 import app.modules.crm.models  # noqa: F401
 import app.modules.identity.models  # noqa: F401
 import app.modules.imports.models  # noqa: F401
+import app.modules.inventory.models  # noqa: F401
 import app.modules.items.models  # noqa: F401
 import app.modules.platform.models  # noqa: F401
 import app.modules.purchasing.models  # noqa: F401

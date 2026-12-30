@@ -17,6 +17,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging_setup import configure_logging
 from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
+from app.modules.costing import service as costing
 from app.modules.costing.router import router as costing_router
 from app.modules.crm import service as crm
 from app.modules.crm.importing import CUSTOMERS
@@ -26,6 +27,9 @@ from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
 from app.modules.imports.router import router as imports_router
+from app.modules.inventory import service as inventory
+from app.modules.inventory.importing import STOCK
+from app.modules.inventory.router import router as inventory_router
 from app.modules.items import service as items
 from app.modules.items.importing import ITEMS
 from app.modules.items.router import router as items_router
@@ -52,6 +56,11 @@ async def _find_access(auth: Any, principal: Principal, tenant_id: uuid.UUID) ->
     if principal.visited_company is not None:
         return platform.access_of_visitor(principal, tenant_id)
     return await accounts.find_access(auth, principal.user_id, tenant_id)
+
+
+async def _set_up_company(db: Any, tenant_id: uuid.UUID) -> None:
+    await items.set_up_company(db, tenant_id)
+    await inventory.set_up_company(db, tenant_id)
 
 
 async def _end_session(auth: Any, token: str) -> None:
@@ -95,10 +104,13 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.draining = False
     app.state.mailer = mailer_from(settings)
-    app.state.set_up_company = items.set_up_company
+    app.state.set_up_company = _set_up_company
     items.ask_before_deleting("recipes", recipes.users_of_item)
     items.ask_before_deleting("purchasing", purchasing.users_of_item)
-    for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS):
+    items.ask_before_deleting("inventory", inventory.lots_of_item)
+    items.ask_before_not_stocking(inventory.lots_of_item)
+    inventory.estimate_with(costing.usual_cost)
+    for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)
     items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
     register_error_handlers(app)
@@ -115,6 +127,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(recipes_router)
     app.include_router(purchasing_router)
     app.include_router(costing_router)
+    app.include_router(inventory_router)
     app.include_router(crm_router)
     app.include_router(imports_router)
     app.include_router(quotations_router)

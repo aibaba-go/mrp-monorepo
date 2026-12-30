@@ -47,6 +47,14 @@ def ask_before_deleting(
         _users_of_unit[module] = users_of_unit
 
 
+# Of the module that keeps goods: names those of an item that are there.
+_goods_of: list[UsersOf] = []
+
+
+def ask_before_not_stocking(goods_of: UsersOf) -> None:
+    _goods_of[:] = [goods_of]
+
+
 # Other modules may join `Item` and `Unit` in their lists. All else goes through functions here.
 
 FIRST_UNITS = ("pcs", "kg", "l", "m2")
@@ -260,6 +268,10 @@ async def update_item(
             item, before = view.item, _state(view)
             if not may_become(item.state, values.get("state", item.state)):
                 raise AppError(409, "item_not_draft", "error.item_not_draft", ["state"])
+            if item.is_stocked and values.get("is_stocked") is False:
+                # The row is locked: nothing comes into stock meanwhile.
+                if goods := [name for of in _goods_of for name in await of(db, item_id)]:
+                    raise in_use(goods)
             present = {name: getattr(item, name) for name in _FIELDS}
             for name, value in _settled(present | values, values).items():
                 setattr(item, name, value)
