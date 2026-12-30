@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: FR-COM-15 导入文件
-系统 SHALL 能导入 `.xlsx` 与 CSV 文件，内容为物料、供应商、采购条款、客户或 BOM 之一。系统 SHALL 按标题自动对应各列，用户 SHALL 可以修改；必需的列没有对应时 SHALL NOT 能继续。文件 SHALL 最大 5 MB、3000 行、60 列。每个单元格 SHALL 遵守在页面上输入时的同样规则。
+系统 SHALL 能导入 `.xlsx` 与 CSV 文件，内容为物料、供应商、采购条款、客户、BOM 或库存之一。系统 SHALL 按标题自动对应各列，用户 SHALL 可以修改；必需的列没有对应时 SHALL NOT 能继续。文件 SHALL 最大 5 MB、3000 行、60 列。每个单元格 SHALL 遵守在页面上输入时的同样规则。
 
 #### Scenario: AC-COM-41 自动对应各列
 - **GIVEN** 标题为 `Name`、`Group`、`Unit`、`Selling price` 的物料文件

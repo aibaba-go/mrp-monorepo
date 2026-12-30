@@ -73,6 +73,10 @@ async def test_ac_iam_27_my_companies(api):
     assert "members:delete" in companies[0]["permissions"]
     assert companies[1]["permissions"] == [
         "boms:read",
+        "customer_orders:create",
+        "customer_orders:delete",
+        "customer_orders:read",
+        "customer_orders:update",
         "customers:create",
         "customers:delete",
         "customers:read",

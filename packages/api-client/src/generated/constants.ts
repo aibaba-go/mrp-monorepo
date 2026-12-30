@@ -33,7 +33,9 @@ export const MESSAGE_KEYS = [
   "error.invalid_credentials",
   "error.item_is_draft",
   "error.item_not_draft",
+  "error.item_not_sellable",
   "error.item_not_stocked",
+  "error.items_are_drafts",
   "error.last_administrator",
   "error.line_twice",
   "error.link_invalid",
@@ -60,6 +62,7 @@ export const MESSAGE_KEYS = [
   "error.pdf_unavailable",
   "error.prices_missing",
   "error.quantity_twice",
+  "error.quotation_not_accepted",
   "error.reason_required",
   "error.record_deleted",
   "error.role_in_use",
@@ -98,6 +101,12 @@ export const RESOURCES = {
   "costs": [
     "read",
     "update"
+  ],
+  "customer_orders": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ],
   "customers": [
     "read",

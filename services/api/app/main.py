@@ -21,6 +21,7 @@ from app.modules.costing import service as costing
 from app.modules.costing.router import router as costing_router
 from app.modules.crm import service as crm
 from app.modules.crm.importing import CUSTOMERS
+from app.modules.crm.order_router import router as orders_router
 from app.modules.crm.quotation_router import router as quotations_router
 from app.modules.crm.router import router as crm_router
 from app.modules.history.router import router as history_router
@@ -131,6 +132,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(crm_router)
     app.include_router(imports_router)
     app.include_router(quotations_router)
+    app.include_router(orders_router)
     return app
 
 

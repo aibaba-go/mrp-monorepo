@@ -21,7 +21,7 @@ from app.core.access import not_found
 from app.core.action_log import changed, record
 from app.core.clock import ZONE, local_today, utcnow
 from app.core.db import broken_constraint
-from app.core.errors import AppError, uses_deleted, wrong
+from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -30,12 +30,13 @@ from app.core.versions import check_version
 from app.domain import sales
 from app.integrations import pdf
 from app.modules.costing import service as costing
-from app.modules.crm import inquiries, repository
+from app.modules.crm import inquiries, order_repository, repository
 from app.modules.crm import quotation_document as paper
 from app.modules.crm.managers import check_manager
 from app.modules.crm.models import (
     Customer,
     CustomerAddress,
+    CustomerOrder,
     Inquiry,
     Quotation,
     QuotationLine,
@@ -282,7 +283,7 @@ async def _settled_lines(
     db: AsyncSession, lines: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     """Checked and as they are stored; nobody deletes the items until the end."""
-    held = await _hold_items(db, [line["item_id"] for line in lines])
+    held = await hold_items(db, [line["item_id"] for line in lines])
     settled: list[dict[str, Any]] = []
     for line in lines:
         prices = sorted(line["prices"], key=lambda one: one["quantity"])
@@ -296,7 +297,8 @@ async def _settled_lines(
     return settled
 
 
-async def _hold_items(db: AsyncSession, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, Item]:
+async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, Item]:
+    """Those of some lines; nobody deletes them until the end of the transaction."""
     wanted = {one for one in ids if one is not None}
     held = await items.hold_items(db, wanted) if wanted else {}
     if len(held) < len(wanted):
@@ -346,7 +348,7 @@ async def create(
             await check_manager(db, manager_id)
             lines: list[dict[str, Any]] = []
             if asked:
-                held = await _hold_items(db, [one.line.item_id for one in asked.lines])
+                held = await hold_items(db, [one.line.item_id for one in asked.lines])
                 inquiry = await inquiries.hold(db, asked.inquiry.id)
                 if inquiry.deleted_at is not None:
                     raise AppError(409, "record_deleted", "error.record_deleted")
@@ -368,13 +370,8 @@ async def create(
                 quotation_id=quotation.id,
                 number=1,
                 status="draft",
-                currency=customer.currency,
-                language=customer.language,
-                tax_rate=defaults.tax_rate if customer.country == "TH" else Decimal(0),
-                discount=customer.discount or Decimal(0),
+                **terms_for(customer, defaults.tax_rate),
                 valid_until=local_today() + timedelta(days=defaults.quotation_days),
-                payment_days=customer.payment_days,
-                payment_from=customer.payment_from,
                 contact_name=asked.inquiry.contact_name if asked else None,
             )
             db.add(version)
@@ -386,6 +383,18 @@ async def create(
             return view
     except IntegrityError as error:
         raise _refusal(error) from None
+
+
+def terms_for(customer: Customer, tax_rate: Decimal) -> dict[str, Any]:
+    """What a quotation and an order for this customer begin with (FR-INQ-08)."""
+    return {
+        "currency": customer.currency,
+        "language": customer.language,
+        "tax_rate": tax_rate if customer.country == "TH" else Decimal(0),
+        "discount": customer.discount or Decimal(0),
+        "payment_days": customer.payment_days,
+        "payment_from": customer.payment_from,
+    }
 
 
 def _offered(
@@ -544,12 +553,12 @@ async def _kept(db: AsyncSession, view: QuotationView) -> dict[str, Any]:
             "other_name": customer.other_name,
             "tax_id": customer.tax_id,
             "branch_code": customer.branch_code,
-            "address": _address(chosen) if chosen else None,
+            "address": address_text(chosen) if chosen else None,
         },
     }
 
 
-def _address(address: CustomerAddress) -> str:
+def address_text(address: CustomerAddress) -> str:
     """In up to five lines."""
     places = (address.district, " ".join(filter(None, [address.province, address.postcode])))
     country = address.country if address.country != "TH" else None
@@ -649,6 +658,9 @@ async def reopen(database: Database, quotation_id: uuid.UUID, version: int) -> Q
     """The customer has changed their mind, or it was a mistake."""
     async with database.begin() as db:
         view = await _open(db, quotation_id, version, "accepted", "rejected")
+        made = (*order_repository.ALIVE, CustomerOrder.quotation_id == quotation_id)
+        if orders := await order_repository.orders_where(db, *made):
+            raise in_use([f"{order.code} {customer.name}" for order, customer in orders])
         before = _in_words(view)
         if (
             view.current.version.status == "accepted"
@@ -668,7 +680,7 @@ async def new_version(database: Database, quotation_id: uuid.UUID, version: int)
     """A draft that begins with what was sent."""
     async with database.begin() as db:
         # before the quotation, as everywhere
-        await _hold_items(
+        await hold_items(
             db, [one.line.item_id for one in (await _view(db, quotation_id)).current.lines]
         )
         view = await _open(db, quotation_id, version, "sent", "rejected")
@@ -725,6 +737,13 @@ async def restore(database: Database, quotation_id: uuid.UUID, version: int) -> 
         view.quotation.deleted_at = None
         await record(db, "restore", "quotation", quotation_id, _label(view.quotation))
         return view
+
+
+# ---- for customer orders, in their transaction
+
+
+async def view(db: AsyncSession, quotation_id: uuid.UUID, *, lock: bool = False) -> QuotationView:
+    return await _view(db, quotation_id, lock=lock)
 
 
 # ---- sums and costs of what is being typed

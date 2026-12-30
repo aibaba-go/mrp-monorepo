@@ -1829,6 +1829,827 @@
         "title": "CustomerInList",
         "type": "object"
       },
+      "CustomerOrderChange": {
+        "description": "Only the fields that change; `lines` are all of them.",
+        "properties": {
+          "code": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "currency": {
+            "enum": [
+              "THB",
+              "USD",
+              "EUR",
+              "CNY",
+              "JPY",
+              "SGD",
+              "MYR",
+              "HKD",
+              "GBP",
+              "AUD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_reference": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Reference"
+          },
+          "deliver_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliver On"
+          },
+          "delivery_terms": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Terms"
+          },
+          "discount": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "language": {
+            "enum": [
+              "th",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderLineIn"
+            },
+            "maxItems": 100,
+            "title": "Lines",
+            "type": "array"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "payment_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Days"
+          },
+          "payment_from": {
+            "enum": [
+              "invoice_date",
+              "end_of_month"
+            ],
+            "title": "Payment From",
+            "type": "string"
+          },
+          "shipping_address": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Address"
+          },
+          "tax_rate": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Tax Rate",
+            "type": "string"
+          }
+        },
+        "title": "CustomerOrderChange",
+        "type": "object"
+      },
+      "CustomerOrderDetails": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "currency": {
+            "enum": [
+              "THB",
+              "USD",
+              "EUR",
+              "CNY",
+              "JPY",
+              "SGD",
+              "MYR",
+              "HKD",
+              "GBP",
+              "AUD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Reference"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "deliver_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliver On"
+          },
+          "delivery_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Terms"
+          },
+          "discount": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "is_overdue": {
+            "title": "Is Overdue",
+            "type": "boolean"
+          },
+          "language": {
+            "enum": [
+              "th",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOrderLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
+          },
+          "manager_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "payment_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Days"
+          },
+          "payment_from": {
+            "enum": [
+              "invoice_date",
+              "end_of_month"
+            ],
+            "title": "Payment From",
+            "type": "string"
+          },
+          "quotation_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quotation Code"
+          },
+          "quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quotation Id"
+          },
+          "quotation_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the quotation",
+            "title": "Quotation Number"
+          },
+          "shipping_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Address"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tax_rate": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Tax Rate",
+            "type": "string"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotationTotals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not while a price is missing, or for who may not see prices"
+          },
+          "version": {
+            "description": "Send it back as If-Match with a change",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "customer_id",
+          "customer_code",
+          "customer_name",
+          "customer_reference",
+          "quotation_id",
+          "quotation_code",
+          "quotation_number",
+          "status",
+          "is_overdue",
+          "confirmed_at",
+          "manager_id",
+          "manager_name",
+          "contact_name",
+          "currency",
+          "language",
+          "tax_rate",
+          "discount",
+          "deliver_on",
+          "delivery_terms",
+          "shipping_address",
+          "payment_days",
+          "payment_from",
+          "notes",
+          "internal_notes",
+          "lines",
+          "deleted",
+          "version"
+        ],
+        "title": "CustomerOrderDetails",
+        "type": "object"
+      },
+      "CustomerOrderInList": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "THB",
+              "USD",
+              "EUR",
+              "CNY",
+              "JPY",
+              "SGD",
+              "MYR",
+              "HKD",
+              "GBP",
+              "AUD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Reference"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "deliver_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliver On"
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for those who may see prices",
+            "title": "Gross"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_overdue": {
+            "title": "Is Overdue",
+            "type": "boolean"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
+          },
+          "manager_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Name"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "customer_id",
+          "customer_name",
+          "customer_reference",
+          "status",
+          "deliver_on",
+          "is_overdue",
+          "currency",
+          "manager_id",
+          "manager_name",
+          "deleted"
+        ],
+        "title": "CustomerOrderInList",
+        "type": "object"
+      },
+      "CustomerOrderLine": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bom_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bom Code"
+          },
+          "bom_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bom Id"
+          },
+          "bom_is_current": {
+            "description": "False: the BOM has changed since, or was deleted",
+            "title": "Bom Is Current",
+            "type": "boolean"
+          },
+          "bom_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the BOM, since the order was confirmed",
+            "title": "Bom Revision"
+          },
+          "deliver_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliver On"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "discount": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Code"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "item_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Source"
+          },
+          "item_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item State"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for those who may see prices",
+            "title": "Price"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "item_id",
+          "item_code",
+          "item_name",
+          "item_state",
+          "item_source",
+          "unit_id",
+          "unit_name",
+          "quantity",
+          "discount",
+          "deliver_on",
+          "bom_id",
+          "bom_code",
+          "bom_revision",
+          "bom_is_current"
+        ],
+        "title": "CustomerOrderLine",
+        "type": "object"
+      },
       "Estimate": {
         "description": "In the currency of the company.",
         "properties": {
@@ -3611,45 +4432,6 @@
         "title": "LineIn",
         "type": "object"
       },
-      "LineToCalculate": {
-        "properties": {
-          "discount": {
-            "default": "0",
-            "examples": [
-              "12.5"
-            ],
-            "pattern": "^[0-9]+(\\.[0-9]+)?$",
-            "title": "Discount",
-            "type": "string"
-          },
-          "item_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Item Id"
-          },
-          "prices": {
-            "items": {
-              "$ref": "#/components/schemas/QuotationPriceIn"
-            },
-            "maxItems": 5,
-            "minItems": 1,
-            "title": "Prices",
-            "type": "array"
-          }
-        },
-        "required": [
-          "prices"
-        ],
-        "title": "LineToCalculate",
-        "type": "object"
-      },
       "LiveResponse": {
         "properties": {
           "status": {
@@ -4759,6 +5541,51 @@
           "name"
         ],
         "title": "NewCustomer",
+        "type": "object"
+      },
+      "NewCustomerOrder": {
+        "description": "One of the three; all else comes from there and can be changed then.",
+        "properties": {
+          "copy_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another order",
+            "title": "Copy Of Id"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An accepted one",
+            "title": "Quotation Id"
+          }
+        },
+        "title": "NewCustomerOrder",
         "type": "object"
       },
       "NewGroup": {
@@ -6315,6 +7142,197 @@
         "title": "OperatorSignInRequest",
         "type": "object"
       },
+      "OrderCalculation": {
+        "properties": {
+          "amounts": {
+            "items": {
+              "anyOf": [
+                {
+                  "examples": [
+                    "12.5"
+                  ],
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotationTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amounts",
+          "totals"
+        ],
+        "title": "OrderCalculation",
+        "type": "object"
+      },
+      "OrderLineIn": {
+        "properties": {
+          "deliver_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: that of the order",
+            "title": "Deliver On"
+          },
+          "description": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "discount": {
+            "default": "0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a line that is there already",
+            "title": "Id"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed before it is confirmed",
+            "title": "Price"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed without an item, which has its own",
+            "title": "Unit Id"
+          }
+        },
+        "required": [
+          "quantity",
+          "description"
+        ],
+        "title": "OrderLineIn",
+        "type": "object"
+      },
+      "OrderToCalculate": {
+        "properties": {
+          "currency": {
+            "enum": [
+              "THB",
+              "USD",
+              "EUR",
+              "CNY",
+              "JPY",
+              "SGD",
+              "MYR",
+              "HKD",
+              "GBP",
+              "AUD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "discount": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__crm__order_router__LineToCalculate"
+            },
+            "maxItems": 100,
+            "title": "Lines",
+            "type": "array"
+          },
+          "tax_rate": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Tax Rate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "discount",
+          "tax_rate",
+          "lines"
+        ],
+        "title": "OrderToCalculate",
+        "type": "object"
+      },
       "Page_ContactInList_": {
         "properties": {
           "items": {
@@ -6385,6 +7403,42 @@
           "more"
         ],
         "title": "Page[CustomerInList]",
+        "type": "object"
+      },
+      "Page_CustomerOrderInList_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOrderInList"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "more"
+        ],
+        "title": "Page[CustomerOrderInList]",
         "type": "object"
       },
       "Page_ImportRow_": {
@@ -8346,7 +9400,7 @@
           },
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/LineToCalculate"
+              "$ref": "#/components/schemas/app__modules__crm__quotation_router__LineToCalculate"
             },
             "maxItems": 100,
             "title": "Lines",
@@ -8597,6 +9651,7 @@
           "company",
           "company_settings",
           "customer",
+          "customer_order",
           "exchange_rate",
           "inquiry",
           "interaction",
@@ -10821,6 +11876,87 @@
         ],
         "title": "WriteOffDetails",
         "type": "object"
+      },
+      "app__modules__crm__order_router__LineToCalculate": {
+        "properties": {
+          "discount": {
+            "default": "0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed before it is confirmed",
+            "title": "Price"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "title": "LineToCalculate",
+        "type": "object"
+      },
+      "app__modules__crm__quotation_router__LineToCalculate": {
+        "properties": {
+          "discount": {
+            "default": "0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/QuotationPriceIn"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Prices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prices"
+        ],
+        "title": "LineToCalculate",
+        "type": "object"
       }
     }
   },
@@ -12802,6 +13938,921 @@
         "summary": "List Managers",
         "tags": [
           "crm"
+        ]
+      }
+    },
+    "/api/v1/customer-orders": {
+      "get": {
+        "operationId": "listCustomerOrders",
+        "parameters": [
+          {
+            "description": "Left out: all but the canceled ones",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "confirmed",
+                    "canceled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Left out: all but the canceled ones",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "manager_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Manager Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customer_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quotation_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quotation Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Deleted",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "-name: descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "-name: descending",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "BR-GEN-012",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "BR-GEN-012",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CustomerOrderInList_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "customer-orders"
+        ]
+      },
+      "post": {
+        "operationId": "createCustomerOrder",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCustomerOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Order",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/calculate": {
+      "post": {
+        "description": "What the content of an order comes to, without saving it.",
+        "operationId": "calculateCustomerOrder",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderToCalculate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCalculation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calculate",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}": {
+      "delete": {
+        "operationId": "deleteCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Order",
+        "tags": [
+          "customer-orders"
+        ]
+      },
+      "get": {
+        "operationId": "getCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Order",
+        "tags": [
+          "customer-orders"
+        ]
+      },
+      "patch": {
+        "operationId": "updateCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerOrderChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Order",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/cancel": {
+      "post": {
+        "description": "A confirmed one, for good.",
+        "operationId": "cancelCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/confirm": {
+      "post": {
+        "description": "From now on each line has its BOM and the version of it.",
+        "operationId": "confirmCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/current-boms": {
+      "post": {
+        "operationId": "useCurrentBomsOfCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Current Boms",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/reopen": {
+      "post": {
+        "description": "Back to a draft.",
+        "operationId": "reopenCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/restore": {
+      "post": {
+        "operationId": "restoreCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Order",
+        "tags": [
+          "customer-orders"
         ]
       }
     },
@@ -21906,7 +23957,9 @@
     "error.invalid_credentials",
     "error.item_is_draft",
     "error.item_not_draft",
+    "error.item_not_sellable",
     "error.item_not_stocked",
+    "error.items_are_drafts",
     "error.last_administrator",
     "error.line_twice",
     "error.link_invalid",
@@ -21933,6 +23986,7 @@
     "error.pdf_unavailable",
     "error.prices_missing",
     "error.quantity_twice",
+    "error.quotation_not_accepted",
     "error.reason_required",
     "error.record_deleted",
     "error.role_in_use",
@@ -21971,6 +24025,12 @@
     "costs": [
       "read",
       "update"
+    ],
+    "customer_orders": [
+      "read",
+      "create",
+      "update",
+      "delete"
     ],
     "customers": [
       "read",

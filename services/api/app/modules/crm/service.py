@@ -24,7 +24,7 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.parties import CONTACT_FIELDS, settled_tax
 from app.core.versions import check_version
-from app.modules.crm import inquiries, quotations, repository
+from app.modules.crm import inquiries, orders, quotations, repository
 from app.modules.crm.managers import check_manager
 from app.modules.crm.models import Customer, CustomerAddress, CustomerContact, Interaction
 from app.modules.identity import service as identity
@@ -278,7 +278,8 @@ async def delete_customer(database: Database, customer_id: uuid.UUID, version: i
     async with database.begin() as db:
         customer = (await _changeable(db, customer_id, version)).customer
         users = await inquiries.users_of_customer(db, customer_id)
-        if users := users + await quotations.users_of_customer(db, customer_id):
+        users += await quotations.users_of_customer(db, customer_id)
+        if users := users + await orders.users_of_customer(db, customer_id):
             raise in_use(users)
         customer.deleted_at = func.now()
         await record(db, "delete", "customer", customer_id, _label(customer))
@@ -446,11 +447,13 @@ async def delete_interaction(
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """For the items, which must not disappear below us."""
     users = await inquiries.users_of_item(db, item_id)
-    return users + await quotations.users_of_item(db, item_id)
+    users += await quotations.users_of_item(db, item_id)
+    return users + await orders.users_of_item(db, item_id)
 
 
 async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
     """(present, deleted) records about something that is no item yet."""
     asked, asked_deleted = await inquiries.users_of_unit(db, unit_id)
     offered, offered_deleted = await quotations.users_of_unit(db, unit_id)
-    return asked + offered, asked_deleted + offered_deleted
+    ordered, ordered_deleted = await orders.users_of_unit(db, unit_id)
+    return asked + offered + ordered, asked_deleted + offered_deleted + ordered_deleted

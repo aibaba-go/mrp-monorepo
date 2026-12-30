@@ -15,7 +15,7 @@ import { DayFilter } from "../../components/DayFilter";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { permissionName, roleName } from "../identity";
-import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, QUOTATION_LOG_FIELDS } from "../crm";
+import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, ORDER_LOG_FIELDS, QUOTATION_LOG_FIELDS } from "../crm";
 import { STOCK_LOG_FIELDS } from "../inventory";
 import { ITEM_FIELDS } from "../items";
 import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
@@ -45,6 +45,7 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   customer: { label: "customer", needs: "customers:read" },
   inquiry: { label: "inquiry", needs: "inquiries:read" },
   quotation: { label: "quotation", needs: "quotations:read" },
+  customer_order: { label: "order", needs: "customer_orders:read" },
   company_settings: { label: "companySettings", needs: "settings:read" },
   interaction: { label: "interactions", needs: "customers:read" },
   bom: { label: "log.kind.bom", needs: "boms:read" },
@@ -88,6 +89,7 @@ const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   lot: STOCK_LOG_FIELDS,
   write_off: { ...STOCK_LOG_FIELDS, kind: "off.kind" },
   quotation: QUOTATION_LOG_FIELDS,
+  customer_order: ORDER_LOG_FIELDS,
   company_settings: {
     name_th: "companySettings.nameTh",
     name_en: "companySettings.nameEn",
@@ -115,6 +117,7 @@ const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   customer: { status: "customer.status", language: "customer.language" },
   inquiry: { status: "inquiry.status" },
   quotation: { status: "quotation.status", language: "customer.language" },
+  customer_order: { status: "order.status", language: "customer.language" },
   interaction: { kind: "interaction.kind" },
   lot: { status: "lot.state" },
   write_off: { kind: "off.kind", status: "off.status" },

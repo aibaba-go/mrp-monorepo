@@ -265,6 +265,12 @@ async def parts_of_products(
     return (await db.execute(statement)).all()
 
 
+async def boms_by_id(db: AsyncSession, ids: Collection[uuid.UUID]) -> Sequence[Bom]:
+    if not ids:
+        return ()
+    return (await db.execute(select(Bom).where(Bom.id.in_(ids)))).scalars().all()
+
+
 async def first_boms(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Bom]:
     """By product: its first BOM by number (BR-MFG-006)."""
     statement = (

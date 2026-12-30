@@ -125,6 +125,23 @@ def _used(operation: Operation, center: WorkCenter) -> UsedOperation:
     )
 
 
+@dataclass(frozen=True)
+class BomInUse:
+    """A BOM that somebody has written down with a version of it."""
+
+    code: str
+    revision: int  # the present one
+    deleted: bool
+
+
+async def boms_in_use(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, BomInUse]:
+    """Also deleted ones."""
+    return {
+        bom.id: BomInUse(bom.code, bom.revision, bom.deleted_at is not None)
+        for bom in await repository.boms_by_id(db, ids)
+    }
+
+
 async def first_boms(
     db: AsyncSession, item_ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, tuple[uuid.UUID, int]]:

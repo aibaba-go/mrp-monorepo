@@ -44,7 +44,15 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   /** Not to be changed at present, whoever asks. */
   locked?: (record: R) => boolean;
   /** The beginning of its query keys and of the addresses of its pages. */
-  list: "items" | "customers" | "inquiries" | "quotations" | "vendors" | "boms" | "routings";
+  list:
+    | "items"
+    | "customers"
+    | "inquiries"
+    | "quotations"
+    | "customer-orders"
+    | "vendors"
+    | "boms"
+    | "routings";
   /** The beginnings of other query keys whose answers depend on the record. */
   dependents?: string[];
   /** Said after a save. */
@@ -58,6 +66,8 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
   };
 }) {
   const { valuesOf, clean, list, requests } = options;
+  /** What its permissions are called. */
+  const resource = list.replaceAll("-", "_");
   const { can, key, path } = useCompany();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -185,10 +195,10 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
       orConflict,
       show,
     },
-    ...{ dialog, open, close, list, valuesOf },
+    ...{ dialog, open, close, resource, valuesOf },
     refreshed,
     unsavedDialog: unsaved.dialog,
-    editable: base ? !base.deleted && !options.locked?.(base) && can(`${list}:update`) : true,
+    editable: base ? !base.deleted && !options.locked?.(base) && can(`${resource}:update`) : true,
     noticeChange: () => setChanged(!base || Object.keys(editedSince(valuesOf(base))).length > 0),
   };
 }

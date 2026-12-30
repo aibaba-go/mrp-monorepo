@@ -21,10 +21,12 @@ export function RecordPage<
 >(props: {
   editor: RecordEditor<R, V>;
   /** The beginning of its texts: "item.new", "item.save" … */
-  texts: "item" | "customer" | "inquiry" | "quotation" | "vendor" | "bom" | "routing";
+  texts: "item" | "customer" | "inquiry" | "quotation" | "order" | "vendor" | "bom" | "routing";
   /** Where it may have no name of its own. */
   nameOf?: (record: R) => string;
   tag?: ReactNode;
+  /** Where the permission alone does not say it. */
+  mayDelete?: boolean;
   /** Before "Delete". */
   actions?: ReactNode;
   /** Name and value of a field, for when somebody else has saved the record meanwhile. */
@@ -37,6 +39,7 @@ export function RecordPage<
   const { base, dialog, close, editable } = editor;
   const t = useT();
   const { can } = useCompany();
+  const mayDelete = props.mayDelete ?? can(`${editor.resource}:delete`);
   const name = base ? (props.nameOf?.(base) ?? base.name ?? "") : "";
 
   const differences = (theirs: R, mine: Record<string, unknown>): Difference[] => {
@@ -68,7 +71,7 @@ export function RecordPage<
           !base.deleted && (
             <Space wrap>
               {props.actions}
-              {can(`${editor.list}:delete`) && (
+              {mayDelete && (
                 <Button danger onClick={() => editor.open({ kind: "delete" })}>
                   {t(`${texts}.delete`)}
                 </Button>
@@ -83,7 +86,7 @@ export function RecordPage<
           showIcon
           message={t(`${texts}.deleted`)}
           action={
-            can(`${editor.list}:delete`) && (
+            mayDelete && (
               <Button
                 size="small"
                 loading={editor.restore.pending}

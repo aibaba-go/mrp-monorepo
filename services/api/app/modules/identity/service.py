@@ -43,6 +43,7 @@ _QUOTATIONS = [
     "quotations:read",
     "quotations:update",
 ]
+_ORDERS = [f"customer_orders:{action}" for action in ("create", "delete", "read", "update")]
 _STOCK = ["stock:create", "stock:delete", "stock:read", "stock:update"]
 _RECIPES = [
     f"{resource}:{action}"
@@ -60,6 +61,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_CUSTOMERS,
         *_INQUIRIES,
         *_QUOTATIONS,
+        *_ORDERS,
         *_RECIPES,
         *_VENDORS,
         *_COSTS,
@@ -72,12 +74,14 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_CUSTOMERS,
         *_INQUIRIES,
         *_QUOTATIONS,
+        *_ORDERS,
         "boms:read",
         "stock:read",
     ],
     "engineering": [
         *_ITEMS,
         *_RECIPES,
+        "customer_orders:read",
         "customers:read",
         "inquiries:read",
         "inquiries:update",
@@ -88,6 +92,7 @@ PRESET_ROLES: dict[str, list[str]] = {
     "planning": [
         *_ITEMS,
         *_RECIPES,
+        "customer_orders:read",
         "customers:read",
         "inquiries:read",
         "vendors:read",
@@ -100,17 +105,26 @@ PRESET_ROLES: dict[str, list[str]] = {
         "items:read",
         "items:update",
         "boms:read",
+        "customer_orders:read",
         *_VENDORS,
         *_COSTS,
         "stock:read",
     ],
-    "warehouse": ["items:read", "boms:read", "customers:read", "vendors:read", *_STOCK],
+    "warehouse": [
+        "items:read",
+        "boms:read",
+        "customer_orders:read",
+        "customers:read",
+        "vendors:read",
+        *_STOCK,
+    ],
     "viewer": [
         *_SEE_MEMBERS,
         "items:read",
         "boms:read",
         "routings:read",
         "work_centers:read",
+        "customer_orders:read",
         "customers:read",
         "inquiries:read",
         "vendors:read",

@@ -34,6 +34,7 @@ import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
 import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
+import { OrdersOf } from "./OrderPages";
 import { readCustomer, useManagers } from "./queries";
 import { PdfButton } from "./PdfButton";
 import { QuotationContent, QuotationStatusTag, QuotationTotals } from "./QuotationContent";
@@ -225,6 +226,7 @@ export function QuotationEditor(props: { quotation: Quotation }) {
           <QuotationContent content={base} />
         )}
       </RecordPage>
+      {can("customer_orders:read") && <OrdersOf key={status} quotation={base} />}
       {base.versions.length > 1 && (
         <section className="interactions" aria-label={t("quotation.versions")}>
           <Typography.Title level={2}>{t("quotation.versions")}</Typography.Title>

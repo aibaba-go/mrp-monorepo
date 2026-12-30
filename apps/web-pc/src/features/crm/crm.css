@@ -142,3 +142,11 @@
 .quotation-content .ant-table-wrapper {
   margin: 8px 0 16px;
 }
+
+.order-line__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}

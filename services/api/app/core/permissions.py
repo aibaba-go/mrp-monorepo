@@ -13,6 +13,7 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "prices": (READ, UPDATE),  # what customers pay (P-14)
     "inquiries": _ALL,
     "quotations": _ALL,  # with their prices
+    "customer_orders": _ALL,  # changing them needs prices:read as well
     "customers": _ALL,  # also contacts and interactions
     "boms": _ALL,
     "routings": _ALL,
@@ -34,6 +35,7 @@ type RecordKind = Literal[
     "company",
     "company_settings",
     "customer",
+    "customer_order",
     "exchange_rate",
     "inquiry",
     "interaction",
@@ -59,6 +61,7 @@ RECORD_KINDS: dict[RecordKind, str] = {
     "company": "members",
     "company_settings": "settings",
     "customer": "customers",
+    "customer_order": "customer_orders",
     "exchange_rate": "costs",
     "inquiry": "inquiries",
     "quotation": "quotations",

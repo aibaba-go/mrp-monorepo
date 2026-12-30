@@ -502,6 +502,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["listCustomerOrders"];
+        put?: never;
+        /** Create Order */
+        post: operations["createCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate
+         * @description What the content of an order comes to, without saving it.
+         */
+        post: operations["calculateCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Order */
+        get: operations["getCustomerOrder"];
+        put?: never;
+        post?: never;
+        /** Delete Order */
+        delete: operations["deleteCustomerOrder"];
+        options?: never;
+        head?: never;
+        /** Update Order */
+        patch: operations["updateCustomerOrder"];
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description A confirmed one, for good.
+         */
+        post: operations["cancelCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description From now on each line has its BOM and the version of it.
+         */
+        post: operations["confirmCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/current-boms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use Current Boms */
+        post: operations["useCurrentBomsOfCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description Back to a draft.
+         */
+        post: operations["reopenCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Order */
+        post: operations["restoreCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -2457,6 +2608,256 @@ export interface components {
             status: "no_contact" | "no_interest" | "interested" | "regular";
         };
         /**
+         * CustomerOrderChange
+         * @description Only the fields that change; `lines` are all of them.
+         */
+        CustomerOrderChange: {
+            /** Code */
+            code?: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency?: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Customer Reference */
+            customer_reference?: string | null;
+            /** Deliver On */
+            deliver_on?: string | null;
+            /** Delivery Terms */
+            delivery_terms?: string | null;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount?: string;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language?: "th" | "en";
+            /** Lines */
+            lines?: components["schemas"]["OrderLineIn"][];
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Payment Days */
+            payment_days?: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from?: "invoice_date" | "end_of_month";
+            /** Shipping Address */
+            shipping_address?: string | null;
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate?: string;
+        };
+        /** CustomerOrderDetails */
+        CustomerOrderDetails: {
+            /** Code */
+            code: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Reference */
+            customer_reference: string | null;
+            /** Deleted */
+            deleted: boolean;
+            /** Deliver On */
+            deliver_on: string | null;
+            /** Delivery Terms */
+            delivery_terms: string | null;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Notes */
+            internal_notes: string | null;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "th" | "en";
+            /** Lines */
+            lines: components["schemas"]["CustomerOrderLine"][];
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Payment Days */
+            payment_days: number | null;
+            /**
+             * Payment From
+             * @enum {string}
+             */
+            payment_from: "invoice_date" | "end_of_month";
+            /** Quotation Code */
+            quotation_code: string | null;
+            /** Quotation Id */
+            quotation_id: string | null;
+            /**
+             * Quotation Number
+             * @description The version of the quotation
+             */
+            quotation_number: number | null;
+            /** Shipping Address */
+            shipping_address: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "canceled";
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+            /** @description Not while a price is missing, or for who may not see prices */
+            totals?: components["schemas"]["QuotationTotals"] | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /** CustomerOrderInList */
+        CustomerOrderInList: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Reference */
+            customer_reference: string | null;
+            /** Deleted */
+            deleted: boolean;
+            /** Deliver On */
+            deliver_on: string | null;
+            /**
+             * Gross
+             * @description Only for those who may see prices
+             */
+            gross?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "canceled";
+        };
+        /** CustomerOrderLine */
+        CustomerOrderLine: {
+            /** Amount */
+            amount?: string | null;
+            /** Bom Code */
+            bom_code: string | null;
+            /** Bom Id */
+            bom_id: string | null;
+            /**
+             * Bom Is Current
+             * @description False: the BOM has changed since, or was deleted
+             */
+            bom_is_current: boolean;
+            /**
+             * Bom Revision
+             * @description Of the BOM, since the order was confirmed
+             */
+            bom_revision: number | null;
+            /** Deliver On */
+            deliver_on: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Item Name */
+            item_name: string | null;
+            /** Item Source */
+            item_source: string | null;
+            /** Item State */
+            item_state: string | null;
+            /**
+             * Price
+             * @description Only for those who may see prices
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /**
          * Estimate
          * @description In the currency of the company.
          */
@@ -3128,19 +3529,6 @@ export interface components {
              */
             unit_name?: string | null;
         };
-        /** LineToCalculate */
-        LineToCalculate: {
-            /**
-             * Discount
-             * @default 0
-             * @example 12.5
-             */
-            discount: string;
-            /** Item Id */
-            item_id?: string | null;
-            /** Prices */
-            prices: components["schemas"]["QuotationPriceIn"][];
-        };
         /** LiveResponse */
         LiveResponse: {
             /**
@@ -3610,6 +3998,24 @@ export interface components {
             tax_id?: string | null;
             /** Website */
             website?: string | null;
+        };
+        /**
+         * NewCustomerOrder
+         * @description One of the three; all else comes from there and can be changed then.
+         */
+        NewCustomerOrder: {
+            /**
+             * Copy Of Id
+             * @description Another order
+             */
+            copy_of_id?: string | null;
+            /** Customer Id */
+            customer_id?: string | null;
+            /**
+             * Quotation Id
+             * @description An accepted one
+             */
+            quotation_id?: string | null;
         };
         /** NewGroup */
         NewGroup: {
@@ -4187,6 +4593,70 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** OrderCalculation */
+        OrderCalculation: {
+            /** Amounts */
+            amounts: (string | null)[];
+            totals: components["schemas"]["QuotationTotals"] | null;
+        };
+        /** OrderLineIn */
+        OrderLineIn: {
+            /**
+             * Deliver On
+             * @description Empty: that of the order
+             */
+            deliver_on?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Discount
+             * @default 0
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Id
+             * @description Of a line that is there already
+             */
+            id?: string | null;
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Price
+             * @description Needed before it is confirmed
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Unit Id
+             * @description Needed without an item, which has its own
+             */
+            unit_id?: string | null;
+        };
+        /** OrderToCalculate */
+        OrderToCalculate: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /** Lines */
+            lines: components["schemas"]["app__modules__crm__order_router__LineToCalculate"][];
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+        };
         /** Page[ContactInList] */
         Page_ContactInList_: {
             /** Items */
@@ -4204,6 +4674,19 @@ export interface components {
         Page_CustomerInList_: {
             /** Items */
             items: components["schemas"]["CustomerInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[CustomerOrderInList] */
+        Page_CustomerOrderInList_: {
+            /** Items */
+            items: components["schemas"]["CustomerOrderInList"][];
             /** More */
             more: boolean;
             /** Page */
@@ -4889,7 +5372,7 @@ export interface components {
              */
             discount: string;
             /** Lines */
-            lines: components["schemas"]["LineToCalculate"][];
+            lines: components["schemas"]["app__modules__crm__quotation_router__LineToCalculate"][];
             /**
              * Markup
              * @description Percent on the costs, for proposed prices
@@ -4997,7 +5480,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
         /** Replaced */
         Replaced: {
             /**
@@ -5777,6 +6260,38 @@ export interface components {
              * Format: date-time
              */
             written_off_at: string;
+        };
+        /** LineToCalculate */
+        app__modules__crm__order_router__LineToCalculate: {
+            /**
+             * Discount
+             * @default 0
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Price
+             * @description Needed before it is confirmed
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        /** LineToCalculate */
+        app__modules__crm__quotation_router__LineToCalculate: {
+            /**
+             * Discount
+             * @default 0
+             * @example 12.5
+             */
+            discount: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Prices */
+            prices: components["schemas"]["QuotationPriceIn"][];
         };
     };
     responses: never;
@@ -6861,6 +7376,394 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Manager"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listCustomerOrders: {
+        parameters: {
+            query?: {
+                /** @description Left out: all but the canceled ones */
+                status?: ("draft" | "confirmed" | "canceled") | null;
+                manager_id?: string | null;
+                customer_id?: string | null;
+                quotation_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CustomerOrderInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCustomerOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculateCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderToCalculate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCalculation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerOrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    useCurrentBomsOfCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
                 };
             };
             /** @description Validation Error */
