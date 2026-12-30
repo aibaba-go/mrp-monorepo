@@ -8199,6 +8199,7 @@ export interface operations {
                 is_sellable?: boolean | null;
                 state?: ("draft" | "active") | null;
                 deleted?: boolean;
+                is_stocked?: boolean | null;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */

@@ -104,9 +104,9 @@ export function NewLotDialog({ item, onClose }: { item?: StockItem; onClose: () 
   const places = useLocations();
   const [chosen, setChosen] = useState(item);
   const find = async (q?: string) => {
-    const query = { q, sort: "name", page_size: 50, state: "active" as const };
-    const { items } = await call(api.GET("/api/v1/items", { params: { query } }));
-    return items.filter(({ is_stocked }) => is_stocked);
+    const kept = { state: "active", is_stocked: true } as const;
+    const query = { q, sort: "name", page_size: 50, ...kept };
+    return (await call(api.GET("/api/v1/items", { params: { query } }))).items;
   };
   return (
     <QueryView query={places}>
@@ -323,7 +323,11 @@ function CountForm(props: {
       action={t("count.save")}
       initialValues={{ location_id: props.first }}
       submit={async (values) => {
-        if (onHand === undefined) return; // not yet known what it is compared with
+        if (onHand === undefined) {
+          // Not known yet, or could not be read: says why, or shows the difference before saving.
+          await present.refetch({ throwOnError: true });
+          return;
+        }
         const body = {
           item_id: item.id,
           location_id: values.location_id,

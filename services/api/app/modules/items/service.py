@@ -92,6 +92,7 @@ class ItemFilter:
     is_sellable: bool | None = None
     state: str | None = None
     deleted: bool = False
+    is_stocked: bool | None = None
 
 
 async def set_up_company(db: AsyncSession, tenant_id: uuid.UUID) -> None:
@@ -138,6 +139,8 @@ async def list_items(
         conditions.append(Item.source == wanted.source)
     if wanted.is_sellable is not None:
         conditions.append(Item.is_sellable == wanted.is_sellable)
+    if wanted.is_stocked is not None:
+        conditions.append(Item.is_stocked == wanted.is_stocked)
     if wanted.state is not None:
         conditions.append(Item.state == wanted.state)
     async with database.begin() as db:

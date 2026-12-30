@@ -295,6 +295,7 @@ async def test_ac_itm_19_search_and_filters(office):
     assert await office.names("q=tbl-01") == ["Wooden table"]
     assert await office.names("q=a00003") == ["Varnish"]
     assert await office.names("is_sellable=true") == ["Wooden table"]
+    assert await office.names("is_stocked=false") == []
     assert await office.names("sort=name") == ["Table leg", "Table top", "Varnish", "Wooden table"]
     assert (await office.names("sort=-code"))[0] == "Wooden table"
     assert await office.names(f"group_id={office.group}&page_size=2&page=2") == [

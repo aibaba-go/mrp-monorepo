@@ -2,9 +2,12 @@
 
 from collections.abc import Sequence
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.errors import AppError
 from app.core.importing import (
     NOTHING,
+    Cells,
     Column,
     Importing,
     ImportKind,
@@ -54,12 +57,13 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
         item = one_of(row, "item", await items.items_called(db, row.cells["item"]))
         code = row.cells.get("code")
         known = await service.lot_called(db, code) if code else None
+        entered = await service.lot_as_entered(db, known) if known else None
     try:
         found = {"item_id": item.id, "location_id": (await _location(on, row)).id}
         body = typed(schemas.NewLot, row, numbers=_NUMBERS, skip=("item", "location"), known=found)
         if known is not None and on.planned != "created":
             # What is there now may be less, or elsewhere: goods are not imported twice.
-            if known.item_id == item.id and known.quantity == body["quantity"]:
+            if known.item_id == item.id and entered == body["quantity"]:
                 return Outcome("unchanged", known.code, item.name)
             raise Refused([(row.line, Problem("code", "error.number_taken"))])
         values = values_of(schemas.NewLot(**body))
@@ -67,6 +71,10 @@ async def save(on: Importing, rows: Sequence[Row]) -> Outcome:
         return Outcome("created", view.lot.code, item.name)
     except AppError as error:
         raise refusal(error, row.line, _COLUMNS) from None
+
+
+async def _same_lots(_: AsyncSession, table: Sequence[Cells]) -> list[str]:
+    return [cells.get("code", "") for cells in table]
 
 
 STOCK = ImportKind(
@@ -82,4 +90,6 @@ STOCK = ImportKind(
         Column("notes", ("Notes", "Free text", "Remarks", "หมายเหตุ")),
     ),
     save=save,
+    identifies=None,  # every row brings goods, so what they are is always needed
+    same=_same_lots,
 )

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.lists import Column, ListQuery, read_page
-from app.modules.inventory.models import REMAINING, Location, Lot, WriteOff
+from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
 from app.modules.items.service import Item, Unit
 
 # ---- locations
@@ -36,8 +36,11 @@ async def location_by_id(
     return (await db.execute(fresh)).scalar_one_or_none()
 
 
-async def location_by_code(db: AsyncSession, code: str) -> Location | None:
+async def location_by_code(db: AsyncSession, code: str, *, hold: bool = False) -> Location | None:
+    """`hold`: nobody deletes it until the end of the transaction."""
     statement = select(Location).where(Location.code == code, Location.deleted_at.is_(None))
+    if hold:
+        statement = statement.with_for_update(read=True)
     return (await db.execute(statement)).scalar_one_or_none()
 
 
@@ -118,6 +121,13 @@ async def newest_lot(db: AsyncSession, item_id: uuid.UUID) -> Lot | None:
 
 async def was_split(db: AsyncSession, lot_id: uuid.UUID) -> bool:
     return (await db.execute(select(Lot.id).where(Lot.split_from_id == lot_id))).first() is not None
+
+
+async def entered_quantity(db: AsyncSession, lot_id: uuid.UUID) -> Decimal | None:
+    entry = select(StockMove.quantity).where(
+        StockMove.lot_id == lot_id, StockMove.reason == "manual"
+    )
+    return (await db.execute(entry)).scalar_one_or_none()
 
 
 async def stock_of(db: AsyncSession, item_id: uuid.UUID) -> tuple[Decimal, Decimal]:

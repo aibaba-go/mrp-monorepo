@@ -102,7 +102,7 @@ function LotDetails({ lot }: { lot: Lot }) {
               {can("stock:update") && (
                 <Button onClick={() => open("correct")}>{t("lot.correct")}</Button>
               )}
-              {can("stock:delete") && lot.remaining === lot.quantity && (
+              {can("stock:delete") && !lot.split_from_id && lot.remaining === lot.quantity && (
                 <Button danger onClick={() => open("cancel")}>
                   {t("lot.cancel")}
                 </Button>

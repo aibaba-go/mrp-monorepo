@@ -81,6 +81,13 @@ def _number_taken(error: IntegrityError) -> Exception:
     return error
 
 
+def _conflict(error: IntegrityError) -> Exception:
+    """Somebody typed the number that this one had taken automatically: again with another."""
+    if str(broken_constraint(error)).endswith("_tenant_id_code"):
+        return AppError(409, "conflict", "error.conflict")
+    return error
+
+
 async def create_location(
     database: Database, sent: Submission, code: str, notes: str | None
 ) -> LocationView:
@@ -114,6 +121,20 @@ async def _place(db: AsyncSession, location_id: uuid.UUID) -> Location:
     if found.deleted_at is not None:
         raise uses_deleted([found.code])
     return found
+
+
+async def _place_again(db: AsyncSession, lot: Lot) -> None:
+    """Goods come back into a lot that was empty: the place may have been deleted since. Then it is
+    there again, or the one that has its number now takes them."""
+    place = await repository.location_by_id(db, lot.location_id, lock=True)
+    assert place is not None  # rows of locations stay
+    if place.deleted_at is None:
+        return
+    if other := await repository.location_by_code(db, place.code, hold=True):
+        lot.location_id = other.id
+        return
+    place.deleted_at = None
+    await record(db, "restore", "location", place.id, place.code)
 
 
 async def update_location(
@@ -271,6 +292,11 @@ async def _view(db: AsyncSession, lot_id: uuid.UUID) -> LotView:
     return LotView(*row)
 
 
+async def lot_as_entered(db: AsyncSession, lot: Lot) -> Decimal:
+    """Its first quantity: moving a part makes the lot itself smaller."""
+    return await repository.entered_quantity(db, lot.id) or lot.quantity
+
+
 async def _to_change(db: AsyncSession, lot_id: uuid.UUID) -> LotView:
     """With the locks of its item and of itself, as it is after waiting for them."""
     await lock_items(db, {(await _view(db, lot_id)).item.id})
@@ -394,13 +420,15 @@ async def update_lot(
 
 
 async def cancel_lot(database: Database, lot_id: uuid.UUID, version: int) -> LotView:
-    """It was entered by mistake: nothing of it has been used or moved elsewhere in part."""
+    """It was entered by mistake: nothing of it has been used or moved elsewhere in part. The part
+    itself was never entered; goods leave it by a write-off."""
     async with database.begin() as db:
         lot = (await _to_change(db, lot_id)).lot
         if lot.status == "canceled":
             raise _wrong_status()
         await check_version(db, "lot", lot, version)
-        if lot.quantity_consumed or await repository.was_split(db, lot_id):
+        part = lot.split_from_id is not None
+        if part or lot.quantity_consumed or await repository.was_split(db, lot_id):
             raise AppError(409, "lot_in_use", "error.lot_in_use")
         _note(db, lot, -lot.quantity, -lot.remaining_value, Reason("cancel"))
         lot.status, lot.remaining_value = "canceled", Decimal(0)
@@ -423,6 +451,19 @@ async def move_lot(
 ) -> LotView:
     """All of it, or a part that becomes a lot of its own (BR-INV-009, 013); the lot that is at
     the new place then."""
+    try:
+        return await _move_lot(database, sent, lot_id, quantity, location_id)
+    except IntegrityError as error:
+        raise _conflict(error) from None
+
+
+async def _move_lot(
+    database: Database,
+    sent: Submission,
+    lot_id: uuid.UUID,
+    quantity: Decimal,
+    location_id: uuid.UUID,
+) -> LotView:
     code = None
     if quantity < (await get_lot(database, lot_id)).lot.remaining:  # else no number is needed
         code = await take_number(database, "lot", repository.lot_has_code)
@@ -560,14 +601,22 @@ async def create_write_off(
 
 
 async def undo_write_off(database: Database, write_off_id: uuid.UUID) -> WriteOffView:
+    try:
+        return await _undo_write_off(database, write_off_id)
+    except IntegrityError as error:  # somebody made a location with that number meanwhile
+        raise _conflict(error) from None
+
+
+async def _undo_write_off(database: Database, write_off_id: uuid.UUID) -> WriteOffView:
     async with database.begin() as db:
-        lot = (await _to_change(db, (await _write_off(db, write_off_id)).lot.id)).lot
+        await lock_items(db, {(await _write_off(db, write_off_id)).item.id})
         row = await repository.write_off_by_id(db, write_off_id, lock=True)
         if row is None or row[0].status == "canceled":
             raise _wrong_status()
         done = row[0]
+        [lot] = await repository.lots_to_change(db, Lot.id == done.lot_id)
         await _stockable(db, lot.item_id)
-        await _place(db, lot.location_id)
+        await _place_again(db, lot)
         value = done.value
         if lot.unit_cost != done.unit_cost:  # corrected since
             value = rules.value_of(done.quantity, lot.unit_cost)
@@ -613,12 +662,15 @@ async def set_counted_quantity(
         for _ in rules.take_in_order(-difference, lots):
             number = await take_number(database, "write_off", repository.write_off_has_code)
             numbers.append(number)
-    async with database.begin() as db:
-        if await earlier_result(db, sent) is None:
-            await _settle(db, count, difference, numbers)
-            await remember(db, sent, count.item_id)
-        there = await _present(db, count.item_id, count.location_id)
-        return sum((lot.remaining for lot in there), Decimal(0))
+    try:
+        async with database.begin() as db:
+            if await earlier_result(db, sent) is None:
+                await _settle(db, count, difference, numbers)
+                await remember(db, sent, count.item_id)
+            there = await _present(db, count.item_id, count.location_id)
+            return sum((lot.remaining for lot in there), Decimal(0))
+    except IntegrityError as error:
+        raise _conflict(error) from None
 
 
 async def _settle(

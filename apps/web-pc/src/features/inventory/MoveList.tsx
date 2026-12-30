@@ -30,7 +30,7 @@ export function MoveList(props: { lotId?: string; since?: string; until?: string
     queryFn: () => call(api.GET("/api/v1/stock-moves", { params: { query } })),
     placeholderData: keepPreviousData,
   });
-  const signed = (text: string) => (/^[-0]/.test(text) ? decimal(text) : `+${decimal(text)}`);
+  const signed = (text: string) => (/^(-|0$)/.test(text) ? decimal(text) : `+${decimal(text)}`);
   const columns: NonNullable<TableProps<Move>["columns"]> = [
     { title: t("log.time"), render: (_, { moved_at }) => moment(moved_at) },
     ...(lotId

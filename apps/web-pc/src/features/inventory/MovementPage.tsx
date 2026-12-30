@@ -28,8 +28,10 @@ export function MovementPage() {
   const state = useListState(FILTERS);
   const { filters, filter } = state;
   const today = dayFromToday();
-  const until = dayIn(filters.until) ?? today;
-  const since = dayIn(filters.since) ?? `${until.slice(0, 7)}-01`;
+  const last = dayIn(filters.until) ?? today;
+  const until = last > today ? today : last;
+  const first = dayIn(filters.since) ?? `${until.slice(0, 7)}-01`;
+  const since = first > until ? until : first;
   const reason = known(REASONS, filters.reason);
   const query = { since, until };
   const movement = useQuery({

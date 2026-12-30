@@ -10,6 +10,7 @@ from sqlalchemy.exc import ProgrammingError
 
 from app.core.clock import local_today
 from app.core.tenancy import company_scope
+from app.modules.inventory import repository
 from tests.integration.conftest import UNKNOWN_ID, Person, code_of
 from tests.integration.test_imports import Loader
 from tests.integration.test_items import ANN, BOB, FORBIDDEN, WRONG
@@ -165,8 +166,9 @@ async def test_ac_inv_19_entered_by_mistake(store):
     await store.off(used, "1")
     assert code_of(await store.cancel(await store.see(used))) == (409, "lot_in_use")
     split = await store.lot(top)
-    await store.move(split, "1", await store.place())
-    assert code_of(await store.cancel(await store.see(split))) == (409, "lot_in_use")
+    part = (await store.move(split, "1", await store.place())).json()
+    for one in (await store.see(split), part):  # goods never vanish as an entry of their own
+        assert code_of(await store.cancel(one)) == (409, "lot_in_use")
     stale = await store.lot(top)
     await store.change(stale, {"notes": "x"}, path=LOTS)
     assert code_of(await store.cancel(stale)) == (409, "version_conflict")
@@ -305,15 +307,39 @@ async def test_ac_inv_26_nothing_is_left_over(store):
     assert (await store.see(lot))["value"] == "0"
 
 
-async def test_goods_come_back_only_to_where_they_can_be(store):
+async def test_goods_come_back_although_their_place_was_deleted(store):
     top, general = await store.bought(), await store.place()
     lot = await store.lot(top, location_id=general)
     gone = (await store.off(lot, "100")).json()
     [place] = [p for p in await store.get(PLACES) if p["code"] == "General"]
     assert (await store.delete(place, path=PLACES)).status_code == 204
-    refused = await store.undo(gone)
-    assert code_of(refused) == (409, "uses_deleted")
-    assert refused.json()["details"] == {"names": "General"}
+    other = await store.place()  # another one with its number
+    assert (await store.undo(gone)).json()["status"] == "canceled"
+    assert (await store.see(lot))["location_code"] == "General"
+    assert await store.stock(f"location_id={other}") == {"Table top": ("100", "500")}
+    # and without another one it is there again
+    gone = (await store.off(lot, "100")).json()
+    [place] = [p for p in await store.get(PLACES) if p["code"] == "General"]
+    assert (await store.delete(place, path=PLACES)).status_code == 204
+    assert (await store.undo(gone)).status_code == 200
+    assert {p["code"]: p["lots"] for p in await store.get(PLACES)} == {"General": 1, "MAIN": 0}
+    assert (await store.log("kind=location"))[0]["action"] == "restore"
+
+
+async def test_a_number_that_somebody_typed_meanwhile(store, monkeypatch):
+    top, general = await store.bought(), await store.place()
+    lot = await store.lot(top)
+    for code in ("L00002", "L00003"):
+        await store.lot(top, "1", code=code, location_id=general)
+
+    async def not_yet(*_) -> bool:
+        return False
+
+    monkeypatch.setattr(repository, "lot_has_code", not_yet)
+    assert code_of(await store.move(lot, "1", general)) == (409, "conflict")
+    assert code_of(await store.count(top, "100", "101")) == (409, "conflict")
+    assert (await store.see(lot))["remaining"] == "100"
+    assert (await store.move(lot, "1", general)).json()["code"] == "L00004"
 
 
 # ---- counting
@@ -518,6 +544,17 @@ async def test_ac_inv_36_ac_inv_37_opening_stock_from_a_table(store):
     assert job["counts"] == {"created": 1, "unchanged": 2}
     job = await store.check("stock", "Lot,Item,Quantity\nL00001,Table top,99\n")
     assert await store.reasons(job) == [(2, "code", "number_taken")]
+    # neither what was used nor what was moved makes another lot of it
+    lot = (await store.get(f"{LOTS}?q=L00001"))["items"][0]
+    await store.off(lot, "10")
+    await store.move(lot, "30", await store.place())
+    job = await store.check("stock", "Lot,Item,Quantity\nL00001,Table top,100\n")
+    assert job["counts"] == {"unchanged": 1}
+    twice = "Lot,Item,Quantity\nX,Table top,1\nX,Table top,1\n"
+    job = await store.check("stock", twice)
+    assert await store.reasons(job) == [(3, "code", "line_twice")]
+    kind = await store.get("/imports/kinds/stock")
+    assert kind["identifies"] is None  # so that the item and the quantity are always asked for
 
 
 async def test_places_of_a_table(store):

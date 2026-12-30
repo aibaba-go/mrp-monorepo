@@ -52,8 +52,9 @@ export function StockPage() {
   const { dialog, open, close } = useDialog<{ count: Level } | "new">();
   const costs = can("costs:read");
   const today = dayFromToday();
-  const day = dayIn(filters.on);
-  const on = day && day < today ? day : undefined;
+  const chosenDay = dayIn(filters.on);
+  const day = chosenDay && chosenDay > today ? today : chosenDay;
+  const on = day === today ? undefined : day;
   const sortable = ["code", "name", "on_hand", ...(costs ? ["value"] : [])];
   const query = {
     page: state.page,
@@ -133,9 +134,9 @@ export function StockPage() {
         />
         <DayFilter
           label={t("stock.day")}
-          value={on}
+          value={day}
           max={today}
-          onChosen={(chosen) => filter({ on: chosen })}
+          onChosen={(next) => filter({ on: next })}
         />
         <Checkbox
           checked={Boolean(filters.empty)}

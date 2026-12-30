@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { dayFromToday } from "@mrp/ui";
 
 import { ALL, ANN, Backend, cleanUp, company, open, refusal, startFresh } from "../../test/app";
 import { difference, type Lot } from "./fields";
@@ -95,7 +96,10 @@ function setUp(path: string, options: { lot?: Partial<Lot>; permissions?: string
       return { start: "500", end: "350", rows };
     },
     "GET /write-offs": () => page([OFF]),
-    "GET /items": () => page([{ ...LEVEL, is_stocked: true }]),
+    "GET /items": ({ query }) => {
+      asked.push(Object.fromEntries(query));
+      return page([LEVEL]);
+    },
     "POST /lots": note("create"),
     "PATCH /lots/lot-1": note("change", { unit_cost: "6" }),
     "POST /lots/lot-1/cancel": note("cancel", { status: "canceled", remaining: "0" }),
@@ -149,10 +153,19 @@ it("AC-INV-09 an earlier day has another title, and nothing can be counted", asy
   expect(screen.queryByRole("button", { name: /^Count/ })).toBeNull();
 });
 
+it("a day after today is today", async () => {
+  const { asked } = setUp("/stock?on=2999-01-01");
+  await screen.findByRole("row", { name: /Table top/ });
+  const field = screen.getByLabelText("On the day");
+  expect(field).toHaveValue(dayFromToday());
+  expect(asked.at(-1)).not.toHaveProperty("on");
+});
+
 it("AC-INV-17 opening stock is entered", async () => {
-  const { sent } = setUp("/lots");
+  const { asked, sent } = setUp("/lots");
   await press("Enter stock");
   await choose("Item", "A00001 Table top");
+  expect(asked.at(-1)).toMatchObject({ state: "active", is_stocked: "true" });
   const form = await dialog();
   await userEvent.type(form.getByLabelText("Quantity"), "100");
   await choose("Location", "General");
@@ -241,6 +254,42 @@ it("AC-INV-27 AC-INV-29 shows the difference before it is saved, and again after
   await press("Save count");
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]![1]).toMatchObject({ on_hand: "90", counted: "98.5", location_id: "main" });
+});
+
+it("AC-INV-27 says why the quantity is not known, and shows it before saving", async () => {
+  const { backend, sent } = setUp("/stock");
+  await press("Count: Table top");
+  const works = backend.handlers["GET /stock"]!;
+  backend.handlers["GET /stock"] = () => refusal(404, "not_found");
+  await choose("Location", "MAIN");
+  const form = await dialog();
+  await userEvent.type(form.getByLabelText("Counted quantity"), "98");
+  await press("Save count");
+  expect(await form.findByRole("alert")).toBeInTheDocument();
+  backend.handlers["GET /stock"] = works;
+  await press("Save count");
+  await waitFor(() => expect(form.getByRole("status")).toHaveTextContent("2 pcs less"));
+  expect(sent).toHaveLength(0);
+  await press("Save count");
+  await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+it("less than one is a plus as well", async () => {
+  const { backend } = setUp("/lots/lot-1");
+  backend.handlers["GET /stock-moves"] = () => page([{ ...MOVE, quantity: "0.5" }]);
+  expect(await screen.findByText("+0.5 pcs")).toBeInTheDocument();
+});
+
+it("a part of a lot was not entered, so it has no entry to cancel", async () => {
+  setUp("/lots/lot-1", { lot: { split_from_id: "lot-0", split_from_code: "L00000" } });
+  await screen.findByRole("button", { name: "Move" });
+  expect(screen.queryByRole("button", { name: "Cancel entry" })).toBeNull();
+});
+
+it("a period does not begin after its end", async () => {
+  const { asked } = setUp("/stock-movement?since=2026-12-20&until=2026-12-10");
+  await screen.findByText("Value at the beginning of 2026-12-10");
+  expect(asked.every(({ since, until }) => since! <= until!)).toBe(true);
 });
 
 it("AC-INV-10 each sum opens its moves", async () => {

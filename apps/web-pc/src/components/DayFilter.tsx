@@ -24,7 +24,11 @@ export function DayFilter(props: Props) {
 /** Counts when the field is left or with Enter: while a year is typed, 0002 is a date as well. */
 function Day({ value = "", max = "2999-12-31", onChosen }: Props) {
   const [typed, setTyped] = useState(value);
-  const choose = () => typed !== value && onChosen(typed || undefined);
+  const choose = () => {
+    const day = typed > max ? max : typed; // the keyboard does not know the limit
+    setTyped(day);
+    if (day !== value) onChosen(day || undefined);
+  };
   return (
     <Input
       type="date"

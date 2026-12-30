@@ -52,7 +52,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.line_twice": "The same is in line {line} already.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
     "error.lot_in_use":
-      "Something was taken out of this lot already. Count the stock, or write goods off.",
+      "Something was taken out of this lot already, or it is a part of another one. Count the stock, or write goods off.",
     "error.method_not_allowed": "The server did not accept this request.",
     "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",
     "error.name_taken": "This name is already in use.",
