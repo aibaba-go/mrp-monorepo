@@ -66,8 +66,10 @@ Creator = Annotated[Access, Depends(_with_prices("create"))]
 Editor = Annotated[Access, Depends(_with_prices("update"))]
 Remover = Annotated[Access, Depends(_with_prices("delete"))]
 
-Status = Literal["draft", "confirmed", "preparing", "ready", "canceled"]
-LineGoods = Literal["not_booked", "missing", "delayed", "possibly_delayed", "expected", "ready"]
+Status = Literal["draft", "confirmed", "preparing", "ready", "shipped", "canceled"]
+LineGoods = Literal[
+    "not_booked", "missing", "delayed", "possibly_delayed", "expected", "ready", "shipped"
+]
 
 
 # ---- what is sent
@@ -175,6 +177,7 @@ class CustomerOrderLine(BaseModel):
     bom_revision: int | None = Field(description="Of the BOM, since the order was confirmed")
     bom_is_current: bool = Field(description="False: the BOM has changed since, or was deleted")
     goods: LineGoods | None = Field(description="Empty for what is not kept in stock")
+    shipped: Amount
     booked: Amount
     unbooked: Amount = Field(description="So many can still be booked")
     missing: Amount = Field(description="What it waits for")
@@ -271,8 +274,9 @@ def _line(view: service.OrderView, one: service.LineView, *, prices: bool) -> Cu
         bom_revision=line.bom_revision,
         bom_is_current=bom is None or (not bom.deleted and bom.revision == line.bom_revision),
         goods=_any(one.state),
+        shipped=line.shipped,
         booked=one.goods.booked,
-        unbooked=max(line.quantity - one.goods.booked, Decimal(0)),
+        unbooked=max(one.open - one.goods.booked, Decimal(0)),
         missing=one.goods.missing,
         bookings=[
             KeptGoods(

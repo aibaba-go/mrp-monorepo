@@ -49,6 +49,7 @@ export const REASONS = {
   purchase: "move.reason.purchase",
   production: "move.reason.production",
   consumption: "move.reason.consumption",
+  shipment: "move.reason.shipment",
 } as const satisfies Record<Move["reason"], TextKey>;
 
 /** Where the orders that book goods are, and who may see them. */

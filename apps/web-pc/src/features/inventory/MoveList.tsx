@@ -14,6 +14,7 @@ const FILTERS = ["reason"] as const;
 const DOCUMENTS: Record<string, { page: string; needs: string }> = {
   ...ORDER_PAGES,
   purchase_order: { page: "purchase-orders", needs: "purchase_orders:read" },
+  shipment: { page: "shipments", needs: "shipments:read" },
 };
 
 /** The ledger: of one lot, or of a period (FR-INV-10). */

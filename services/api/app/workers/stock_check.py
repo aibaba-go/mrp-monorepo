@@ -12,6 +12,7 @@ from app.modules.crm import checks as orders
 from app.modules.inventory import checks as stock
 from app.modules.manufacturing import checks as production
 from app.modules.purchasing import checks as purchases
+from app.modules.shipping import checks as shipments
 
 logger = logging.getLogger("app.stock_check")
 KIND = "stock.check"
@@ -25,6 +26,7 @@ async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> list[checks.D
             *await orders.differences(db),
             *await purchases.differences(db),
             *await production.differences(db),
+            *await shipments.differences(db),
         ]
         await checks.save(db, found)
     if found:

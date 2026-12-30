@@ -14,11 +14,12 @@ _KIND = literal("customer_order")
 
 async def differences(db: AsyncSession) -> list[checks.Difference]:
     order, line, held = CustomerOrder, CustomerOrderLine, inventory.bookings.held()
+    left = line.quantity - line.shipped
     needs = (
         select(
             line.order_id,
-            func.bool_and(line.quantity <= func.coalesce(held.c.booked, 0)).label("booked"),
-            func.bool_and(line.quantity <= func.coalesce(held.c.there, 0)).label("ready"),
+            func.bool_and(left <= func.coalesce(held.c.booked, 0)).label("booked"),
+            func.bool_and(left <= func.coalesce(held.c.there, 0)).label("ready"),
         )
         .join(Item, and_(Item.id == line.item_id, Item.is_stocked))
         .outerjoin(held, held.c.line_id == line.id)
@@ -31,12 +32,12 @@ async def differences(db: AsyncSession) -> list[checks.Difference]:
             _KIND,
             order.id,
             order.code + " – " + line.description,
-            line.quantity,
+            left,
             held.c.wanted,
         )
         .join(line, line.order_id == order.id)
         .join(held, held.c.line_id == line.id)
-        .where(held.c.wanted > line.quantity)
+        .where(held.c.wanted > left)
         .order_by(order.code, line.place)
     )
     # also when there is no such order: bookings have no foreign key to orders

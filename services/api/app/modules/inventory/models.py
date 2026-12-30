@@ -190,7 +190,8 @@ class StockMove(TenantMixin, Base):
         Index("ix_stock_move_moved_at", "tenant_id", "moved_at"),
         CheckConstraint(
             "reason IN ('manual', 'count', 'cancel', 'write_off', 'undo', 'relocation', "
-            "'revaluation', 'purchase', 'production', 'consumption')",
+            "'revaluation', 'purchase', 'production', 'consumption', "
+            "'shipment')",
             name="reason",
         ),
         CheckConstraint("(document_kind IS NULL) = (document_id IS NULL)", name="document"),

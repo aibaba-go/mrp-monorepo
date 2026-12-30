@@ -6,7 +6,7 @@ are booked in the inventory (`bookings`), and the status of a confirmed order fo
 """
 
 import uuid
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -21,7 +21,7 @@ from app.core.access import not_found
 from app.core.action_log import Changes, changed, record
 from app.core.clock import ZONE, local_today, utcnow
 from app.core.db import broken_constraint
-from app.core.errors import AppError, uses_deleted, wrong
+from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -103,13 +103,20 @@ class LineView:
         return self.item is not None and self.item.is_stocked
 
     @property
+    def open(self) -> Decimal:
+        """Still to be shipped."""
+        return self.line.quantity - self.line.shipped
+
+    @property
     def state(self) -> str | None:
         """BR-SAL-007; None: nothing is booked for it."""
         if not self.is_stocked:
             return None
-        if self.goods.there >= self.line.quantity:
+        if not self.open:
+            return "shipped"
+        if self.goods.there >= self.open:
             return "ready"
-        if self.goods.booked < self.line.quantity:
+        if self.goods.booked < self.open:
             return "missing" if self.goods.missing else "not_booked"
         return self._in_time()
 
@@ -171,7 +178,8 @@ class OrderFilter:
 
 def is_overdue(order: CustomerOrder) -> bool:
     day = order.deliver_on
-    return order.status != "canceled" and day is not None and day < local_today()
+    done = order.status == "canceled" or order.is_shipped
+    return not done and day is not None and day < local_today()
 
 
 def _label(order: CustomerOrder, customer: Customer) -> str:
@@ -212,13 +220,16 @@ async def list_page(
         CustomerOrder.deleted_at.is_not(None)
         if wanted.deleted
         else CustomerOrder.deleted_at.is_(None),
-        CustomerOrder.status == ("confirmed" if wanted.status in _GOODS else wanted.status)
+        CustomerOrder.status
+        == ("confirmed" if wanted.status in (*_GOODS, "shipped") else wanted.status)
         if wanted.status
         else CustomerOrder.status != "canceled",
     ]
     if wanted.status in ("confirmed", *_GOODS):
         conditions.append(CustomerOrder.goods_ready.is_(wanted.status == "ready"))
         conditions.append(CustomerOrder.goods_booked.is_(wanted.status != "confirmed"))
+    if wanted.status in ("confirmed", "shipped", *_GOODS):
+        conditions.append(CustomerOrder.is_shipped.is_(wanted.status == "shipped"))
     for column, value in (
         (CustomerOrder.manager_id, wanted.manager_id),
         (CustomerOrder.customer_id, wanted.customer_id),
@@ -288,7 +299,7 @@ def _in_words(view: OrderView) -> dict[str, Any]:
         return plain(one.line.price) if one.line.price is not None else "?"
 
     def goods(one: LineView) -> str:
-        booked, wanted = plain(one.goods.booked), plain(one.line.quantity)
+        booked, wanted = plain(one.goods.booked), plain(one.open)
         return f"{one.line.description}: {booked} / {wanted} {one.unit_name}"
 
     kept = [goods(one) for one in view.lines if one.goods.kept or one.goods.missing]
@@ -298,6 +309,12 @@ def _in_words(view: OrderView) -> dict[str, Any]:
         "quotation": view.quotation_code,
         "manager": view.manager_name,
         "lines": "; ".join(words(one) for one in view.lines) or None,
+        "shipped": "; ".join(
+            f"{one.line.description}: {plain(one.line.shipped)} / {plain(one.line.quantity)}"
+            for one in view.lines
+            if one.line.shipped
+        )
+        or None,
         "prices": "; ".join(price(one) for one in view.lines) or None,
     }
 
@@ -458,7 +475,8 @@ async def _with_goods(db: AsyncSession, order_id: uuid.UUID) -> OrderView:
     found = await _view(db, order_id)
     held = await _hold_goods(db, order_id, {one.line.item_id for one in found.lines})
     view = await _view(db, order_id, lock=True)
-    if view.order.status != "confirmed" or view.order.deleted_at is not None:
+    order = view.order
+    if order.status != "confirmed" or order.is_shipped or order.deleted_at is not None:
         raise quotations.wrong_status()
     if not held.issuperset({i for one in view.lines if (i := one.line.item_id)}):
         raise AppError(409, "conflict", "error.conflict")  # another item since
@@ -490,8 +508,8 @@ async def book(database: Database, order_id: uuid.UUID, line_id: uuid.UUID | Non
         view = await _with_goods(db, order_id)
         before = _in_words(view)
         for one in _lines_of(view, line_id):
-            if one.is_stocked:
-                await bookings.want(db, _need(view.order, one.line), one.line.quantity)
+            if one.is_stocked and one.open:
+                await bookings.want(db, _need(view.order, one.line), one.open)
         return await _booked(db, order_id, before)
 
 
@@ -512,7 +530,7 @@ async def book_lot(
         if not one.is_stocked:
             raise wrong("line_id", "item_not_stocked")
         need = _need(view.order, one.line)
-        await bookings.choose(db, need, lot_id, quantity, one.line.quantity)
+        await bookings.choose(db, need, lot_id, quantity, one.open)
         await remember(db, sent, order_id)
         return await _booked(db, order_id, before)
 
@@ -547,8 +565,8 @@ type Was = tuple[uuid.UUID | None, Decimal, inventory.bookings.Goods]
 
 
 def _as_they_are(view: OrderView) -> dict[uuid.UUID, Was]:
-    """(item, quantity, goods) of each line: saving changes the rows themselves."""
-    return {one.line.id: (one.line.item_id, one.line.quantity, one.goods) for one in view.lines}
+    """(item, quantity to be shipped, goods) of each line: saving changes the rows themselves."""
+    return {one.line.id: (one.line.item_id, one.open, one.goods) for one in view.lines}
 
 
 async def _adjust_goods(
@@ -569,7 +587,7 @@ async def _adjust_goods(
             continue
         await bookings.needed_on(db, old, line.line.deliver_on or order.deliver_on)
         # a line that was booked in part by hand stays so
-        new = line.line.quantity
+        new = line.open
         target = new if wanted >= quantity else min(wanted, new)
         if target < goods.booked:  # only then: goods released by hand wait for a decision
             freed.add(item_id)
@@ -739,7 +757,7 @@ async def _open(
     if view.order.deleted_at is not None:
         raise AppError(409, "record_deleted", "error.record_deleted")
     await check_version(db, "customer_order", view.order, version)
-    if view.order.status not in statuses:
+    if view.order.status not in statuses or view.order.is_shipped:
         raise quotations.wrong_status()
     return view
 
@@ -773,9 +791,14 @@ async def update(
             if lines is not None:
                 present = [one.line for one in view.lines]
                 settled = await _settled(db, lines, present)
+                shipped = {one.id: one.shipped for one in present}
                 # the same content is no change, whichever IDs came with it
                 if _contents(settled) != _contents([vars(one) for one in present]):
+                    _check_shipped(present, settled)
                     await own.save_lines(db, order_id, settled, present)
+                    order.is_shipped = _all_shipped(
+                        [(one["quantity"], shipped.get(one["id"], Decimal(0))) for one in settled]
+                    )
                     if order.status == "confirmed":
                         view = await _view(db, order_id)
                         _check_complete(view)
@@ -796,14 +819,51 @@ async def confirm(database: Database, order_id: uuid.UUID, version: int) -> Orde
         await quotations.hold_items(db, [one.line.item_id for one in view.lines])
         await _fix_boms(db, view)
         view.order.status, view.order.confirmed_at = "confirmed", utcnow()
-        view.order.document = await _sides(db, view)
+        view.order.document = await sides_of(db, view)
         return await _saved(db, view, before)
+
+
+def _check_shipped(present: Sequence[CustomerOrderLine], after: Sequence[Line]) -> None:
+    """What has left stays in the order."""
+    kept = {line["id"]: line for line in after}
+    for line in present:
+        same = kept.get(line.id)
+        if line.shipped and (
+            same is None
+            or same["item_id"] != line.item_id
+            or same["unit_id"] != line.unit_id
+            or same["quantity"] < line.shipped
+        ):
+            raise AppError(409, "line_shipped", "error.line_shipped", ["lines"])
+
+
+def _all_shipped(lines: Sequence[tuple[Decimal, Decimal]]) -> bool:
+    """(ordered, shipped) of each"""
+    return any(shipped for _, shipped in lines) and all(q <= shipped for q, shipped in lines)
+
+
+# Of the module that ships, which comes later: the numbers of shipments that were not sent yet.
+type Shipments = Callable[[AsyncSession, uuid.UUID], Awaitable[list[str]]]
+_shipments: list[Shipments] = []
+
+
+def ask_before_undoing(shipments_of: Shipments) -> None:
+    _shipments[:] = [shipments_of]
+
+
+async def _check_undo(db: AsyncSession, view: OrderView) -> None:
+    if any(one.line.shipped for one in view.lines):
+        raise AppError(409, "already_shipped", "error.already_shipped")
+    for shipments_of in _shipments:
+        if names := await shipments_of(db, view.order.id):
+            raise in_use(names)
 
 
 async def reopen(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     """A draft again, which gets its BOMs when it is confirmed the next time."""
     async with database.begin() as db:
         view = await _open(db, order_id, version, "confirmed", goods=True)
+        await _check_undo(db, view)
         before = _in_words(view)
         await _give_back(db, view)
         for one in view.lines:
@@ -826,6 +886,7 @@ async def use_current_boms(database: Database, order_id: uuid.UUID, version: int
 async def cancel(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     async with database.begin() as db:
         view = await _open(db, order_id, version, "confirmed", goods=True)
+        await _check_undo(db, view)
         before = _in_words(view)
         await _give_back(db, view)
         view.order.status = "canceled"
@@ -877,10 +938,41 @@ def _refusal(error: IntegrityError) -> Exception:
             return error
 
 
+# ---- for shipments
+
+
+async def to_ship(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) -> OrderView:
+    view = await _view(db, order_id, lock=lock)
+    if view.order.deleted_at is not None:
+        raise AppError(409, "record_deleted", "error.record_deleted")
+    return view
+
+
+def need_of(view: OrderView, line_id: uuid.UUID) -> inventory.bookings.Need:
+    [one] = _lines_of(view, line_id)
+    return _need(view.order, one.line)
+
+
+async def add_shipped(
+    db: AsyncSession, order_id: uuid.UUID, quantities: Mapping[uuid.UUID, Decimal]
+) -> None:
+    """So many more of each line have left, below 0: have come back. Another version, as what can
+    be changed is another thing now; the status follows."""
+    view = await _view(db, order_id, lock=True)
+    order, before = view.order, _in_words(view)
+    for one in view.lines:
+        one.line.shipped += quantities.get(one.line.id, Decimal(0))
+    order.is_shipped = _all_shipped([(one.line.quantity, one.line.shipped) for one in view.lines])
+    await db.flush()
+    found = await _by_goods(db, {order_id})
+    order.goods_booked, order.goods_ready = found.get(order_id, (False, False))
+    await _saved(db, view, before)
+
+
 # ---- on paper
 
 
-async def _sides(db: AsyncSession, view: OrderView) -> dict[str, Any]:
+async def sides_of(db: AsyncSession, view: OrderView) -> dict[str, Any]:
     return {
         "seller": await settings.letterhead(db),
         "buyer": await quotations.printed_customer(db, view.customer),
@@ -896,7 +988,7 @@ async def document(database: Database, order_id: uuid.UUID) -> tuple[str, bytes]
     """(name of the file, PDF) of the confirmation, or of its draft (FR-DOC-09)."""
     async with database.begin() as db:
         view = await _view(db, order_id)
-        sides = view.order.document or await _sides(db, view)
+        sides = view.order.document or await sides_of(db, view)
         logo = await settings.logo_of(db, sides["seller"])
     order = view.order
     made_at = order.confirmed_at or utcnow()

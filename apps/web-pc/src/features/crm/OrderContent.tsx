@@ -13,6 +13,7 @@ const TONES = {
   confirmed: "warning",
   preparing: "warning",
   ready: "success",
+  shipped: "success",
   canceled: "neutral",
 } as const;
 

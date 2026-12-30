@@ -14,6 +14,7 @@ import { useRecordEditor, type EditedRecord } from "../../components/useRecordEd
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
+import { ShipmentsOfOrder } from "../shipping";
 import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
 import { OrderContent, OrderStatusTag } from "./OrderContent";
@@ -52,7 +53,7 @@ export function OrderEditor(props: { order: Order }) {
     valuesOf: orderValues,
     clean: cleanOrder,
     // whoever does not see the prices cannot change the order either
-    locked: ({ status }) => status === "canceled" || !can("prices:read"),
+    locked: ({ status }) => ["shipped", "canceled"].includes(status) || !can("prices:read"),
     list: "customer-orders",
     dependents: ["stock"],
     saved: t("order.saved"),
@@ -156,7 +157,7 @@ export function OrderEditor(props: { order: Order }) {
                 </Button>
               </>
             )}
-            {mayRemove && isConfirmed && (
+            {mayRemove && isConfirmed && status !== "shipped" && (
               <Button danger {...saveFirst} onClick={() => open("cancel")}>
                 {t("order.cancel")}
               </Button>
@@ -205,6 +206,7 @@ export function OrderEditor(props: { order: Order }) {
         )}
       </RecordPage>
       {isConfirmed && <OrderGoods order={base} onChanged={(order) => editor.refreshed(order)} />}
+      {isConfirmed && <ShipmentsOfOrder order={base} unsaved={changed} />}
       {dialog === "confirm" && (
         <ConfirmDialog
           title={t("order.confirm.title", { name: base.code })}

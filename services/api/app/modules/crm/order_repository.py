@@ -183,9 +183,11 @@ async def codes(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID,
 async def goods_of_orders(
     db: AsyncSession, order_ids: Collection[uuid.UUID]
 ) -> Sequence[Row[uuid.UUID, uuid.UUID, Decimal]]:
-    """(order, line, quantity) of each line with an item that is kept in stock."""
+    """(order, line, quantity that is still to be shipped) of each line with an item that is kept
+    in stock."""
+    left = CustomerOrderLine.quantity - CustomerOrderLine.shipped
     statement = (
-        select(CustomerOrderLine.order_id, CustomerOrderLine.id, CustomerOrderLine.quantity)
+        select(CustomerOrderLine.order_id, CustomerOrderLine.id, left)
         .join(
             Item,
             (Item.tenant_id == CustomerOrderLine.tenant_id)

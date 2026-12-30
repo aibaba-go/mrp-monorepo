@@ -23,6 +23,7 @@ const PATHS = {
   center: "M3 21V10l6 4v-4l6 4V6h6v15zM7 17h2M12 17h2M17 17h1",
   rate: "M4 8h13l-3-3M20 16H7l3 3",
   need: "M5 4h14v17H5zM8 9h5M8 13h5M8 17h3M16 8v5M16 16.5h.01",
+  shipment: "M2 6h11v10H2zM13 10h4l4 3v3h-8zM6 16v3h3v-3M15 16v3h3v-3",
   production: "M3 20V9l6 4V9l6 4V4h6v16zM7 17h2M12 17h2M17 17h1",
   purchase: "M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01",
   vendor:

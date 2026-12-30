@@ -394,11 +394,15 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     # Follows the bookings while it is confirmed (BR-SAL-008); here so that lists can ask for it.
     goods_ready: Mapped[bool] = mapped_column(server_default=false())
     goods_booked: Mapped[bool] = mapped_column(server_default=false())  # perhaps still coming
+    # All of it has left; the status stays `confirmed`, which the previous version knows.
+    is_shipped: Mapped[bool] = mapped_column(server_default=false())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def state(self) -> str:
         """The status as people see it."""
+        if self.is_shipped:
+            return "shipped"
         if self.goods_ready:
             return "ready"
         return "preparing" if self.goods_booked else self.status
@@ -429,6 +433,7 @@ class CustomerOrderLine(TenantMixin, Base):
         Index("ix_customer_order_line_unit_id", "tenant_id", "unit_id"),
         Index("ix_customer_order_line_bom_id", "tenant_id", "bom_id"),
         CheckConstraint("quantity > 0", name="quantity"),
+        CheckConstraint("shipped BETWEEN 0 AND quantity", name="shipped"),
         CheckConstraint("price >= 0", name="price"),
         CheckConstraint("discount BETWEEN 0 AND 100", name="discount"),
         CheckConstraint("(bom_id IS NULL) = (bom_revision IS NULL)", name="bom"),
@@ -443,6 +448,7 @@ class CustomerOrderLine(TenantMixin, Base):
     price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))  # needed to confirm it
     discount: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # percent
     deliver_on: Mapped[date | None]  # empty: that of the order
+    shipped: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default="0")
     # Since it was confirmed: what it is made by.
     bom_id: Mapped[uuid.UUID | None]
     bom_revision: Mapped[int | None]

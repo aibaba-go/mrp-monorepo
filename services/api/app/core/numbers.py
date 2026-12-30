@@ -35,6 +35,7 @@ PREFIXES: dict[str, str] = {
     "vendor": "V",
     "purchase_order": "PO",
     "manufacturing_order": "MO",
+    "shipment": "SH",
     "lot": "L",
     "write_off": "WO",
 }

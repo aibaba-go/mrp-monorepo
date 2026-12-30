@@ -29,6 +29,7 @@ export function RecordPage<
     | "order"
     | "purchase"
     | "production"
+    | "shipment"
     | "vendor"
     | "bom"
     | "routing";

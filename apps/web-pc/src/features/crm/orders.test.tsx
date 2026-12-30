@@ -23,7 +23,8 @@ const LINE: OrderLine = {
   ...{ item_name: "Table", item_state: "active", item_source: "made", unit_id: "pcs" },
   ...{ unit_name: "pcs", quantity: "5", discount: "0", deliver_on: null, price: "70" },
   ...{ amount: "350", bom_id: null, bom_code: null, bom_revision: null, bom_is_current: true },
-  ...{ goods: "not_booked", booked: "0", unbooked: "5", missing: "0", bookings: [] },
+  ...{ goods: "not_booked", shipped: "0", booked: "0", unbooked: "5", missing: "0" },
+  bookings: [],
 };
 const MOULD: OrderLine = {
   ...LINE,
@@ -116,6 +117,7 @@ function setUp(
       ],
     }),
     "POST /customer-orders/o/release": note("release", { status: "confirmed", lines: [LINE] }),
+    "GET /shipments": () => pageOf([]),
     "GET /lots": ({ query }) => {
       asked.push(Object.fromEntries(query));
       return pageOf(
@@ -397,4 +399,19 @@ it("AC-DOC-19 there is no paper without the prices", async () => {
   setUp("/customer-orders/o", { permissions: ["customer_orders:read"] });
   expect(await screen.findByRole("heading", { name: /CO00001/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
+});
+
+it("AC-SHP-10 shows what was shipped, and leads to the next shipment", async () => {
+  const line = { ...LINE, shipped: "2", booked: "3", unbooked: "0", goods: "ready" as const };
+  setUp("/customer-orders/o", { order: { status: "ready", lines: [line] } });
+  const goods = within(await screen.findByRole("region", { name: "Goods" }));
+  expect(goods.getByRole("columnheader", { name: "Shipped" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "New shipment" })).toBeEnabled();
+});
+
+it("AC-SHP-02 an order of which everything has left cannot be changed", async () => {
+  setUp("/customer-orders/o", { order: { status: "shipped" } });
+  expect(await screen.findByRole("region", { name: "Shipments" })).toBeInTheDocument();
+  for (const name of ["Save order", "Cancel order", "Back to draft", "New shipment"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
 });
