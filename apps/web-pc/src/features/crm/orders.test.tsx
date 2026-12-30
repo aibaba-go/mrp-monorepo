@@ -121,7 +121,13 @@ function setUp(
     "GET /shipments": () => pageOf([]),
     "GET /feedback": () => pageOf([]),
     "GET /customer-orders/o/comparison": () => ({
-      ...{ due_on: null, shipped_on: "2026-12-30", delivered_on: null, days_late: null },
+      ...{
+        due_on: null,
+        ready_on: null,
+        shipped_on: "2026-12-30",
+        delivered_on: null,
+        days_late: null,
+      },
       ...{ has_quotation: false, costs: null },
     }),
     "GET /lots": ({ query }) => {

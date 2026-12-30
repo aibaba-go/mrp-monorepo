@@ -70,12 +70,6 @@ def upgrade() -> None:
         sa.Column("closed_at", sa.DateTime(timezone=True), nullable=True),
         schema="mrp",
     )
-    op.create_check_constraint(
-        op.f("ck_customer_order_closed"),
-        "customer_order",
-        "closed_at IS NULL OR is_shipped",
-        schema="mrp",
-    )
     op.create_table(
         TABLE,
         sa.Column(
@@ -130,7 +124,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table(TABLE, schema="mrp")
-    op.drop_constraint(op.f("ck_customer_order_closed"), "customer_order", schema="mrp")
     op.drop_column("customer_order", "closed_at", schema="mrp")
     op.execute("ALTER TABLE mrp.role NO FORCE ROW LEVEL SECURITY")
     op.execute(

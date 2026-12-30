@@ -10,7 +10,7 @@ from tests.integration.conftest import UNKNOWN_ID, code_of
 from tests.integration.test_inventory import PLACES, is_consistent
 from tests.integration.test_items import ANN, BOB, FORBIDDEN, WRONG
 from tests.integration.test_manufacturing import MADE, Maker
-from tests.integration.test_orders import ORDERS
+from tests.integration.test_orders import ORDERS, same_lines
 from tests.integration.test_purchase_orders import soon
 from tests.integration.test_quotations import QUOTATIONS
 from tests.integration.test_shipping import SHIPMENTS, WRONG_STATUS, Sender
@@ -185,6 +185,8 @@ async def test_ac_fbk_03_a_replacement(after):
     again = await after.send("POST", path)
     assert code_of(again) == (409, "already_replaced")
     assert again.json()["details"] == {"name": "CO00002"}
+    found = await after.get(f"{FEEDBACK}?replacement_id={draft['id']}")
+    assert [each["code"] for each in found["items"]] == ["FB00001"]
     assert (await after.get(ORDERS))["total"] == 2
     assert (await after.acted(draft, "confirm"))["status"] == "confirmed"
     vague = await after.said(order)
@@ -292,6 +294,15 @@ async def test_ac_fbk_05_ac_sal_42_when_an_order_can_be_closed(after):
     assert ["shipped", "closed"] in [entry["changes"].get("status") for entry in log]
 
 
+async def test_it_names_at_most_ten(after):
+    order, shipment = await after.sent_order()
+    for _ in range(11):
+        await after.said(order)
+    refused = await after.on(ORDERS, await after.shown(order), "close")
+    names = refused.json()["details"]["names"].split(", ")
+    assert (names[0], len(names), names[-1]) == (shipment["code"], 11, "…")
+
+
 async def test_feedback_while_somebody_closes(after):
     order, shipment = await after.sent_order()
     await after.signed(shipment)
@@ -334,7 +345,8 @@ async def test_ac_fbk_06_it_has_cost_more(after):
     assert code_of(await after.send("GET", path)) == (409, "not_all_shipped")
     shipment = await after.left(order)
     found = await after.compared(order)
-    assert (found["due_on"], found["shipped_on"], found["days_late"]) == (soon(-2), soon(0), 2)
+    assert (found["due_on"], found["ready_on"], found["days_late"]) == (soon(-2), soon(0), 2)
+    assert found["shipped_on"] == soon(0)
     assert found["delivered_on"] is None and found["has_quotation"] is True
     assert found["costs"] == {
         "quoted": "295",
@@ -353,6 +365,65 @@ async def test_it_has_cost_less_and_more_than_was_paid(after):
     await after.left(order)
     costs = (await after.compared(order))["costs"]
     assert (costs["more"], costs["actual_margin"]) == ("260", "-11")
+
+
+async def test_only_lines_that_can_be_compared(after):
+    order = await quoted_order(after, "32.5")
+    chair = await after.add("Chair")
+    await after.lot(chair, "1", "100")
+    [line] = same_lines(order)
+    more = [line, after.want(chair, "1", "120"), after.want(None, "1", "80")]
+    changed = await after.edit(order, lines=more)
+    assert changed.status_code == 200, changed.text
+    await after.left(await after.book(changed.json()))
+    assert (await after.compared(order))["costs"] == {
+        "quoted": "295",
+        "actual": "325",
+        "more": "30",
+        "is_complete": False,
+        "quoted_margin": None,
+        "actual_margin": None,
+    }
+
+
+async def test_no_margin_in_another_currency(after):
+    order = await quoted_order(after, "32.5")
+    changed = await after.edit(order, currency="USD")
+    assert changed.status_code == 200, changed.text
+    await after.left(order)
+    costs = (await after.compared(order))["costs"]
+    assert (costs["more"], costs["actual_margin"]) == ("30", None)
+
+
+async def test_the_last_shipment_and_the_latest_line(after):
+    table, chair = await after.add("Table"), await after.add("Chair")
+    for item in (table, chair):
+        await after.lot(item, "5", received_on=soon(-9))
+    order = await after.sold(
+        after.want(table, "5", deliver_on=soon(-5)), after.want(chair, "5", deliver_on=soon(9))
+    )
+    [first] = [one for one in await after.shippable(order) if one["description"] == "Table"]
+    line = {name: first[name] for name in ("order_line_id", "lot_id", "quantity")}
+    body = {"order_id": order["id"], "lines": [line]}
+    packed = (await after.send("POST", SHIPMENTS, body)).json()
+    await after.was(SHIPMENTS, packed, "ship", {"shipped_on": soon(-3)})
+    await after.left(order)
+    found = await after.compared(order)
+    assert (found["due_on"], found["ready_on"], found["days_late"]) == (soon(-5), soon(-3), 2)
+    assert found["shipped_on"] == soon(0)
+
+
+async def test_what_the_previous_version_may_do_with_a_closed_order(after):
+    order, shipment = await after.sent_order()
+    shipment = await after.signed(shipment)
+    await after.was(ORDERS, await after.shown(order), "close")
+    # it knows nothing of closing, and takes the shipment back
+    await after.api.sql("UPDATE mrp.shipment SET delivered_on = NULL")
+    back = await after.get(f"{SHIPMENTS}/{shipment['id']}")
+    back = await after.was(SHIPMENTS, back, "undo")
+    assert (await after.shown(order))["status"] == "ready"
+    await after.was(SHIPMENTS, back, "ship", {})
+    assert (await after.shown(order))["status"] == "shipped"
 
 
 async def test_ac_fbk_07_without_the_right_for_costs(after):

@@ -182,8 +182,11 @@ def uses_deleted(names: list[str]) -> AppError:
 def in_use(users: Sequence[str], *, only_deleted: bool = False) -> AppError:
     """Something cannot be deleted because of these; names up to 10 of them (BR-GEN-008)."""
     code = "in_use_by_deleted" if only_deleted else "in_use"
-    names = [*users[:10], *(["…"] if len(users) > 10 else [])]
-    return AppError(409, code, f"error.{code}", details={"users": ", ".join(names)})
+    return AppError(409, code, f"error.{code}", details={"users": first_ten(users)})
+
+
+def first_ten(names: Sequence[str]) -> str:
+    return ", ".join([*names[:10], *(["…"] if len(names) > 10 else [])])
 
 
 _HTTP_CODES = {

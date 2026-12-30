@@ -366,7 +366,6 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
         CheckConstraint("payment_days >= 0", name="payment_days"),
         CheckConstraint("payment_from IN ('invoice_date', 'end_of_month')", name="payment_from"),
         CheckConstraint("deleted_at IS NULL OR status = 'draft'", name="deleted"),
-        CheckConstraint("closed_at IS NULL OR is_shipped", name="closed"),
     )
 
     code: Mapped[str] = mapped_column(Text)
@@ -397,17 +396,16 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     goods_booked: Mapped[bool] = mapped_column(server_default=false())  # perhaps still coming
     # All of it has left; the status stays `confirmed`, which the previous version knows.
     is_shipped: Mapped[bool] = mapped_column(server_default=false())
-    # Nothing is left to do for it (BR-SAL-013).
+    # Nothing is left to do for it (BR-SAL-013). Counts only while all of it has left: the
+    # previous version can take a shipment back, and does not know this column.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def state(self) -> str:
         """The status as people see it."""
-        if self.closed_at is not None:
-            return "closed"
         if self.is_shipped:
-            return "shipped"
+            return "shipped" if self.closed_at is None else "closed"
         if self.goods_ready:
             return "ready"
         return "preparing" if self.goods_booked else self.status

@@ -228,8 +228,8 @@ async def list_page(
     if wanted.status in ("confirmed", *_GOODS):
         conditions.append(CustomerOrder.goods_ready.is_(wanted.status == "ready"))
         conditions.append(CustomerOrder.goods_booked.is_(wanted.status != "confirmed"))
-    if wanted.status in ("confirmed", "shipped", *_GOODS):
-        conditions.append(CustomerOrder.is_shipped.is_(wanted.status == "shipped"))
+    if wanted.status in ("confirmed", "shipped", "closed", *_GOODS):
+        conditions.append(CustomerOrder.is_shipped.is_(wanted.status in ("shipped", "closed")))
     if wanted.status in ("shipped", "closed"):
         closed = CustomerOrder.closed_at
         is_closed = wanted.status == "closed"
@@ -730,12 +730,16 @@ def _not_accepted(code: str) -> AppError:
 async def _like(db: AsyncSession, order_id: uuid.UUID) -> tuple[dict[str, Any], list[Line]]:
     """AC-SAL-29; its lines may have changed since they were read, which does not matter."""
     view = await _view(db, order_id)
-    customer = await _customer(db, view.customer.id)
+    values = await _terms_of(db, view)
     await quotations.hold_items(db, [one.line.item_id for one in view.lines])
-    values = {name: getattr(view.order, name) for name in _TERMS}
     fields = [name for name in _LINE_FIELDS if name != "deliver_on"]
     lines = [{name: getattr(one.line, name) for name in fields} for one in view.lines]
-    return {**values, "customer_id": customer.id}, [{**one, "deliver_on": None} for one in lines]
+    return values, [{**one, "deliver_on": None} for one in lines]
+
+
+async def _terms_of(db: AsyncSession, view: OrderView) -> dict[str, Any]:
+    customer = await _customer(db, view.customer.id)
+    return {name: getattr(view.order, name) for name in _TERMS} | {"customer_id": customer.id}
 
 
 async def _summed(db: AsyncSession, order_id: uuid.UUID) -> OrderView:
@@ -1018,14 +1022,13 @@ async def replacement(
     quantity: Decimal,
 ) -> OrderView:
     """A draft for the same customer with goods that cost nothing (FR-FBK-03)."""
-    values, _ = await _like(db, order_id)
-    before = (await _view(db, order_id)).order
-    await quotations.hold_items(db, [item_id])
-    values |= {
-        "manager_id": before.manager_id,
-        "customer_reference": before.customer_reference,
+    view = await _view(db, order_id)
+    values = await _terms_of(db, view) | {
+        "manager_id": view.order.manager_id,
+        "customer_reference": view.order.customer_reference,
         "notes": None,  # they were about the other delivery
     }
+    await quotations.hold_items(db, [item_id])
     line: Line = {
         "description": description,
         "item_id": item_id,
@@ -1078,7 +1081,7 @@ class Quoted:
     """What one piece of each line of an order was thought to cost; None: nobody knew."""
 
     unit_costs: dict[uuid.UUID, Decimal | None]
-    rate: Decimal | None  # of the currency of the order, then
+    rate: Decimal | None  # then; None also if the order has another currency than the offer
 
 
 async def quoted(db: AsyncSession, view: OrderView) -> Quoted | None:
@@ -1099,7 +1102,8 @@ async def quoted(db: AsyncSession, view: OrderView) -> Quoted | None:
         same.sort(key=lambda row: row.quantity != line.quantity)
         first = same[0] if same else None
         costs[line.id] = first.unit_cost if first and first.cost_complete else None
-    return Quoted(costs, rows[0].exchange_rate if rows else None)
+    same_currency = rows and rows[0].currency == order.currency
+    return Quoted(costs, rows[0].exchange_rate if same_currency else None)
 
 
 # ---- on paper

@@ -1,8 +1,15 @@
-.feedback-text.ant-typography {
-  margin: 0;
+.feedback-text {
   max-width: 420px;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.feedback-text.ant-typography {
+  margin: 0;
+}
+
+.feedback-result {
+  max-width: none;
 }
 
 .feedback-links {

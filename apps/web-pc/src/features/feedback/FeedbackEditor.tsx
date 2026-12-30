@@ -96,7 +96,9 @@ export function FeedbackEditor(props: { feedback: Feedback }) {
         api.POST("/api/v1/feedback/{feedback_id}/replacement", {
           params: {
             path: { feedback_id: base.id },
-            header: { "idempotency-key": submissionKey({ replace: base.id }) },
+            header: {
+              "idempotency-key": submissionKey({ replace: base.id, version: base.version }),
+            },
           },
         }),
       ),
@@ -173,7 +175,7 @@ export function FeedbackEditor(props: { feedback: Feedback }) {
             showIcon
             className="feedback-links"
             message={t(SOLUTIONS[base.solution]) + (base.done_at ? ` (${day(base.done_at)})` : "")}
-            description={<div className="feedback-text">{base.result}</div>}
+            description={<div className="feedback-text feedback-result">{base.result}</div>}
           />
         )}
         <Fields feedback={base} people={people} />

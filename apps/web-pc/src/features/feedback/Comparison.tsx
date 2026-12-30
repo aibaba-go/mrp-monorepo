@@ -39,7 +39,7 @@ export function Comparison({ orderId }: { orderId: string }) {
 
 function Days({ found }: { found: Compared }) {
   const t = useT();
-  const { due_on, shipped_on, delivered_on, days_late } = found;
+  const { due_on, ready_on, shipped_on, delivered_on, days_late } = found;
   const inTime = () => {
     if (days_late == null) return "";
     if (days_late > 0) return ` (${t("comparison.late", { n: days_late })})`;
@@ -51,7 +51,13 @@ function Days({ found }: { found: Compared }) {
       <dt>{t("order.deliverOn")}</dt>
       <dd>{due_on ?? "–"}</dd>
       <dt>{t("shipment.shippedAt")}</dt>
-      <dd>{shipped_on + inTime()}</dd>
+      <dd>{(ready_on ?? shipped_on) + inTime()}</dd>
+      {ready_on && ready_on !== shipped_on && (
+        <>
+          <dt>{t("comparison.lastShipped")}</dt>
+          <dd>{shipped_on}</dd>
+        </>
+      )}
       <dt>{t("shipment.deliveredOn")}</dt>
       <dd>{delivered_on ?? "–"}</dd>
     </dl>

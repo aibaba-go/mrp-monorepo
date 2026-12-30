@@ -14,7 +14,7 @@ import { useRecordEditor, type EditedRecord } from "../../components/useRecordEd
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { useUnits } from "../items";
-import { Comparison, FeedbackOfOrder } from "../feedback";
+import { Comparison, FeedbackOfOrder, ReplacementFor } from "../feedback";
 import { ShipmentsOfOrder } from "../shipping";
 import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
@@ -217,6 +217,7 @@ export function OrderEditor(props: { order: Order }) {
               ({t("quotation.version", { n: base.quotation_number ?? "" })})
             </span>
           )}
+          <ReplacementFor orderId={base.id} />
         </Space>
         {editable ? (
           <Fields

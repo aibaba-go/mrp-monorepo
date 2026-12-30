@@ -172,6 +172,30 @@ function OneFeedback({ id }: { id: string }) {
   return <QueryView query={query}>{(one) => <FeedbackEditor feedback={one} />}</QueryView>;
 }
 
+/** On the page of an order that replaces goods: why it is there (AC-FBK-03). */
+export function ReplacementFor({ orderId }: { orderId: string }) {
+  const t = useT();
+  const { api, can, key, path } = useCompany();
+  const query = { replacement_id: orderId };
+  const { data } = useQuery({
+    queryKey: key("feedback", "list", "replaced-by", orderId),
+    queryFn: () => call(api.GET("/api/v1/feedback", { params: { query } })),
+    enabled: can("feedback:read"),
+  });
+  if (!data?.items.length) return null;
+  return (
+    <span>
+      {t("feedback.replacementFor")}:{" "}
+      {data.items.map(({ id, code }, place) => (
+        <span key={id}>
+          {place > 0 && ", "}
+          <Link to={path(`/feedback/${id}`)}>{code}</Link>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** On the page of an order of which something has left. */
 export function FeedbackOfOrder(props: {
   order: { id: string; lines: { shipped: string }[] };

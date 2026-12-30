@@ -9550,13 +9550,28 @@
                 "type": "null"
               }
             ],
+            "description": "Of the line that was the latest",
             "title": "Due On"
           },
           "has_quotation": {
             "title": "Has Quotation",
             "type": "boolean"
           },
+          "ready_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When all of that line had left",
+            "title": "Ready On"
+          },
           "shipped_on": {
+            "description": "The last shipment",
             "format": "date",
             "title": "Shipped On",
             "type": "string"
@@ -9564,6 +9579,7 @@
         },
         "required": [
           "due_on",
+          "ready_on",
           "shipped_on",
           "delivered_on",
           "days_late",
@@ -17436,6 +17452,7 @@
             "title": "Actual Margin"
           },
           "is_complete": {
+            "description": "False: some lines are not in these figures",
             "title": "Is Complete",
             "type": "boolean"
           },
@@ -21905,6 +21922,25 @@
                 }
               ],
               "title": "Order Id"
+            }
+          },
+          {
+            "description": "The order that replaces the goods",
+            "in": "query",
+            "name": "replacement_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The order that replaces the goods",
+              "title": "Replacement Id"
             }
           },
           {

@@ -19,7 +19,8 @@ const FEEDBACK: Omit<Feedback, "deleted"> = {
   ...{ manufacturing_order_code: null, bom_id: null, bom_code: null, version: 1 },
 };
 const COMPARED = {
-  ...{ due_on: "2026-12-28", shipped_on: "2026-12-30", delivered_on: null, days_late: 2 },
+  ...{ due_on: "2026-12-28", ready_on: "2026-12-30", shipped_on: "2026-12-31" },
+  ...{ delivered_on: null, days_late: 2 },
   has_quotation: true,
   costs: {
     ...{ quoted: "295", actual: "325", more: "30", is_complete: true },
@@ -88,7 +89,7 @@ function setUp(
   const backend = new Backend({
     "GET /feedback": ({ query }) => {
       asked.push(Object.fromEntries(query));
-      return pageOf([one]);
+      return pageOf(query.get("replacement_id") === "o" ? [] : [one]);
     },
     "POST /feedback": note("create"),
     "GET /feedback/f": () => one,
@@ -239,10 +240,34 @@ it("AC-FBK-06 compares the order with the quotation", async () => {
   setUp("/customer-orders/o");
   const compared = await region("Compared with the plan");
   expect(await compared.findByText("2026-12-30 (2 days late)")).toBeInTheDocument();
+  expect(compared.getByText("Last shipment").nextSibling).toHaveTextContent("2026-12-31");
   const costs = compared.getByRole("row", { name: /Costs/ });
   expect(costs).toHaveTextContent("Costs295.00325.00+30.00");
   expect(compared.getByRole("row", { name: /Margin/ })).toHaveTextContent("Margin41.0 %35.0 %");
   expect(await (await region("Customer feedback")).findByText("FB00001")).toBeInTheDocument();
+});
+
+it("AC-FBK-03 a replacement order leads to its feedback", async () => {
+  const { backend } = setUp("/customer-orders/o", { order: { status: "draft" } });
+  backend.handlers["GET /feedback"] = ({ query }) =>
+    pageOf(query.get("replacement_id") === "o" ? [FEEDBACK] : []);
+  expect(await screen.findByText(/Replacement for feedback/)).toHaveTextContent("FB00001");
+});
+
+it("each replacement is a new one, also of the same feedback", async () => {
+  const { backend } = setUp("/feedback/f");
+  const keys: (string | null)[] = [];
+  let version = 1;
+  backend.handlers["POST /feedback/f/replacement"] = ({ headers }) => {
+    keys.push(headers.get("Idempotency-Key"));
+    version += 1; // somebody has taken the link away meanwhile
+    return { ...FEEDBACK, version };
+  };
+  await press("Make replacement order");
+  await waitFor(() => expect(keys).toHaveLength(1));
+  await press("Make replacement order");
+  await waitFor(() => expect(keys).toHaveLength(2));
+  expect(keys[0]).not.toBe(keys[1]);
 });
 
 it("AC-FBK-07 shows no costs to those who may not see them", async () => {

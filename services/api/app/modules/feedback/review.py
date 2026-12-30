@@ -92,7 +92,8 @@ class Costs:
 @dataclass(frozen=True)
 class Comparison:
     due_on: date | None  # of the line that was the latest
-    shipped_on: date  # that line; without a day for any line: the last one
+    ready_on: date | None  # when all of that line had left
+    shipped_on: date  # the last shipment
     delivered_on: date | None  # when the last shipment was received, once all were
     days_late: int | None  # below 0: early
     costs: Costs | None  # only for an order that was made from a quotation
@@ -105,7 +106,7 @@ async def comparison(database: Database, order_id: uuid.UUID) -> Comparison:
             raise AppError(409, "not_all_shipped", "error.not_all_shipped")
         sent = await shipping.sent_lines(db, order_id)
         received = [one.delivered_on for one in await shipping.of_order(db, order_id)]
-        costs = await _costs(db, view, [line.id for line, _ in sent if line.lot_id])
+        costs = await _costs(db, view, [line for line, _ in sent])
     last: dict[uuid.UUID, date] = {}
     for line, moment in sent:
         if line.order_line_id is not None:
@@ -116,27 +117,33 @@ async def comparison(database: Database, order_id: uuid.UUID) -> Comparison:
         for one in view.lines
         if one.needed_on is not None and one.line.id in last
     ]
-    days_late, due_on, shipped_on = max(due) if due else (None, None, max(last.values()))
+    days_late, due_on, ready_on = max(due) if due else (None, None, None)
     days = [day for day in received if day is not None]
     delivered_on = max(days) if days and len(days) == len(received) else None
-    return Comparison(due_on, shipped_on, delivered_on, days_late, costs)
+    return Comparison(due_on, ready_on, max(last.values()), delivered_on, days_late, costs)
 
 
 async def _costs(
-    db: AsyncSession, view: crm.OrderView, sent_ids: Sequence[uuid.UUID]
+    db: AsyncSession, view: crm.OrderView, sent: Sequence[shipping.ShipmentLine]
 ) -> Costs | None:
+    """Only of lines of which both are known, so that they can be compared."""
     quoted = await crm.quoted(db, view)
     if quoted is None:
         return None
-    thought, complete = Decimal(0), True
+    used = await inventory.uses.of_lines(db, [line.id for line in sent if line.lot_id])
+    spent: dict[uuid.UUID | None, Decimal] = {}
+    unknown = {line.order_line_id for line in sent if line.id not in used}  # like a service
+    for line in sent:
+        value = used.get(line.id, inventory.uses.NOTHING).value
+        spent[line.order_line_id] = spent.get(line.order_line_id, Decimal(0)) + value
+    thought, actual, complete = Decimal(0), Decimal(0), True
     for one in view.lines:
         unit_cost = quoted.unit_costs[one.line.id]
-        if unit_cost is None or not one.is_stocked:  # of a service nobody knows what it has cost
+        if unit_cost is None or one.line.id in unknown:
             complete = False
-        if unit_cost is not None:
-            thought = exact.add(thought, exact.multiply(unit_cost, one.line.quantity))
-    used = await inventory.uses.of_lines(db, sent_ids)
-    actual = sum((one.value for one in used.values()), Decimal(0))
+            continue
+        thought = exact.add(thought, exact.multiply(unit_cost, one.line.quantity))
+        actual = exact.add(actual, spent[one.line.id])
     thought = exact.rounded(thought, 2)
     sums = view.sums
     margins: tuple[Decimal | None, Decimal | None] = (None, None)

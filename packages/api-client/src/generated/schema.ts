@@ -6449,13 +6449,22 @@ export interface components {
             days_late: number | null;
             /** Delivered On */
             delivered_on: string | null;
-            /** Due On */
+            /**
+             * Due On
+             * @description Of the line that was the latest
+             */
             due_on: string | null;
             /** Has Quotation */
             has_quotation: boolean;
             /**
+             * Ready On
+             * @description When all of that line had left
+             */
+            ready_on: string | null;
+            /**
              * Shipped On
              * Format: date
+             * @description The last shipment
              */
             shipped_on: string;
         };
@@ -9313,7 +9322,10 @@ export interface components {
             actual: string;
             /** Actual Margin */
             actual_margin: string | null;
-            /** Is Complete */
+            /**
+             * Is Complete
+             * @description False: some lines are not in these figures
+             */
             is_complete: boolean;
             /**
              * More
@@ -11458,6 +11470,8 @@ export interface operations {
                 kind?: ("quality" | "quantity" | "delivery" | "packaging" | "other") | null;
                 manager_id?: string | null;
                 order_id?: string | null;
+                /** @description The order that replaces the goods */
+                replacement_id?: string | null;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */

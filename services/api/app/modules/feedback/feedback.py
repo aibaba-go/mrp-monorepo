@@ -20,7 +20,7 @@ from app.core.access import not_found
 from app.core.action_log import changed, record
 from app.core.clock import local_today, utcnow
 from app.core.db import broken_constraint
-from app.core.errors import AppError, wrong
+from app.core.errors import AppError, first_ten, wrong
 from app.core.fields import plain
 from app.core.lists import ListQuery
 from app.core.numbers import take_number
@@ -70,6 +70,7 @@ class FeedbackFilter:
     kind: str | None = None
     manager_id: uuid.UUID | None = None
     order_id: uuid.UUID | None = None
+    replacement_id: uuid.UUID | None = None
 
 
 def _wrong_status() -> AppError:
@@ -98,6 +99,7 @@ async def list_page(
             (Feedback.kind, wanted.kind),
             (Feedback.manager_id, wanted.manager_id),
             (Feedback.order_id, wanted.order_id),
+            (Feedback.replacement_id, wanted.replacement_id),
         )
         if value is not None
     ]
@@ -379,7 +381,7 @@ async def close(database: Database, order_id: uuid.UUID, version: int) -> Custom
         left = [one.code for one in shipments if one.delivered_on is None]
         still = (Feedback.order_id == order_id, Feedback.status != "done")
         if left := left + await repository.codes(db, *still):
-            details = {"names": ", ".join(left)}
+            details = {"names": first_ten(left)}
             raise AppError(409, "cannot_close", "error.cannot_close", None, details)
         return await crm.close_order(db, order_id, version)
 

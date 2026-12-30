@@ -111,6 +111,7 @@ const en = {
   "comparison.incomplete":
     "The cost of some lines is not known, so they are not in these figures and there is no margin.",
   "comparison.late": "{n} days late",
+  "comparison.lastShipped": "Last shipment",
   "comparison.margin": "Margin",
   "comparison.of": "Compared",
   "comparison.onTime": "on time",
@@ -216,6 +217,7 @@ const en = {
   "feedback.reopen": "Open again",
   "feedback.replace": "Make replacement order",
   "feedback.replacement": "Replacement order",
+  "feedback.replacementFor": "Replacement for feedback",
   "feedback.reportedOn": "Reported on",
   "feedback.restore": "Restore",
   "feedback.result": "Result",

@@ -1,12 +1,13 @@
-"""Endpoints for feedback of customers, and for the end of their orders (FR-FBK). Everybody sees
-only the documents, costs and margins that their other rights allow."""
+"""Endpoints for feedback of customers, and for the end of their orders (FR-FBK). As elsewhere,
+everybody sees the numbers of linked documents. Where goods came from, costs and margins are only
+for those whose other rights allow it."""
 
 import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.access import Access, database, requires
@@ -158,14 +159,15 @@ class OrderCosts(BaseModel):
     quoted: Amount
     actual: Amount
     more: Difference = Field(description="Below 0: it has cost less")
-    is_complete: bool
+    is_complete: bool = Field(description="False: some lines are not in these figures")
     quoted_margin: Difference | None = Field(description="Percent; only for who may see prices")
     actual_margin: Difference | None
 
 
 class OrderComparison(BaseModel):
-    due_on: date | None
-    shipped_on: date
+    due_on: date | None = Field(description="Of the line that was the latest")
+    ready_on: date | None = Field(description="When all of that line had left")
+    shipped_on: date = Field(description="The last shipment")
     delivered_on: date | None
     days_late: int | None = Field(description="Below 0: early")
     has_quotation: bool
@@ -223,8 +225,11 @@ async def list_feedback(
     kind: Kind | None = None,
     manager_id: uuid.UUID | None = None,
     order_id: uuid.UUID | None = None,
+    replacement_id: Annotated[
+        uuid.UUID | None, Query(description="The order that replaces the goods")
+    ] = None,
 ) -> Page[FeedbackInList]:
-    wanted = service.FeedbackFilter(status, kind, manager_id, order_id)
+    wanted = service.FeedbackFilter(status, kind, manager_id, order_id, replacement_id)
     rows, total, more = await service.list_page(db, listing, wanted)
     return Page(
         items=[FeedbackInList(**_head(row)) for row in rows],
@@ -343,6 +348,7 @@ async def compare(order_id: uuid.UUID, reader: OrderReader, db: Db) -> OrderComp
     margins = "prices:read" in may
     return OrderComparison(
         due_on=found.due_on,
+        ready_on=found.ready_on,
         shipped_on=found.shipped_on,
         delivered_on=found.delivered_on,
         days_late=found.days_late,

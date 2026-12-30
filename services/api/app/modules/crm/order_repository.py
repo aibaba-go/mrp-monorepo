@@ -168,7 +168,9 @@ async def quoted_boms(
 
 async def quoted_costs(
     db: AsyncSession, quotation_id: uuid.UUID, number: int
-) -> Sequence[Row[uuid.UUID | None, str, Decimal, Decimal | None, bool | None, Decimal | None]]:
+) -> Sequence[
+    Row[uuid.UUID | None, str, Decimal, Decimal | None, bool | None, Decimal | None, str]
+]:
     """Of what the customer has chosen in this version, as it was when that was sent."""
     line, price, version = QuotationLine, QuotationPrice, QuotationVersion
     statement = (
@@ -179,6 +181,7 @@ async def quoted_costs(
             price.unit_cost,
             price.cost_complete,
             version.exchange_rate,
+            version.currency,
         )
         .join(version, (version.tenant_id == line.tenant_id) & (version.id == line.version_id))
         .join(price, (price.tenant_id == line.tenant_id) & (price.line_id == line.id))
@@ -197,9 +200,10 @@ async def set_goods(
     shipped: bool | None = None,
 ) -> None:
     """Without another version: somebody who edits the order meanwhile has no conflict."""
-    values = {"goods_booked": booked, "goods_ready": ready}
+    values: dict[str, Any] = {"goods_booked": booked, "goods_ready": ready}
     if shipped is not None:
-        values["is_shipped"] = shipped
+        # whatever was closed has more to come now
+        values |= {"is_shipped": shipped, "closed_at": None}
     statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(values)
     await db.execute(statement.execution_options(synchronize_session=False))
 
