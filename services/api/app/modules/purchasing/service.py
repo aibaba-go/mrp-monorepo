@@ -28,7 +28,7 @@ from app.core.versions import check_version
 from app.domain.purchasing import price_per_unit, rank
 from app.modules.items import service as items
 from app.modules.items.service import Item
-from app.modules.purchasing import repository
+from app.modules.purchasing import orders, repository
 from app.modules.purchasing.models import PurchaseTerm, Vendor, VendorContact
 from app.modules.settings import service as settings
 
@@ -192,6 +192,8 @@ async def delete_vendor(database: Database, vendor_id: uuid.UUID, version: int) 
         if users := await repository.items_of_vendor(db, vendor_id, limit=11):
             present = [item for item in users if item.deleted_at is None]
             raise in_use([_label(i) for i in present or users], only_deleted=not present)
+        if users := await orders.users_of_vendor(db, vendor_id):
+            raise in_use(users)
         vendor.deleted_at = func.now()
         await record(db, "delete", "vendor", vendor_id, _label(vendor))
 
@@ -295,7 +297,15 @@ async def terms_in_order(
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """The vendors whose terms keep an item from being deleted (FR-ITM-06)."""
     rows = await repository.terms_of_item(db, item_id)
-    return sorted({row[3].name for row in rows})
+    return sorted({row[3].name for row in rows}) + await orders.users_of_item(db, item_id)
+
+
+async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
+    return await orders.users_of_unit(db, unit_id)
+
+
+async def order_names(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return await orders.names_of(db, ids)
 
 
 async def terms_of_vendor(

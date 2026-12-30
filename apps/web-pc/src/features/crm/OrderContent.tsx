@@ -2,15 +2,16 @@ import { StatusTag, useDecimal } from "@mrp/ui";
 import { Descriptions, Table, Typography } from "antd";
 import { Link } from "react-router";
 
+import { DocumentTotals } from "../../components/DocumentTotals";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { itemsOf, ItemLinks } from "./InquiryLines";
 import { ORDER_STATUSES, type Order, type OrderInList, type OrderLine } from "./orderFields";
-import { QuotationTotals } from "./QuotationContent";
 
 const TONES = {
   draft: "neutral",
   confirmed: "warning",
+  preparing: "warning",
   ready: "success",
   canceled: "neutral",
 } as const;
@@ -133,7 +134,7 @@ export function OrderContent({ order }: { order: Order }) {
         ]}
       />
       {prices ? (
-        <QuotationTotals
+        <DocumentTotals
           totals={order.totals}
           currency={order.currency}
           discount={order.discount}

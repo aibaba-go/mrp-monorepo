@@ -18,7 +18,7 @@ import { permissionName, roleName } from "../identity";
 import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, ORDER_LOG_FIELDS, QUOTATION_LOG_FIELDS } from "../crm";
 import { STOCK_LOG_FIELDS } from "../inventory";
 import { ITEM_FIELDS } from "../items";
-import { TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
+import { PURCHASE_LOG_FIELDS, TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
 
 type Entry = components["schemas"]["LogEntry"];
@@ -53,6 +53,7 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   work_center: { label: "center", needs: "work_centers:read" },
   vendor: { label: "vendor", needs: "vendors:read" },
   exchange_rate: { label: "rates", needs: "costs:read" },
+  purchase_order: { label: "purchase", needs: "purchase_orders:read" },
   purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
@@ -90,6 +91,7 @@ const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   write_off: { ...STOCK_LOG_FIELDS, kind: "off.kind" },
   quotation: QUOTATION_LOG_FIELDS,
   customer_order: ORDER_LOG_FIELDS,
+  purchase_order: PURCHASE_LOG_FIELDS,
   company_settings: {
     name_th: "companySettings.nameTh",
     name_en: "companySettings.nameEn",
@@ -118,6 +120,7 @@ const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   inquiry: { status: "inquiry.status" },
   quotation: { status: "quotation.status", language: "customer.language" },
   customer_order: { status: "order.status", language: "customer.language" },
+  purchase_order: { status: "purchase.status" },
   interaction: { kind: "interaction.kind" },
   lot: { status: "lot.state" },
   write_off: { kind: "off.kind", status: "off.status" },

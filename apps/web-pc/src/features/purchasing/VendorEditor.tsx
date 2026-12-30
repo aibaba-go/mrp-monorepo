@@ -8,14 +8,8 @@ import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT, type TextKey } from "../../i18n";
 import { useCompany } from "../../layout/company";
-import {
-  clean,
-  EMPTY,
-  valuesOf,
-  VENDOR_FIELDS,
-  type Values,
-  type Vendor,
-} from "./fields";
+import { clean, EMPTY, valuesOf, VENDOR_FIELDS, type Values, type Vendor } from "./fields";
+import { PurchasesOfVendor } from "./PurchasePages";
 import { PurchaseTermsOfVendor } from "./PurchaseTerms";
 
 type Contacts = Vendor["contacts"];
@@ -28,7 +22,7 @@ const params = ({ id, version }: EditedRecord) => ({
 /** PG-PUR-06, a vendor or a new one (FR-VEN-01 to 03). */
 export function VendorEditor(props: { vendor?: Vendor }) {
   const t = useT();
-  const { api } = useCompany();
+  const { api, can } = useCompany();
   const countryName = useCountryName();
   const editor = useRecordEditor<Vendor, Values>({
     record: props.vendor,
@@ -131,6 +125,7 @@ export function VendorEditor(props: { vendor?: Vendor }) {
         </Form.Item>
       </RecordPage>
       {base && <PurchaseTermsOfVendor vendor={base} />}
+      {base && can("purchase_orders:read") && <PurchasesOfVendor vendor={base} />}
     </>
   );
 }

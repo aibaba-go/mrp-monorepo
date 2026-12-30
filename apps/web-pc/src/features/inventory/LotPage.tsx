@@ -22,7 +22,7 @@ import { RecordDialog } from "../../components/RecordDialog";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { MoveDialog, WriteOffDialog } from "./dialogs";
-import { CURRENCY, LOT_SOURCES, STOCK, type Lot } from "./fields";
+import { CURRENCY, LOT_SOURCES, LOT_STATES, STOCK, type Lot } from "./fields";
 import "./inventory.css";
 import { MoveList } from "./MoveList";
 
@@ -55,7 +55,7 @@ function LotDetails({ lot }: { lot: Lot }) {
   useEffect(() => {
     if (movedTo && movedTo !== lot.id) void navigate(path(`/lots/${movedTo}`));
   }, [movedTo]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each move
-  const canceled = lot.status === "canceled";
+  const isThere = lot.status === "received";
   const amount = (quantity: string) => `${decimal(quantity)} ${lot.unit_name}`;
   const fields = [
     [
@@ -64,7 +64,12 @@ function LotDetails({ lot }: { lot: Lot }) {
         {lot.item_code} {lot.item_name}
       </Link>,
     ],
-    [t("location"), lot.location_code],
+    ...(lot.expected_quantity != null
+      ? [
+          [t("stock.expected"), amount(lot.expected_quantity)],
+          [t("purchase.expectedOn"), lot.expected_on],
+        ]
+      : [[t("location"), lot.location_code]]),
     [t("lot.remaining"), amount(lot.remaining)],
     [t("lot.free"), amount(lot.free)],
     [t("lot.quantity"), amount(lot.quantity)],
@@ -75,7 +80,7 @@ function LotDetails({ lot }: { lot: Lot }) {
         ]
       : []),
     [t("lot.source"), t(LOT_SOURCES[lot.source])],
-    [t("lot.received"), day(lot.received_at)],
+    ...(isThere ? [[t("lot.received"), day(lot.received_at)]] : []),
     ...(lot.split_from_id
       ? [
           [
@@ -92,9 +97,13 @@ function LotDetails({ lot }: { lot: Lot }) {
     <>
       <PageHeader
         title={`${lot.code} ${lot.item_name}`}
-        tag={canceled && <StatusTag tone="neutral">{t("lot.state.canceled")}</StatusTag>}
+        tag={
+          lot.status !== "received" && (
+            <StatusTag tone="neutral">{t(LOT_STATES[lot.status])}</StatusTag>
+          )
+        }
         actions={
-          !canceled && (
+          isThere && (
             <Space wrap>
               {can("stock:update") && lot.remaining !== "0" && (
                 <>
@@ -105,11 +114,14 @@ function LotDetails({ lot }: { lot: Lot }) {
               {can("stock:update") && (
                 <Button onClick={() => open("correct")}>{t("lot.correct")}</Button>
               )}
-              {can("stock:delete") && !lot.split_from_id && lot.free === lot.quantity && (
-                <Button danger onClick={() => open("cancel")}>
-                  {t("lot.cancel")}
-                </Button>
-              )}
+              {can("stock:delete") &&
+                !lot.split_from_id &&
+                lot.source !== "purchase" &&
+                lot.free === lot.quantity && (
+                  <Button danger onClick={() => open("cancel")}>
+                    {t("lot.cancel")}
+                  </Button>
+                )}
             </Space>
           )
         }

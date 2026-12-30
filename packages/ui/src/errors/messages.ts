@@ -29,6 +29,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.cross_site": "This request did not come from a page of this system.",
     "error.currency_in_use":
       "The currency cannot change: there are purchase terms with prices in it.",
+    "error.day_missing": "Say when the goods are expected: for the order, or for each line.",
     "error.email_unavailable": "This system cannot send email at the moment.",
     "error.file_empty": "There is nothing in this file below the titles.",
     "error.file_too_large":
@@ -51,6 +52,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.item_not_stocked": "This item is not kept in stock.",
     "error.items_are_drafts": "These items are still drafts: {names}. Activate them first.",
     "error.last_administrator": "A company needs at least one active administrator.",
+    "error.line_received": "What was received cannot be changed here. Undo its receipt first.",
     "error.line_twice": "The same is in line {line} already.",
     "error.link_invalid": "This link is not valid: it was used, replaced, withdrawn or is too old.",
     "error.lot_in_use":
@@ -77,6 +79,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.other_unit":
       "{item} was counted in {unit} then, and has another unit now. Enter the parts by hand.",
     "error.own_role": "You cannot change your own role.",
+    "error.partly_received": "Something of this order was received already.",
     "error.password.common": "Too many people use this password. Choose another one.",
     "error.password.length": "A password has {minimum} to {maximum} characters.",
     "error.password.same_as_name": "The password must differ from your email and company name.",
@@ -85,6 +88,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.prices_missing": "Something has no price yet, or there is nothing to offer.",
     "error.quantity_twice": "Each quantity can only be there once.",
     "error.quotation_not_accepted": "The customer has not accepted quotation {name}.",
+    "error.rate_missing": "Enter the exchange rate.",
     "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
     "error.role_in_use":

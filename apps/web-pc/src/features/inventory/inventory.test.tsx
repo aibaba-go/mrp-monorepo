@@ -26,6 +26,8 @@ const LOT: Lot = {
   unit_cost: "5",
   value: "500",
   received_at: "2026-12-20T02:00:00Z",
+  expected_quantity: null,
+  expected_on: null,
   split_from_id: null,
   split_from_code: null,
   notes: null,
@@ -44,6 +46,8 @@ const LEVEL = {
   booked: "30",
   missing: "0",
   available: "70",
+  expected: "250",
+  projected: "320",
   value: "500",
   average_cost: "5",
 };
@@ -153,6 +157,20 @@ it("AC-INV-15 shows what is there and its value", async () => {
   expect(row).toHaveTextContent("500.00");
   expect(screen.getByText("500.00 THB")).toBeInTheDocument();
   expect(row).toHaveTextContent("70");
+  expect(row).toHaveTextContent("250320");
+});
+
+it("AC-PUR-17 what is expected is not there, and nothing can be done with it", async () => {
+  const coming = {
+    expected_quantity: "40",
+    expected_on: "2027-01-05",
+    source: "purchase" as const,
+  };
+  setUp("/lots/lot-1", { lot: { status: "expected", remaining: "0", ...coming } });
+  expect(await screen.findByText("40 pcs")).toBeInTheDocument();
+  expect(screen.getByText("2027-01-05")).toBeInTheDocument();
+  for (const name of ["Move", "Write off", "Correct", "Cancel entry"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
 it("AC-INV-43 a lot shows for whom it is kept, and gives it back", async () => {

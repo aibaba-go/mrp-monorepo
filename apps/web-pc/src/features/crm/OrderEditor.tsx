@@ -5,6 +5,7 @@ import { Alert, AutoComplete, Button, Form, Input, Select, Space } from "antd";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { DocumentTotals } from "../../components/DocumentTotals";
 import { PercentField } from "../../components/fields";
 import { CurrencyField, PaymentFields } from "../../components/party";
 import { RecordPage } from "../../components/RecordPage";
@@ -26,7 +27,6 @@ import {
 import { OrderGoods } from "./OrderGoods";
 import { OrderLineFields } from "./OrderLines";
 import { readCustomer, useManagers } from "./queries";
-import { QuotationTotals } from "./QuotationContent";
 import { useOrderSums } from "./useCalculation";
 import { useBeginOrder } from "./useBeginOrder";
 
@@ -70,7 +70,7 @@ export function OrderEditor(props: { order: Order }) {
   const { form, changed, editable } = editor;
   const base = editor.base!;
   const { status, lines } = base;
-  const isConfirmed = status === "confirmed" || status === "ready";
+  const isConfirmed = !["draft", "canceled"].includes(status);
   const mayRemove = can("customer_orders:delete") && can("prices:read");
 
   const move = async (action: "confirm" | "reopen" | "cancel" | "current-boms") => {
@@ -319,7 +319,7 @@ function Fields(props: {
         onItem={onItem}
       />
       <ErrorAlert error={error} />
-      <QuotationTotals
+      <DocumentTotals
         totals={result?.totals}
         currency={currency}
         discount={typed.discount}

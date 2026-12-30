@@ -64,6 +64,7 @@ async def delete_location(location_id: uuid.UUID, actor: Remover, version: Based
 def _shown[T: schemas.LotSummary](kind: type[T], view: service.LotView, reader: Access) -> T:
     lot = view.lot
     known = {name: getattr(lot, name) for name in kind.model_fields if hasattr(lot, name)}
+    known["status"] = lot.state
     if service.may_see_costs(reader):
         known["value"] = lot.remaining_value
     else:
@@ -89,9 +90,8 @@ async def list_lots(
     state: schemas.LotState = "there",
     item_id: uuid.UUID | None = None,
     location_id: uuid.UUID | None = None,
-    free: bool = False,
 ) -> Page[schemas.LotSummary]:
-    wanted = service.LotFilter(state, item_id, location_id, free)
+    wanted = service.LotFilter(state, item_id, location_id)
     rows, total, more = await service.list_lots(db, reader, listing, wanted)
     return Page(
         items=[_shown(schemas.LotSummary, view, reader) for view in rows],
@@ -233,6 +233,8 @@ async def set_counted_quantity(
 
 # ---- reports
 
+_PROMISES = ("booked", "missing", "available", "expected", "projected")
+
 
 @router.get("/stock", operation_id="listStock", response_model_exclude_unset=True)
 async def list_stock(
@@ -252,7 +254,7 @@ async def list_stock(
     def row(level: reports.Level) -> schemas.StockLevel:
         seen = {"value": level.value, "average_cost": level.average_cost} if costs else {}
         if reports.is_present(wanted):
-            seen |= {name: getattr(level, name) for name in ("booked", "missing", "available")}
+            seen |= {name: getattr(level, name) for name in _PROMISES}
         return schemas.StockLevel(
             id=level.item.id,
             code=level.item.code,

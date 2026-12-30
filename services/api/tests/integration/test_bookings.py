@@ -49,7 +49,8 @@ async def bookings_fit(keeper: Keeper) -> None:
         """
         SELECT 'lot', code FROM mrp.lot WHERE (
             SELECT coalesce(sum(b.quantity), 0) FROM mrp.booking b WHERE b.lot_id = lot.id
-          ) > CASE status WHEN 'canceled' THEN 0 ELSE quantity - quantity_consumed END
+          ) > CASE status WHEN 'canceled' THEN 0
+            ELSE coalesce(expected_quantity, quantity - quantity_consumed) END
         UNION ALL
         SELECT 'item', b.id::text FROM mrp.booking b LEFT JOIN mrp.customer_order_line l
           ON l.id = b.line_id AND l.item_id = b.item_id AND l.order_id = b.order_id
@@ -59,11 +60,20 @@ async def bookings_fit(keeper: Keeper) -> None:
         SELECT 'line', l.id::text FROM mrp.customer_order_line l WHERE quantity < (
             SELECT sum(b.quantity) FROM mrp.booking b WHERE b.line_id = l.id)
         UNION ALL
+        SELECT 'covered', o.code FROM mrp.customer_order o WHERE o.status = 'confirmed'
+          AND o.goods_booked <> (
+            SELECT count(*) > 0 AND coalesce(bool_and(l.quantity <= (
+                SELECT coalesce(sum(b.quantity), 0) FROM mrp.booking b
+                WHERE b.line_id = l.id AND b.lot_id IS NOT NULL)), false)
+            FROM mrp.customer_order_line l JOIN mrp.item i ON i.id = l.item_id AND i.is_stocked
+            WHERE l.order_id = o.id)
+        UNION ALL
         SELECT 'order', o.code FROM mrp.customer_order o WHERE o.status = 'confirmed'
           AND o.goods_ready <> (
             SELECT count(*) > 0 AND coalesce(bool_and(l.quantity <= (
                 SELECT coalesce(sum(b.quantity), 0) FROM mrp.booking b
-                WHERE b.line_id = l.id AND b.lot_id IS NOT NULL)), false)
+                JOIN mrp.lot ON lot.id = b.lot_id AND lot.expected_quantity IS NULL
+                WHERE b.line_id = l.id)), false)
             FROM mrp.customer_order_line l JOIN mrp.item i ON i.id = l.item_id AND i.is_stocked
             WHERE l.order_id = o.id)
         UNION ALL
@@ -71,7 +81,7 @@ async def bookings_fit(keeper: Keeper) -> None:
           WHERE o.status <> 'confirmed'
         UNION ALL
         SELECT 'state', o.code FROM mrp.customer_order o
-          WHERE o.goods_ready AND o.status <> 'confirmed'
+          WHERE (o.goods_ready OR o.goods_booked) AND o.status <> 'confirmed'
         """
     )
     assert wrong == []
@@ -476,7 +486,7 @@ async def test_only_lots_with_something_free(keeper):
     for quantity in ("5", "9"):
         await keeper.lot(table, quantity)
     await keeper.book(await keeper.confirmed(keeper.want(table, "7")))
-    [free] = (await keeper.get("/lots?free=true"))["items"]
+    [free] = (await keeper.get("/lots?state=bookable"))["items"]
     assert (free["code"], free["free"]) == ("L00002", "7")
 
 

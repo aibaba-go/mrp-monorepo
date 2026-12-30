@@ -1483,6 +1483,214 @@ export interface paths {
         patch: operations["updateNumberSeries"];
         trace?: never;
     };
+    "/api/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["listPurchaseOrders"];
+        put?: never;
+        /** Create Order */
+        post: operations["createPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate
+         * @description What the content of an order comes to, without saving it.
+         */
+        post: operations["calculatePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propose */
+        get: operations["proposePurchase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Order */
+        get: operations["getPurchaseOrder"];
+        put?: never;
+        post?: never;
+        /** Delete Order */
+        delete: operations["deletePurchaseOrder"];
+        options?: never;
+        head?: never;
+        /** Update Order */
+        patch: operations["updatePurchaseOrder"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description An ordered one, for good.
+         */
+        post: operations["cancelPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/lines/{line_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Line
+         * @description The rest of an order will not come.
+         */
+        post: operations["closePurchaseOrderLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/lines/{line_id}/undo-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Receipt */
+        post: operations["undoPurchaseReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place
+         * @description It was sent to the vendor: its goods are expected from now on.
+         */
+        post: operations["placePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive
+         * @description What has come, of all lines or of some.
+         */
+        post: operations["receivePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description It was not ordered after all.
+         */
+        post: operations["reopenPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{order_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Order */
+        post: operations["restorePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-terms": {
         parameters: {
             query?: never;
@@ -2193,6 +2401,25 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** ArrivedLine */
+        ArrivedLine: {
+            /**
+             * Line Id
+             * Format: uuid
+             */
+            line_id: string;
+            /**
+             * Location Id
+             * @description Needed for what is kept in stock
+             */
+            location_id?: string | null;
+            /**
+             * Quantity
+             * @description In the unit of the line; more than ordered is taken
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** BomChange */
         BomChange: {
             /** Code */
@@ -2816,7 +3043,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "ready" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "canceled";
             /**
              * Tax Rate
              * @example 12.5
@@ -2832,6 +3059,11 @@ export interface components {
         };
         /** CustomerOrderInList */
         CustomerOrderInList: {
+            /**
+             * Booked Lines
+             * @description Those of them whose goods are all booked
+             */
+            booked_lines: number;
             /** Code */
             code: string;
             /**
@@ -2870,14 +3102,14 @@ export interface components {
             manager_name: string | null;
             /**
              * Ready Lines
-             * @description Those of them that have all their goods
+             * @description Those of them whose goods are all there
              */
             ready_lines: number;
             /**
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "ready" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "canceled";
             /**
              * Stocked Lines
              * @description Of a confirmed order: lines that need goods
@@ -2922,7 +3154,7 @@ export interface components {
              * Goods
              * @description Empty for what is not kept in stock
              */
-            goods: ("not_booked" | "missing" | "ready") | null;
+            goods: ("not_booked" | "missing" | "delayed" | "possibly_delayed" | "expected" | "ready") | null;
             /**
              * Id
              * Format: uuid
@@ -3589,6 +3821,11 @@ export interface components {
         /** KeptGoods */
         KeptGoods: {
             /**
+             * Expected On
+             * @description Empty: it is there
+             */
+            expected_on: string | null;
+            /**
              * Id
              * Format: uuid
              * @description Of the booking
@@ -3777,12 +4014,19 @@ export interface components {
         LotDetails: {
             /**
              * Booked
-             * @description Of what is left, for orders
+             * @description Of what is left or coming, for orders
              * @example 12.5
              */
             booked: string;
             /** Code */
             code: string;
+            /** Expected On */
+            expected_on: string | null;
+            /**
+             * Expected Quantity
+             * @description What is coming; nothing is there yet
+             */
+            expected_quantity: string | null;
             /**
              * Free
              * @example 12.5
@@ -3831,7 +4075,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "count";
+            source: "manual" | "count" | "purchase";
             /** Split From Code */
             split_from_code: string | null;
             /** Split From Id */
@@ -3840,7 +4084,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "received" | "canceled";
+            status: "received" | "canceled" | "expected";
             /**
              * Unit Cost
              * @description Left out for people who may not see costs
@@ -3891,12 +4135,19 @@ export interface components {
         LotSummary: {
             /**
              * Booked
-             * @description Of what is left, for orders
+             * @description Of what is left or coming, for orders
              * @example 12.5
              */
             booked: string;
             /** Code */
             code: string;
+            /** Expected On */
+            expected_on: string | null;
+            /**
+             * Expected Quantity
+             * @description What is coming; nothing is there yet
+             */
+            expected_quantity: string | null;
             /**
              * Free
              * @example 12.5
@@ -3937,12 +4188,12 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "count";
+            source: "manual" | "count" | "purchase";
             /**
              * Status
              * @enum {string}
              */
-            status: "received" | "canceled";
+            status: "received" | "canceled" | "expected";
             /**
              * Unit Cost
              * @description Left out for people who may not see costs
@@ -4037,7 +4288,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase";
             /**
              * Value In
              * @example 12.5
@@ -4416,6 +4667,14 @@ export interface components {
              * @description Empty: the usual one
              */
             unit_cost?: string | null;
+        };
+        /** NewPurchaseOrder */
+        NewPurchaseOrder: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
         };
         /**
          * NewQuotation
@@ -5000,6 +5259,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[PurchaseOrderInList] */
+        Page_PurchaseOrderInList_: {
+            /** Items */
+            items: components["schemas"]["PurchaseOrderInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[QuotationInList] */
         Page_QuotationInList_: {
             /** Items */
@@ -5206,6 +5478,390 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PurchaseCalculation */
+        PurchaseCalculation: {
+            /** Amounts */
+            amounts: (string | null)[];
+            totals: components["schemas"]["PurchaseTotals"] | null;
+        };
+        /** PurchaseLineToCalculate */
+        PurchaseLineToCalculate: {
+            /**
+             * Price
+             * @description Needed before it is ordered
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        /**
+         * PurchaseOrderChange
+         * @description Only the fields that change; `lines` are all of them.
+         */
+        PurchaseOrderChange: {
+            /** Code */
+            code?: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency?: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount?: string;
+            /** Exchange Rate */
+            exchange_rate?: string | null;
+            /** Expected On */
+            expected_on?: string | null;
+            /**
+             * Fees
+             * @example 12.5
+             */
+            fees?: string;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["PurchaseOrderLineIn"][];
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate?: string;
+            /** Vendor Reference */
+            vendor_reference?: string | null;
+        };
+        /** PurchaseOrderDetails */
+        PurchaseOrderDetails: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Exchange Rate
+             * @description What 1 of its currency is worth in that of the company
+             */
+            exchange_rate?: string | null;
+            /** Expected On */
+            expected_on: string | null;
+            /**
+             * Fees
+             * @description Freight and others, part of the costs
+             */
+            fees?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Notes */
+            internal_notes: string | null;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Lines */
+            lines: components["schemas"]["PurchaseOrderLine"][];
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Ordered On */
+            ordered_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "ordered" | "received" | "canceled";
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+            totals?: components["schemas"]["PurchaseTotals"] | null;
+            /** Vendor Code */
+            vendor_code: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Reference */
+            vendor_reference: string | null;
+            /**
+             * Version
+             * @description Send it back as If-Match with a change
+             */
+            version: number;
+        };
+        /** PurchaseOrderInList */
+        PurchaseOrderInList: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /** Deleted */
+            deleted: boolean;
+            /** Expected On */
+            expected_on: string | null;
+            /**
+             * Gross
+             * @description Only for those who may see costs
+             */
+            gross?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Lines */
+            lines: number;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Received Lines */
+            received_lines: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "ordered" | "received" | "canceled";
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Reference */
+            vendor_reference: string | null;
+        };
+        /** PurchaseOrderLine */
+        PurchaseOrderLine: {
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Conversion
+             * @example 12.5
+             */
+            conversion: string;
+            /** Description */
+            description: string;
+            /** Expected On */
+            expected_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Stocked */
+            is_stocked: boolean;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Item Name */
+            item_name: string | null;
+            /** Item State */
+            item_state: string | null;
+            /**
+             * Lot Id
+             * @description Of the goods, from ordering on
+             */
+            lot_id: string | null;
+            /**
+             * Pieces
+             * @description In the unit of the item
+             * @example 12.5
+             */
+            pieces: string;
+            /**
+             * Price
+             * @description Only for those who may see costs
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Received At
+             * @description Empty: still to come
+             */
+            received_at: string | null;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Name */
+            unit_name: string;
+            /** Vendor Part No */
+            vendor_part_no: string | null;
+            /** Vendor Unit */
+            vendor_unit: string | null;
+        };
+        /** PurchaseOrderLineIn */
+        PurchaseOrderLineIn: {
+            /**
+             * Conversion
+             * @description Units of the item in one of it
+             * @default 1
+             * @example 12.5
+             */
+            conversion: string;
+            /** Description */
+            description: string;
+            /**
+             * Expected On
+             * @description Empty: that of the order
+             */
+            expected_on?: string | null;
+            /**
+             * Id
+             * @description Of a line that is there already
+             */
+            id?: string | null;
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Price
+             * @description Needed before it is ordered
+             */
+            price?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Unit Id
+             * @description Needed without an item, which has its own
+             */
+            unit_id?: string | null;
+            /** Vendor Part No */
+            vendor_part_no?: string | null;
+            /**
+             * Vendor Unit
+             * @description Empty: the unit of the item
+             */
+            vendor_unit?: string | null;
+        };
+        /** PurchaseOrderToCalculate */
+        PurchaseOrderToCalculate: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Fees
+             * @example 12.5
+             */
+            fees: string;
+            /** Lines */
+            lines: components["schemas"]["PurchaseLineToCalculate"][];
+            /**
+             * Tax Rate
+             * @example 12.5
+             */
+            tax_rate: string;
+        };
+        /**
+         * PurchaseProposal
+         * @description What the terms of the vendor say.
+         */
+        PurchaseProposal: {
+            /**
+             * Conversion
+             * @example 12.5
+             */
+            conversion: string;
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
+            /**
+             * Price
+             * @description Empty: there are no terms
+             */
+            price: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Vendor Part No */
+            vendor_part_no: string | null;
+            /** Vendor Unit */
+            vendor_unit: string | null;
+        };
+        /** PurchaseTotals */
+        PurchaseTotals: {
+            /**
+             * Discount
+             * @example 12.5
+             */
+            discount: string;
+            /**
+             * Fees
+             * @example 12.5
+             */
+            fees: string;
+            /**
+             * Gross
+             * @example 12.5
+             */
+            gross: string;
+            /**
+             * Lines Total
+             * @example 12.5
+             */
+            lines_total: string;
+            /**
+             * Net
+             * @example 12.5
+             */
+            net: string;
+            /**
+             * Tax
+             * @example 12.5
+             */
+            tax: string;
         };
         /** QuotationAcceptance */
         QuotationAcceptance: {
@@ -5669,6 +6325,16 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Receipt */
+        Receipt: {
+            /** Lines */
+            lines: components["schemas"]["ArrivedLine"][];
+            /**
+             * Received On
+             * @description Empty: now
+             */
+            received_on?: string | null;
+        };
         /** RecipeInList */
         RecipeInList: {
             /** Code */
@@ -5706,7 +6372,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
         /** Replaced */
         Replaced: {
             /**
@@ -5929,6 +6595,11 @@ export interface components {
             booked?: string | null;
             /** Code */
             code: string;
+            /**
+             * Expected
+             * @description Ordered, and not there yet
+             */
+            expected?: string | null;
             /** Group Name */
             group_name: string;
             /**
@@ -5949,6 +6620,11 @@ export interface components {
              * @example -12.5
              */
             on_hand: string;
+            /**
+             * Projected
+             * @description Available when all that is expected has come
+             */
+            projected?: string | null;
             /** Unit Name */
             unit_name: string;
             /**
@@ -5969,9 +6645,13 @@ export interface components {
             balance: string | null;
             /**
              * Document Code
-             * @description Of the write-off
+             * @description Of the write-off or the purchase order
              */
             document_code: string | null;
+            /** Document Id */
+            document_id: string | null;
+            /** Document Kind */
+            document_kind: string | null;
             /**
              * Id
              * Format: uuid
@@ -6009,7 +6689,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase";
             /** Unit Name */
             unit_name: string;
             /**
@@ -7634,7 +8314,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Left out: all but the canceled ones */
-                status?: ("draft" | "confirmed" | "ready" | "canceled") | null;
+                status?: ("draft" | "confirmed" | "preparing" | "ready" | "canceled") | null;
                 manager_id?: string | null;
                 customer_id?: string | null;
                 quotation_id?: string | null;
@@ -9837,10 +10517,9 @@ export interface operations {
     listLots: {
         parameters: {
             query?: {
-                state?: "there" | "used_up" | "canceled";
+                state?: "there" | "used_up" | "canceled" | "expected" | "bookable";
                 item_id?: string | null;
                 location_id?: string | null;
-                free?: boolean;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */
@@ -10324,6 +11003,503 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPurchaseOrders: {
+        parameters: {
+            query?: {
+                /** @description Left out: all but the canceled ones */
+                status?: ("new" | "ordered" | "received" | "canceled") | null;
+                manager_id?: string | null;
+                vendor_id?: string | null;
+                deleted?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PurchaseOrderInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPurchaseOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculatePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderToCalculate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseCalculation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposePurchase: {
+        parameters: {
+            query: {
+                vendor_id: string;
+                item_id: string;
+                /** @description In the unit of the item */
+                needed?: string;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updatePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    closePurchaseOrderLine: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoPurchaseReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    placePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receivePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Receipt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restorePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetails"];
                 };
             };
             /** @description Validation Error */
@@ -11541,7 +12717,7 @@ export interface operations {
                 item_id?: string | null;
                 lot_id?: string | null;
                 location_id?: string | null;
-                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation") | null;
+                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase") | null;
                 since?: string | null;
                 until?: string | null;
                 page?: number;

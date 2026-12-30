@@ -18,6 +18,7 @@ export const MESSAGE_KEYS = [
   "error.conversion_twice",
   "error.cross_site",
   "error.currency_in_use",
+  "error.day_missing",
   "error.email_unavailable",
   "error.file_empty",
   "error.file_too_large",
@@ -37,6 +38,7 @@ export const MESSAGE_KEYS = [
   "error.item_not_stocked",
   "error.items_are_drafts",
   "error.last_administrator",
+  "error.line_received",
   "error.line_twice",
   "error.link_invalid",
   "error.lot_in_use",
@@ -58,6 +60,7 @@ export const MESSAGE_KEYS = [
   "error.other_product",
   "error.other_unit",
   "error.own_role",
+  "error.partly_received",
   "error.password.common",
   "error.password.length",
   "error.password.same_as_name",
@@ -65,6 +68,7 @@ export const MESSAGE_KEYS = [
   "error.prices_missing",
   "error.quantity_twice",
   "error.quotation_not_accepted",
+  "error.rate_missing",
   "error.reason_required",
   "error.record_deleted",
   "error.role_in_use",
@@ -138,6 +142,12 @@ export const RESOURCES = {
   "prices": [
     "read",
     "update"
+  ],
+  "purchase_orders": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ],
   "quotations": [
     "read",

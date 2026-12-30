@@ -22,6 +22,7 @@ const PATHS = {
     "M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm14 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 5h8a3 3 0 0 1 0 7H9a3 3 0 0 0 0 7h8",
   center: "M3 21V10l6 4v-4l6 4V6h6v15zM7 17h2M12 17h2M17 17h1",
   rate: "M4 8h13l-3-3M20 16H7l3 3",
+  purchase: "M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01",
   vendor:
     "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   stock: "M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10",

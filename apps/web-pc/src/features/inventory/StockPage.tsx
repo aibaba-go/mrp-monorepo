@@ -55,7 +55,14 @@ export function StockPage() {
   const chosenDay = dayIn(filters.on);
   const day = chosenDay && chosenDay > today ? today : chosenDay;
   const on = day === today ? undefined : day;
-  const sortable = ["code", "name", "on_hand", "available", ...(costs ? ["value"] : [])];
+  const sortable = [
+    "code",
+    "name",
+    "on_hand",
+    "available",
+    "projected",
+    ...(costs ? ["value"] : []),
+  ];
   const query = {
     page: state.page,
     q: filters.q,
@@ -104,6 +111,18 @@ export function StockPage() {
         align: "right",
         sorter: true,
         render: (_, { available }) => decimal(available ?? "0"),
+      },
+      {
+        title: t("stock.expected"),
+        align: "right",
+        render: (_, { expected }) => decimal(expected ?? "0"),
+      },
+      {
+        key: "projected",
+        title: t("stock.projected"),
+        align: "right",
+        sorter: true,
+        render: (_, { projected }) => decimal(projected ?? "0"),
       },
     );
   if (costs)

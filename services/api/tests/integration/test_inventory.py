@@ -80,9 +80,9 @@ async def is_consistent(store: Store) -> None:
                    FROM mrp.stock_move GROUP BY 1) AS moved ON moved.lot_id = lot.id
         LEFT JOIN (SELECT lot_id, sum(quantity) AS quantity FROM mrp.write_off
                    WHERE status = 'valid' GROUP BY 1) AS gone ON gone.lot_id = lot.id
-        WHERE moved.quantity IS DISTINCT FROM
+        WHERE coalesce(moved.quantity, 0) <>
             CASE status WHEN 'canceled' THEN 0 ELSE lot.quantity - quantity_consumed END
-          OR moved.value IS DISTINCT FROM remaining_value
+          OR coalesce(moved.value, 0) <> remaining_value
           OR coalesce(gone.quantity, 0) <> quantity_consumed
         """
     )

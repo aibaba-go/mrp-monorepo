@@ -391,12 +391,15 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Follows the bookings while it is confirmed (BR-SAL-008); here so that lists can ask for it.
     goods_ready: Mapped[bool] = mapped_column(server_default=false())
+    goods_booked: Mapped[bool] = mapped_column(server_default=false())  # perhaps still coming
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def state(self) -> str:
         """The status as people see it."""
-        return "ready" if self.goods_ready else self.status
+        if self.goods_ready:
+            return "ready"
+        return "preparing" if self.goods_booked else self.status
 
 
 class CustomerOrderLine(TenantMixin, Base):

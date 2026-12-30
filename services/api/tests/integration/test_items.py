@@ -473,6 +473,7 @@ async def test_ac_set_12_numbers_of_items(office):
         "routing",
         "work_center",
         "vendor",
+        "purchase_order",
         "lot",
         "write_off",
     }

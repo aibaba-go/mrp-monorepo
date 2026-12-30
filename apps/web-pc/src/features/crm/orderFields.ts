@@ -12,6 +12,7 @@ export type OrderLine = Order["lines"][number];
 export const ORDER_STATUSES: Record<Order["status"], TextKey> = {
   draft: "order.status.draft",
   confirmed: "order.status.confirmed",
+  preparing: "order.status.preparing",
   ready: "order.status.ready",
   canceled: "order.status.canceled",
 };
@@ -20,6 +21,9 @@ export const ORDER_STATUSES: Record<Order["status"], TextKey> = {
 export const LINE_GOODS: Record<NonNullable<OrderLine["goods"]>, TextKey> = {
   not_booked: "order.goods.not_booked",
   missing: "order.goods.missing",
+  delayed: "order.goods.delayed",
+  possibly_delayed: "order.goods.possibly_delayed",
+  expected: "order.goods.expected",
   ready: "order.goods.ready",
 };
 

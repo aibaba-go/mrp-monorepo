@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     case,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -68,7 +69,7 @@ class Lot(VersionMixin, TenantMixin, Base):
         Index("ix_lot_location_id", "tenant_id", "location_id"),
         Index("ix_lot_split_from_id", "tenant_id", "split_from_id"),
         CheckConstraint("status IN ('received', 'canceled')", name="status"),
-        CheckConstraint("source IN ('manual', 'count')", name="source"),
+        CheckConstraint("source IN ('manual', 'count', 'purchase')", name="source"),
         CheckConstraint("quantity >= 0", name="quantity"),
         CheckConstraint("quantity_consumed BETWEEN 0 AND quantity", name="consumed"),  # INV-02
         CheckConstraint("unit_cost >= 0", name="unit_cost"),
@@ -76,6 +77,11 @@ class Lot(VersionMixin, TenantMixin, Base):
             "remaining_value >= 0 AND (remaining_value = 0 OR "
             "(quantity_consumed < quantity AND status <> 'canceled'))",
             name="remaining_value",
+        ),
+        CheckConstraint(
+            "(expected_quantity IS NULL) = (expected_on IS NULL) AND (expected_quantity IS NULL "
+            "OR (expected_quantity > 0 AND quantity = 0 AND status = 'received'))",
+            name="expected",
         ),
     )
 
@@ -92,6 +98,19 @@ class Lot(VersionMixin, TenantMixin, Base):
     split_from_id: Mapped[uuid.UUID | None]
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
+    # Goods that are on their way: nothing of them is there yet.
+    expected_quantity: Mapped[Decimal | None] = mapped_column(QUANTITY)
+    expected_on: Mapped[date | None]
+
+    @property
+    def state(self) -> str:
+        """The status as people see it."""
+        return "expected" if self.expected_quantity is not None else self.status
+
+    @property
+    def left(self) -> Decimal:
+        """What orders can count on: there, or coming."""
+        return self.remaining if self.expected_quantity is None else self.expected_quantity
 
     @property
     def remaining(self) -> Decimal:
@@ -102,6 +121,9 @@ class Lot(VersionMixin, TenantMixin, Base):
 
 
 REMAINING = case((Lot.status == "canceled", 0), else_=Lot.quantity - Lot.quantity_consumed)
+LEFT = func.coalesce(Lot.expected_quantity, REMAINING)
+# Which goods are used first: what is there before what is coming (BR-INV-006).
+USED_FIRST = (Lot.expected_on.asc().nulls_first(), Lot.received_at, Lot.id)
 
 
 class WriteOff(TenantMixin, Base):
@@ -145,7 +167,7 @@ class StockMove(TenantMixin, Base):
         Index("ix_stock_move_moved_at", "tenant_id", "moved_at"),
         CheckConstraint(
             "reason IN ('manual', 'count', 'cancel', 'write_off', 'undo', 'relocation', "
-            "'revaluation')",
+            "'revaluation', 'purchase')",
             name="reason",
         ),
         CheckConstraint("(document_kind IS NULL) = (document_id IS NULL)", name="document"),

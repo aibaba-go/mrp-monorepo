@@ -44,6 +44,7 @@ _QUOTATIONS = [
     "quotations:update",
 ]
 _ORDERS = [f"customer_orders:{action}" for action in ("create", "delete", "read", "update")]
+_PURCHASES = [f"purchase_orders:{action}" for action in ("create", "delete", "read", "update")]
 _STOCK = ["stock:create", "stock:delete", "stock:read", "stock:update"]
 _RECIPES = [
     f"{resource}:{action}"
@@ -63,6 +64,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_QUOTATIONS,
         *_ORDERS,
         *_RECIPES,
+        *_PURCHASES,
         *_VENDORS,
         *_COSTS,
         *_STOCK,
@@ -76,6 +78,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_QUOTATIONS,
         *_ORDERS,
         "boms:read",
+        "purchase_orders:read",
         "stock:read",
     ],
     "engineering": [
@@ -85,6 +88,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customers:read",
         "inquiries:read",
         "inquiries:update",
+        "purchase_orders:read",
         "vendors:read",
         *_COSTS,
         "stock:read",
@@ -95,6 +99,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customer_orders:read",
         "customers:read",
         "inquiries:read",
+        "purchase_orders:read",
         "vendors:read",
         *_COSTS,
         "stock:read",
@@ -106,6 +111,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "items:update",
         "boms:read",
         "customer_orders:read",
+        *_PURCHASES,
         *_VENDORS,
         *_COSTS,
         "stock:read",
@@ -115,6 +121,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "boms:read",
         "customer_orders:read",
         "customers:read",
+        "purchase_orders:read",
         "vendors:read",
         *_STOCK,
     ],
@@ -127,6 +134,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customer_orders:read",
         "customers:read",
         "inquiries:read",
+        "purchase_orders:read",
         "vendors:read",
         "stock:read",
     ],

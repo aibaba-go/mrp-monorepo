@@ -165,9 +165,13 @@ async def quoted_boms(
     return {item: (bom, revision) for item, bom, revision in rows if item and bom and revision}
 
 
-async def set_ready(db: AsyncSession, order_id: uuid.UUID, ready: bool) -> None:
+async def set_goods(db: AsyncSession, order_id: uuid.UUID, *, booked: bool, ready: bool) -> None:
     """Without another version: somebody who edits the order meanwhile has no conflict."""
-    statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(goods_ready=ready)
+    statement = (
+        update(CustomerOrder)
+        .where(CustomerOrder.id == order_id)
+        .values(goods_booked=booked, goods_ready=ready)
+    )
     await db.execute(statement.execution_options(synchronize_session=False))
 
 

@@ -1,4 +1,4 @@
-import { call } from "@mrp/api-client";
+import { call, type components } from "@mrp/api-client";
 import {
   DecimalField,
   ErrorAlert,
@@ -21,7 +21,14 @@ import { difference } from "../inventory";
 import "./crm.css";
 import { LINE_GOODS, type Order, type OrderLine } from "./orderFields";
 
-const TONES = { not_booked: "neutral", missing: "warning", ready: "success" } as const;
+const TONES = {
+  not_booked: "neutral",
+  missing: "warning",
+  delayed: "warning",
+  possibly_delayed: "warning",
+  expected: "neutral",
+  ready: "success",
+} as const;
 
 /** The goods that are kept for a confirmed order, and what is missing (FR-SAL-04, 13). */
 export function OrderGoods(props: { order: Order; onChanged: (order: Order) => void }) {
@@ -62,7 +69,7 @@ export function OrderGoods(props: { order: Order; onChanged: (order: Order) => v
                 {t("order.releaseAll")}
               </Button>
             )}
-            {order.status !== "ready" && (
+            {order.status === "confirmed" && (
               <Button
                 type="primary"
                 loading={book.pending}
@@ -102,7 +109,11 @@ export function OrderGoods(props: { order: Order; onChanged: (order: Order) => v
                       ) : (
                         one.lot_code
                       )}{" "}
-                      ({one.location_code})
+                      (
+                      {one.expected_on
+                        ? t("lot.expectedOn", { day: one.expected_on })
+                        : one.location_code}
+                      )
                       {mayBook && (
                         <Button
                           type="text"
@@ -179,7 +190,10 @@ function LotDialog(props: {
   const lots = useQuery({
     queryKey: key("stock", "lots", "free", line.item_id!),
     queryFn: async () => {
-      const query = { item_id: line.item_id!, free: true, page_size: 200, sort: "received_at" };
+      const query = {
+        ...{ item_id: line.item_id!, state: "bookable" as const },
+        ...{ page_size: 200, sort: "expected_on" },
+      };
       return (await call(api.GET("/api/v1/lots", { params: { query } }))).items;
     },
   });
@@ -210,10 +224,7 @@ function LotDialog(props: {
   );
 }
 
-function LotFields(props: {
-  line: OrderLine;
-  lots: { id: string; code: string; location_code: string; free: string; received_at: string }[];
-}) {
+function LotFields(props: { line: OrderLine; lots: components["schemas"]["LotSummary"][] }) {
   const { line, lots } = props;
   const t = useT();
   const decimal = useDecimal();
@@ -240,8 +251,9 @@ function LotFields(props: {
           }}
           options={lots.map((one) => ({
             value: one.id,
-            label: t("order.lot", {
-              ...{ lot: one.code, place: one.location_code, day: day(one.received_at) },
+            label: t(one.expected_on ? "order.lot.expected" : "order.lot", {
+              ...{ lot: one.code, place: one.location_code },
+              day: one.expected_on ?? day(one.received_at),
               quantity: `${decimal(one.free)} ${line.unit_name}`,
             }),
           }))}

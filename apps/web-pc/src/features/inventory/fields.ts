@@ -15,12 +15,14 @@ export const CURRENCY = "THB";
 
 export const LOT_STATES = {
   there: "lot.state.there",
+  expected: "lot.state.expected",
   used_up: "lot.state.used_up",
   canceled: "lot.state.canceled",
 } as const satisfies Record<string, TextKey>;
 export const LOT_SOURCES = {
   manual: "lot.source.manual",
   count: "lot.source.count",
+  purchase: "lot.source.purchase",
 } as const satisfies Record<LotRow["source"], TextKey>;
 export const OFF_KINDS = {
   damaged: "off.kind.damaged",
@@ -42,6 +44,7 @@ export const REASONS = {
   undo: "move.reason.undo",
   relocation: "move.reason.relocation",
   revaluation: "move.reason.revaluation",
+  purchase: "move.reason.purchase",
 } as const satisfies Record<Move["reason"], TextKey>;
 
 /** For the action log. */

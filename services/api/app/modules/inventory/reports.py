@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Subquery, and_, func, literal, or_, select
+from sqlalchemy import ColumnElement, Subquery, and_, false, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import Access
@@ -15,6 +15,7 @@ from app.core.errors import wrong
 from app.core.lists import Column, ListQuery, read_page, search_condition
 from app.domain import inventory as rules
 from app.domain import search
+from app.modules.inventory.ledger import document_names
 from app.modules.inventory.models import (
     REMAINING,
     Booking,
@@ -48,13 +49,20 @@ class Level:
     unit_name: str
     on_hand: Decimal
     value: Decimal
-    booked: Decimal
+    booked: Decimal  # of what is there
     missing: Decimal
+    expected: Decimal
+    expected_booked: Decimal
 
     @property
     def available(self) -> Decimal:
         """BR-INV-003; below zero: more is promised than there is."""
         return self.on_hand - self.booked - self.missing
+
+    @property
+    def projected(self) -> Decimal:
+        """Available when all that is expected has come (BR-INV-004)."""
+        return self.available + self.expected - self.expected_booked
 
     @property
     def average_cost(self) -> Decimal:
@@ -83,18 +91,32 @@ def is_present(wanted: LevelFilter) -> bool:
 
 
 def _bookings(wanted: LevelFilter) -> Subquery:
-    """(item, booked, missing) at present; what is missing has no place yet."""
-    here = Booking.lot_id.is_not(None)
+    """(item, booked, missing, booked of what is expected) at present; only what is there has a
+    place."""
+
+    def total(condition: ColumnElement[bool]) -> ColumnElement[Decimal]:
+        return func.coalesce(func.sum(Booking.quantity).filter(condition), 0)
+
+    there = and_(Booking.lot_id.is_not(None), Lot.expected_quantity.is_(None))
     statement = select(
         Booking.item_id,
-        func.coalesce(func.sum(Booking.quantity).filter(here), 0).label("booked"),
-        func.coalesce(func.sum(Booking.quantity).filter(~here), 0).label("missing"),
+        total(there).label("booked"),
+        total(Booking.lot_id.is_(None)).label("missing"),
+        total(Lot.expected_quantity.is_not(None)).label("expected_booked"),
+    ).outerjoin(Lot, (Lot.tenant_id == Booking.tenant_id) & (Lot.id == Booking.lot_id))
+    if wanted.location_id is not None:
+        statement = statement.where(there, Lot.location_id == wanted.location_id)
+    return statement.group_by(Booking.item_id).subquery()
+
+
+def _expected(wanted: LevelFilter) -> Subquery:
+    """(item, expected); nothing of it is at a location."""
+    statement = select(Lot.item_id, func.sum(Lot.expected_quantity).label("expected")).where(
+        Lot.expected_quantity.is_not(None)
     )
     if wanted.location_id is not None:
-        statement = statement.join(
-            Lot, (Lot.tenant_id == Booking.tenant_id) & (Lot.id == Booking.lot_id)
-        ).where(Lot.location_id == wanted.location_id)
-    return statement.group_by(Booking.item_id).subquery()
+        statement = statement.where(false())
+    return statement.group_by(Lot.item_id).subquery()
 
 
 def _stock(wanted: LevelFilter) -> Subquery:
@@ -127,12 +149,14 @@ async def stock_levels(
     item, group, unit = items.Item, items.ItemGroup, items.Unit
     stock = _stock(wanted)
     on_hand, value = func.coalesce(stock.c.on_hand, 0), func.coalesce(stock.c.value, 0)
-    booked, missing = literal(0), literal(0)
-    promised = _bookings(wanted) if is_present(wanted) else None
-    if promised is not None:
+    booked = missing = expected_booked = coming = literal(0)
+    promised, expected = _bookings(wanted), _expected(wanted)
+    if is_present(wanted):
         booked = func.coalesce(promised.c.booked, 0)
         missing = func.coalesce(promised.c.missing, 0)
-    shown = [on_hand != 0, missing != 0]
+        expected_booked = func.coalesce(promised.c.expected_booked, 0)
+        coming = func.coalesce(expected.c.expected, 0)
+    shown = [on_hand != 0, missing != 0, coming != 0]
     if wanted.also_empty:
         shown.append(and_(item.is_stocked, item.state == "active", item.deleted_at.is_(None)))
     conditions: list[ColumnElement[bool]] = [or_(*shown)]
@@ -145,19 +169,23 @@ async def stock_levels(
         "name": func.lower(item.name),
         "on_hand": on_hand,
         "available": on_hand - booked - missing,
+        "projected": on_hand - booked - missing + coming - expected_booked,
     }
     if may_see_costs(reader):  # the order tells about the values as well
         sortable["value"] = value
     searched = [item.code, item.name, item.barcode]
     statement = (
-        select(item, group.name, unit.name, on_hand, value, booked, missing)
+        select(
+            item, group.name, unit.name, on_hand, value, booked, missing, coming, expected_booked
+        )
         .join(group, (group.tenant_id == item.tenant_id) & (group.id == item.group_id))
         .join(unit, (unit.tenant_id == item.tenant_id) & (unit.id == item.unit_id))
         .outerjoin(stock, stock.c.item_id == item.id)
         .where(*conditions)
     )
-    if promised is not None:
+    if is_present(wanted):
         statement = statement.outerjoin(promised, promised.c.item_id == item.id)
+        statement = statement.outerjoin(expected, expected.c.item_id == item.id)
     node = search.parse((query.q or "").replace("\0", ""))
     found = statement if node is None else statement.where(search_condition(node, searched))
     async with database.begin() as db:
@@ -266,9 +294,14 @@ async def list_moves(
             searched=[Lot.code, item.code, item.name, WriteOff.code],
             row_id=move.id,
         )
+        documents = {
+            (row[0].document_kind, row[0].document_id) for row in rows if row[0].document_kind
+        }
+        names = await document_names(db, documents)
     views: list[MoveView] = []
     for move, lot_code, item, unit_name, location_code, document_code, *balance in rows:
         after = balance[0] if balance else None
+        document_code = document_code or names.get(move.document_id)
         views.append(MoveView(move, lot_code, item, unit_name, location_code, document_code, after))
     return views, total, more
 

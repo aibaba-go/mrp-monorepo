@@ -39,6 +39,7 @@ from app.modules.platform.router import router as platform_router
 from app.modules.platform.visit_router import router as visit_router
 from app.modules.purchasing import service as purchasing
 from app.modules.purchasing.importing import TERMS, VENDORS
+from app.modules.purchasing.order_router import router as purchase_orders_router
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.recipes import service as recipes
 from app.modules.recipes.importing import BOMS
@@ -107,7 +108,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.mailer = mailer_from(settings)
     app.state.set_up_company = _set_up_company
     items.ask_before_deleting("recipes", recipes.users_of_item)
-    items.ask_before_deleting("purchasing", purchasing.users_of_item)
+    items.ask_before_deleting("purchasing", purchasing.users_of_item, purchasing.users_of_unit)
+    inventory.name_documents("purchase_order", purchasing.order_names)
     items.ask_before_deleting("inventory", inventory.lots_of_item)
     items.ask_before_not_stocking(inventory.goods_of_item)
     inventory.bookings.work_for(crm.follow_goods, crm.names_of_orders)
@@ -129,6 +131,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(items_router)
     app.include_router(recipes_router)
     app.include_router(purchasing_router)
+    app.include_router(purchase_orders_router)
     app.include_router(costing_router)
     app.include_router(inventory_router)
     app.include_router(crm_router)

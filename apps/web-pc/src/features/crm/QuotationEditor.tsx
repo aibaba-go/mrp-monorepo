@@ -25,6 +25,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { DocumentTotals } from "../../components/DocumentTotals";
 import { PercentField } from "../../components/fields";
 import { CurrencyField, PaymentFields } from "../../components/party";
 import { RecordPage } from "../../components/RecordPage";
@@ -37,7 +38,7 @@ import { itemsOf, type LineItem } from "./InquiryLines";
 import { OrdersOf } from "./OrderPages";
 import { readCustomer, useManagers } from "./queries";
 import { PdfButton } from "./PdfButton";
-import { QuotationContent, QuotationStatusTag, QuotationTotals } from "./QuotationContent";
+import { QuotationContent, QuotationStatusTag } from "./QuotationContent";
 import {
   cleanQuotation,
   QUOTATION_FIELDS,
@@ -442,7 +443,7 @@ function DraftFields(props: {
         </Space>
       )}
       <ErrorAlert error={error} />
-      <QuotationTotals
+      <DocumentTotals
         totals={result?.totals}
         currency={currency}
         discount={typed.discount}
