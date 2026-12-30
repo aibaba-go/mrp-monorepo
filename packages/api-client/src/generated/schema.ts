@@ -2203,6 +2203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock Check
+         * @description What the check of last night has found; only for administrators (FR-INV-23).
+         */
+        get: operations["getStockCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-counts": {
         parameters: {
             query?: never;
@@ -2629,6 +2649,33 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** CheckDifference */
+        CheckDifference: {
+            /**
+             * Check
+             * @enum {string}
+             */
+            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status";
+            /**
+             * Expected
+             * @description A quantity; a day for `purchase_day`; or empty
+             */
+            expected: string | null;
+            /** Found */
+            found: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Record Kind
+             * @enum {string}
+             */
+            record_kind: "lot" | "customer_order" | "purchase_order";
+        };
         /** CheckRequest */
         CheckRequest: {
             /**
@@ -2661,6 +2708,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "suspended";
+            /**
+             * Stock Differs
+             * @description The last nightly check has found differences
+             */
+            stock_differs: boolean;
         };
         /** CompanySettings */
         CompanySettings: {
@@ -6917,6 +6969,21 @@ export interface components {
              * Format: uuid
              */
             company_id: string;
+        };
+        /** StockCheckResult */
+        StockCheckResult: {
+            /**
+             * Checked At
+             * @description Empty before the first night
+             */
+            checked_at: string | null;
+            /**
+             * Differences
+             * @description At most the first 100
+             */
+            differences: components["schemas"]["CheckDifference"][];
+            /** Found */
+            found: number;
         };
         /** StockLevel */
         StockLevel: {
@@ -13139,6 +13206,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStockCheck: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCheckResult"];
                 };
             };
             /** @description Validation Error */

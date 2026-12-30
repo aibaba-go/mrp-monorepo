@@ -18,6 +18,7 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { CountDialog, NewLotDialog } from "./dialogs";
 import { CURRENCY, STOCK, useLocations } from "./fields";
+import { StockCheckNotice } from "./StockCheckNotice";
 
 type Level = components["schemas"]["StockLevel"];
 
@@ -164,6 +165,7 @@ export function StockPage() {
           )
         }
       />
+      <StockCheckNotice />
       <ListFilters state={state}>
         <SearchField label={t("items.search")} value={filters.q} onSearch={(q) => filter({ q })} />
         <LocationFilter

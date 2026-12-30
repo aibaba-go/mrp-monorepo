@@ -36,6 +36,7 @@ const en = {
   "resume.title": "Resume {name}?",
   status: "Status",
   "status.active": "Active",
+  "status.stockDiffers": "Stock has differences",
   "status.suspended": "Suspended",
   suspend: "Suspend",
   "suspend.text":

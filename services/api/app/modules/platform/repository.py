@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, Row, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.checks import has_differences
 from app.core.credentials import hash_token, new_token
 from app.core.tenant_tables import Tenant
 from app.modules.identity import service as identity
@@ -67,10 +68,12 @@ async def delete_visits(
     return found.all()
 
 
-async def list_companies(db: AsyncSession) -> Sequence[Row[Tenant, bool]]:
-    """Newest first, and whether an administrator has joined."""
+async def list_companies(db: AsyncSession) -> Sequence[Row[Tenant, bool, bool]]:
+    """Newest first; whether an administrator has joined, and whether the last check of the stock
+    has found differences."""
     joined = exists(identity.administrators_of(Tenant.id)).label("joined")
-    statement = select(Tenant, joined).order_by(Tenant.created_at.desc(), Tenant.id)
+    differs = has_differences(Tenant.id).label("stock_differs")
+    statement = select(Tenant, joined, differs).order_by(Tenant.created_at.desc(), Tenant.id)
     return (await db.execute(statement)).all()
 
 

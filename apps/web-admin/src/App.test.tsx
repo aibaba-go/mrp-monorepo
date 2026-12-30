@@ -21,8 +21,7 @@ const open = (path = "/") => openApp(routes, path);
 const signIn = () => signInAs("User name", "ops");
 const backend = (handlers: Record<string, Handler> = {}) =>
   new FakeBackend([OPS], handlers, "/admin");
-const press = async (name: string) =>
-  userEvent.click(await screen.findByRole("button", { name }));
+const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 const inDialog = async () => within(await screen.findByRole("dialog"));
 
 /** Company A waits for its administrator, company B has one. */
@@ -34,9 +33,11 @@ function withCompanies() {
       status: "active",
       created_at: "2026-12-30T18:00:00Z", // the 31st in Thailand
       administrator_joined: false,
+      stock_differs: false,
     },
   ];
-  companies.push({ ...companies[0]!, id: "b", name: "Company B", administrator_joined: true });
+  const joined = { administrator_joined: true, stock_differs: true };
+  companies.push({ ...companies[0]!, id: "b", name: "Company B", ...joined });
   const link = (n: number) => ({ link: `http://x/invitation#token=${n}`, email_sent: false });
   const fake = backend({
     "GET /admin/companies": () => companies,
@@ -193,4 +194,11 @@ describe("the status page", () => {
     expect(await screen.findByText("ระบบทำงานปกติ")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("th");
   });
+});
+
+it("AC-INV-53 marks a company whose stock has differences", async () => {
+  withCompanies();
+  open();
+  expect((await row("Company B")).getByText("Stock has differences")).toBeInTheDocument();
+  expect((await row("Company A")).queryByText("Stock has differences")).toBeNull();
 });

@@ -8,7 +8,7 @@ import pytest
 from app.core.clock import local_today
 from app.modules.inventory import repository
 from tests.integration.conftest import UNKNOWN_ID, code_of
-from tests.integration.test_bookings import Keeper, bookings_fit
+from tests.integration.test_bookings import Keeper
 from tests.integration.test_inventory import PLACES, is_consistent
 from tests.integration.test_items import ANN, BOB, FORBIDDEN, WRONG
 
@@ -87,32 +87,6 @@ def lines_of(order: dict) -> list[dict]:
     return [{name: line[name] for name in names} for line in order["lines"]]
 
 
-async def purchases_fit(buyer: Buyer) -> None:
-    """What is expected is what the open lines of ordered orders say, and nothing else."""
-    wrong = await buyer.api.sql(
-        """
-        SELECT 'line', o.code FROM mrp.purchase_order_line l
-          JOIN mrp.purchase_order o ON o.id = l.order_id
-          LEFT JOIN mrp.item i ON i.id = l.item_id
-          LEFT JOIN mrp.lot ON lot.id = l.lot_id
-          WHERE CASE WHEN o.status IN ('new', 'canceled') OR NOT coalesce(i.is_stocked, false)
-            THEN l.lot_id IS NOT NULL
-            WHEN l.received_at IS NULL
-            THEN lot.expected_quantity IS DISTINCT FROM round(l.quantity * l.conversion, 4)
-              OR lot.expected_on IS DISTINCT FROM coalesce(l.expected_on, o.expected_on)
-            ELSE lot.expected_quantity IS NOT NULL OR lot.status <> 'received' END
-        UNION ALL
-        SELECT 'lot', code FROM mrp.lot WHERE expected_quantity IS NOT NULL AND NOT EXISTS (
-          SELECT FROM mrp.purchase_order_line l WHERE l.lot_id = lot.id AND l.received_at IS NULL)
-        UNION ALL
-        SELECT 'status', o.code FROM mrp.purchase_order o WHERE status IN ('ordered', 'received')
-          AND (status = 'received') <> (SELECT bool_and(received_at IS NOT NULL)
-            FROM mrp.purchase_order_line l WHERE l.order_id = o.id)
-        """
-    )
-    assert wrong == []
-
-
 @pytest.fixture
 async def buyer(api):
     company, ann = await api.company("A", ANN)
@@ -123,8 +97,6 @@ async def buyer(api):
     one.main = main["id"]
     yield one
     await is_consistent(one)
-    await bookings_fit(one)
-    await purchases_fit(one)
 
 
 # ---- what is ordered

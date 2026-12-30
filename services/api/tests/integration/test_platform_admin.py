@@ -179,5 +179,6 @@ async def test_ac_adm_11_no_access_to_customer_data_yet(api):
     for path in ("/members", "/roles", "/invitations"):
         assert code_of(await operator.inside(company, "GET", path)) == SIGN_IN_AGAIN
     listed = await operator.get("/admin/companies")
-    assert set(listed.json()[0]) == {"id", "name", "status", "created_at", "administrator_joined"}
+    about = {"id", "name", "status", "created_at", "administrator_joined", "stock_differs"}
+    assert set(listed.json()[0]) == about
     assert ANN not in listed.text

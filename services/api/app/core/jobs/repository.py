@@ -10,11 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, and_, func, or_, select, update
+from sqlalchemy import DateTime, and_, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.jobs.models import Job
+from app.core.tenant_tables import Tenant
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,39 @@ async def insert_job(
         .returning(Job.id)
     )
     return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def insert_for_companies(
+    db: AsyncSession,
+    kind: str,
+    *,
+    planned: datetime,
+    spread: timedelta,
+    max_retries: int,
+    dedupe_key: str,
+) -> int:
+    """One job in each company that is active and was there at the planned time; how many are new.
+    They begin at some moment of the `spread` from now, so that other jobs get their turn between
+    them. No arguments: the dispatcher cannot tell a job anything about a company."""
+    run_at = func.now(type_=DateTime(timezone=True)) + spread * func.random()
+    there = exists().where(Job.tenant_id == Tenant.id, Job.dedupe_key == dedupe_key)
+    companies = select(
+        Tenant.id, literal(kind), run_at, literal(max_retries), literal(dedupe_key)
+    ).where(Tenant.status == "active", Tenant.created_at <= planned, ~there)
+    statement = (
+        insert(Job)
+        .from_select(["tenant_id", "kind", "run_at", "max_retries", "dedupe_key"], companies)
+        .on_conflict_do_nothing(
+            index_elements=[Job.tenant_id, Job.dedupe_key], index_where=Job.dedupe_key.is_not(None)
+        )
+        .returning(Job.id)
+    )
+    return len((await db.execute(statement)).all())
+
+
+async def delete_done(db: AsyncSession, older_than: timedelta) -> None:
+    old = Job.finished_at < func.now() - older_than
+    await db.execute(delete(Job).where(Job.status == "done", old))
 
 
 async def claim_next(db: AsyncSession, kinds: Sequence[str], lease: timedelta) -> ClaimedJob | None:

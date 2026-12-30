@@ -70,8 +70,11 @@ const page = (items: object[], more = {}) => ({
 
 type Body = Record<string, unknown>;
 
-function setUp(path: string, options: { lot?: Partial<Lot>; permissions?: string[] } = {}) {
-  const { permissions = ALL } = options;
+function setUp(
+  path: string,
+  options: { lot?: Partial<Lot>; permissions?: string[]; preset?: string } = {},
+) {
+  const { permissions = ALL, preset = "manager" } = options;
   let lot: Lot = { ...LOT, ...options.lot };
   const sent: [string, Body | undefined][] = [];
   const asked: Record<string, string>[] = [];
@@ -85,6 +88,7 @@ function setUp(path: string, options: { lot?: Partial<Lot>; permissions?: string
   const level = { ...LEVEL };
   const backend = new Backend({
     "GET /locations": () => PLACES,
+    "GET /stock-check": () => ({ checked_at: null, found: 0, differences: [] }),
     "GET /stock": ({ query }) => {
       asked.push(Object.fromEntries(query));
       return page([level], { value: "500" });
@@ -126,7 +130,7 @@ function setUp(path: string, options: { lot?: Partial<Lot>; permissions?: string
     "POST /locations": note("place"),
     "DELETE /locations/main": () => refusal(409, "in_use", { details: { users: "L00001" } }),
   });
-  backend.me = { ...ANN, companies: [company("a", "Company A", permissions, "manager")] };
+  backend.me = { ...ANN, companies: [company("a", "Company A", permissions, preset)] };
   open(`/c/a${path}`);
   return { asked, backend, level, sent };
 }
@@ -396,4 +400,39 @@ it("AC-INV-38 AC-INV-39 without the rights there are neither buttons nor costs",
   expect(screen.queryByText(/THB/)).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Stock movement" })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Lots" })).toHaveClass("ant-menu-item-selected");
+});
+
+it("AC-INV-53 an administrator sees what the check of last night has found", async () => {
+  const { backend } = setUp("/stock", { preset: "administrator" });
+  const lot = { check: "lot_quantity", record_kind: "lot", record_id: "lot-1", name: "L00001" };
+  const order = { check: "order_status", record_kind: "customer_order", record_id: "o" };
+  backend.handlers["GET /stock-check"] = () => ({
+    ...{ checked_at: "2026-12-29T19:00:00Z", found: 2 },
+    differences: [
+      { ...lot, expected: "1100", found: "90" },
+      { ...order, name: "CO00001", expected: null, found: null },
+      {
+        ...{ check: "purchase_day", record_kind: "purchase_order", record_id: "p" },
+        ...{ name: "PO00001 – Table top", expected: "2027-01-05", found: "2027-01-06" },
+      },
+    ],
+  });
+  const notice = await screen.findByRole("alert");
+  expect(notice).toHaveTextContent(/found differences: 2/);
+  expect(notice).toHaveTextContent(
+    "L00001: Quantity, against its movements (should be 1,100, is 90)",
+  );
+  expect(notice).toHaveTextContent("(should be 2027-01-05, is 2027-01-06)");
+  expect(within(notice).getByRole("link", { name: "CO00001" })).toHaveAttribute(
+    "href",
+    "/c/a/customer-orders/o",
+  );
+});
+
+it("AC-INV-53 others are not asked to understand the check", async () => {
+  const { backend } = setUp("/stock");
+  const asked = vi.fn();
+  backend.handlers["GET /stock-check"] = asked;
+  expect(await screen.findByRole("row", { name: /Table top/ })).toBeInTheDocument();
+  expect(asked).not.toHaveBeenCalled();
 });

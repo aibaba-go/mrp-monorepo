@@ -72,21 +72,8 @@ class Store(Loader, Buyers):
 
 
 async def is_consistent(store: Store) -> None:
-    """INV-02, INV-04 and INV-05 of every lot."""
-    wrong = await store.api.sql(
-        """
-        SELECT lot.code FROM mrp.lot
-        LEFT JOIN (SELECT lot_id, sum(quantity) AS quantity, sum(value) AS value
-                   FROM mrp.stock_move GROUP BY 1) AS moved ON moved.lot_id = lot.id
-        LEFT JOIN (SELECT lot_id, sum(quantity) AS quantity FROM mrp.write_off
-                   WHERE status = 'valid' GROUP BY 1) AS gone ON gone.lot_id = lot.id
-        WHERE coalesce(moved.quantity, 0) <>
-            CASE status WHEN 'canceled' THEN 0 ELSE lot.quantity - quantity_consumed END
-          OR coalesce(moved.value, 0) <> remaining_value
-          OR coalesce(gone.quantity, 0) <> quantity_consumed
-        """
-    )
-    assert wrong == []
+    """AC-INV-11: stock, bookings and orders of all companies agree."""
+    assert await store.api.stock_differences() == []
 
 
 @pytest.fixture

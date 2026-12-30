@@ -16,6 +16,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import checks
 from app.core.access import Access, not_found
 from app.core.action_log import Changes, changed, record
 from app.core.clock import ZONE, local_today, utcnow
@@ -755,3 +756,11 @@ async def _settle(
     )
     await record(db, "create", "lot", lot.id, lot.code, _content(lot, item, place))
     await _more(db, item.id)
+
+
+# ---- the nightly check
+
+
+async def latest_check(database: Database) -> checks.StockCheck | None:
+    async with database.begin() as db:
+        return await checks.latest(db)
