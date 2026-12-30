@@ -559,6 +559,43 @@ export interface paths {
         patch: operations["updateCustomerOrder"];
         trace?: never;
     };
+    "/api/v1/customer-orders/{order_id}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book */
+        post: operations["bookCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book Lot
+         * @description Goods of a chosen lot for one line.
+         */
+        post: operations["bookLotForCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-orders/{order_id}/cancel": {
         parameters: {
             query?: never;
@@ -610,6 +647,26 @@ export interface paths {
         put?: never;
         /** Use Current Boms */
         post: operations["useCurrentBomsOfCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release
+         * @description Its goods are free then, and it waits for nothing.
+         */
+        post: operations["releaseCustomerOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1263,6 +1320,26 @@ export interface paths {
         head?: never;
         /** Update Lot */
         patch: operations["updateLot"];
+        trace?: never;
+    };
+    "/api/v1/lots/{lot_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bookings
+         * @description For whom its goods are kept, the most urgent first.
+         */
+        get: operations["listBookingsOfLot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/lots/{lot_id}/cancel": {
@@ -2739,7 +2816,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "canceled";
+            status: "draft" | "confirmed" | "ready" | "canceled";
             /**
              * Tax Rate
              * @example 12.5
@@ -2792,10 +2869,20 @@ export interface components {
             /** Manager Name */
             manager_name: string | null;
             /**
+             * Ready Lines
+             * @description Those of them that have all their goods
+             */
+            ready_lines: number;
+            /**
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "canceled";
+            status: "draft" | "confirmed" | "ready" | "canceled";
+            /**
+             * Stocked Lines
+             * @description Of a confirmed order: lines that need goods
+             */
+            stocked_lines: number;
         };
         /** CustomerOrderLine */
         CustomerOrderLine: {
@@ -2815,6 +2902,13 @@ export interface components {
              * @description Of the BOM, since the order was confirmed
              */
             bom_revision: number | null;
+            /**
+             * Booked
+             * @example 12.5
+             */
+            booked: string;
+            /** Bookings */
+            bookings: components["schemas"]["KeptGoods"][];
             /** Deliver On */
             deliver_on: string | null;
             /** Description */
@@ -2824,6 +2918,11 @@ export interface components {
              * @example 12.5
              */
             discount: string;
+            /**
+             * Goods
+             * @description Empty for what is not kept in stock
+             */
+            goods: ("not_booked" | "missing" | "ready") | null;
             /**
              * Id
              * Format: uuid
@@ -2840,6 +2939,12 @@ export interface components {
             /** Item State */
             item_state: string | null;
             /**
+             * Missing
+             * @description What it waits for
+             * @example 12.5
+             */
+            missing: string;
+            /**
              * Price
              * @description Only for those who may see prices
              */
@@ -2849,6 +2954,12 @@ export interface components {
              * @example 12.5
              */
             quantity: string;
+            /**
+             * Unbooked
+             * @description So many can still be booked
+             * @example 12.5
+             */
+            unbooked: string;
             /**
              * Unit Id
              * Format: uuid
@@ -3475,6 +3586,29 @@ export interface components {
             /** Unit Name */
             unit_name: string;
         };
+        /** KeptGoods */
+        KeptGoods: {
+            /**
+             * Id
+             * Format: uuid
+             * @description Of the booking
+             */
+            id: string;
+            /** Location Code */
+            location_code: string;
+            /** Lot Code */
+            lot_code: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** Line */
         Line: {
             /** Item Code */
@@ -3607,6 +3741,28 @@ export interface components {
              */
             record_name: string;
         };
+        /** LotBooking */
+        LotBooking: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Needed On */
+            needed_on: string | null;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** LotChange */
         LotChange: {
             /** Notes */
@@ -3619,8 +3775,19 @@ export interface components {
         };
         /** LotDetails */
         LotDetails: {
+            /**
+             * Booked
+             * @description Of what is left, for orders
+             * @example 12.5
+             */
+            booked: string;
             /** Code */
             code: string;
+            /**
+             * Free
+             * @example 12.5
+             */
+            free: string;
             /**
              * Id
              * Format: uuid
@@ -3689,6 +3856,24 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** LotForLine */
+        LotForLine: {
+            /**
+             * Line Id
+             * Format: uuid
+             */
+            line_id: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** LotMove */
         LotMove: {
             /**
@@ -3704,8 +3889,19 @@ export interface components {
         };
         /** LotSummary */
         LotSummary: {
+            /**
+             * Booked
+             * @description Of what is left, for orders
+             * @example 12.5
+             */
+            booked: string;
             /** Code */
             code: string;
+            /**
+             * Free
+             * @example 12.5
+             */
+            free: string;
             /**
              * Id
              * Format: uuid
@@ -3896,6 +4092,12 @@ export interface components {
          * @description The counted quantity of an item at one place.
          */
         NewCount: {
+            /**
+             * Also Booked
+             * @description Also when orders lose goods that are kept for them
+             * @default false
+             */
+            also_booked: boolean;
             /**
              * Counted
              * @example 12.5
@@ -4593,6 +4795,17 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * OrderBooking
+         * @description What is there goes to the order, and what is not there is a gap.
+         */
+        OrderBooking: {
+            /**
+             * Line Id
+             * @description Empty: all lines
+             */
+            line_id?: string | null;
+        };
         /** OrderCalculation */
         OrderCalculation: {
             /** Amounts */
@@ -4636,6 +4849,19 @@ export interface components {
              * @description Needed without an item, which has its own
              */
             unit_id?: string | null;
+        };
+        /** OrderRelease */
+        OrderRelease: {
+            /**
+             * Booking Id
+             * @description Empty: everything of them
+             */
+            booking_id?: string | null;
+            /**
+             * Line Id
+             * @description Empty: all lines
+             */
+            line_id?: string | null;
         };
         /** OrderToCalculate */
         OrderToCalculate: {
@@ -5687,10 +5913,20 @@ export interface components {
         /** StockLevel */
         StockLevel: {
             /**
+             * Available
+             * @description On hand − booked − missing
+             */
+            available?: string | null;
+            /**
              * Average Cost
              * @description Left out for people who may not see costs
              */
             average_cost?: string | null;
+            /**
+             * Booked
+             * @description For orders; only at present
+             */
+            booked?: string | null;
             /** Code */
             code: string;
             /** Group Name */
@@ -5701,6 +5937,11 @@ export interface components {
              * @description Of the item
              */
             id: string;
+            /**
+             * Missing
+             * @description What orders still wait for
+             */
+            missing?: string | null;
             /** Name */
             name: string;
             /**
@@ -7393,7 +7634,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Left out: all but the canceled ones */
-                status?: ("draft" | "confirmed" | "canceled") | null;
+                status?: ("draft" | "confirmed" | "ready" | "canceled") | null;
                 manager_id?: string | null;
                 customer_id?: string | null;
                 quotation_id?: string | null;
@@ -7607,6 +7848,81 @@ export interface operations {
             };
         };
     };
+    bookCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderBooking"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bookLotForCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotForLine"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancelCustomerOrder: {
         parameters: {
             query?: never;
@@ -7688,6 +8004,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    releaseCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRelease"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9487,6 +9840,7 @@ export interface operations {
                 state?: "there" | "used_up" | "canceled";
                 item_id?: string | null;
                 location_id?: string | null;
+                free?: boolean;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */
@@ -9616,6 +9970,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBookingsOfLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotBooking"][];
                 };
             };
             /** @description Validation Error */

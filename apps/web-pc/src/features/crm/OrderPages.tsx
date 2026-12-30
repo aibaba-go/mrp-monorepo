@@ -67,6 +67,11 @@ function useColumns(withCustomer: boolean): NonNullable<TableProps<OrderInList>[
       sorter: withCustomer,
       render: (_, one) => one.deliver_on ?? "–",
     },
+    {
+      title: t("order.goods"),
+      render: (_, { stocked_lines, ready_lines }) =>
+        stocked_lines ? t("order.goods.count", { ready: ready_lines, all: stocked_lines }) : "–",
+    },
     ...(can("prices:read")
       ? [
           {

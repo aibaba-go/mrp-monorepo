@@ -9,7 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.lists import Column, ListQuery, read_page
-from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
+from app.modules.inventory.models import (
+    REMAINING,
+    Booking,
+    Location,
+    Lot,
+    StockMove,
+    WriteOff,
+)
 from app.modules.items.service import Item, Unit
 
 # ---- locations
@@ -53,14 +60,20 @@ async def add_first_location(db: AsyncSession, tenant_id: uuid.UUID, code: str) 
 # ---- lots; each with its item, the name of the unit, its place, and the lot it was split from
 
 _Origin = aliased(Lot)
+BOOKED = (
+    select(func.coalesce(func.sum(Booking.quantity), 0))
+    .where(Booking.tenant_id == Lot.tenant_id, Booking.lot_id == Lot.id)
+    .correlate(Lot)
+    .scalar_subquery()
+)
 _LOTS = (
-    select(Lot, Item, Unit.name, Location, _Origin.code)
+    select(Lot, Item, Unit.name, Location, _Origin.code, BOOKED)
     .join(Item, (Item.tenant_id == Lot.tenant_id) & (Item.id == Lot.item_id))
     .join(Unit, (Unit.tenant_id == Lot.tenant_id) & (Unit.id == Lot.unit_id))
     .join(Location, (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id))
     .outerjoin(_Origin, (_Origin.tenant_id == Lot.tenant_id) & (_Origin.id == Lot.split_from_id))
 )
-type LotRow = Row[Lot, Item, str, Location, str]  # the last one may be None
+type LotRow = Row[Lot, Item, str, Location, str, Decimal]  # the code may be None
 
 
 async def list_lots(

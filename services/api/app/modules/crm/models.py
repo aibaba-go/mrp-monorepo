@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -388,7 +389,14 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     internal_notes: Mapped[str | None] = mapped_column(Text)
     gross: Mapped[Decimal | None] = mapped_column(Numeric)  # for the list
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Follows the bookings while it is confirmed (BR-SAL-008); here so that lists can ask for it.
+    goods_ready: Mapped[bool] = mapped_column(server_default=false())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def state(self) -> str:
+        """The status as people see it."""
+        return "ready" if self.goods_ready else self.status
 
 
 class CustomerOrderLine(TenantMixin, Base):

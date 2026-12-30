@@ -2256,6 +2256,7 @@
             "enum": [
               "draft",
               "confirmed",
+              "ready",
               "canceled"
             ],
             "title": "Status",
@@ -2426,14 +2427,25 @@
             ],
             "title": "Manager Name"
           },
+          "ready_lines": {
+            "description": "Those of them that have all their goods",
+            "title": "Ready Lines",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "draft",
               "confirmed",
+              "ready",
               "canceled"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "stocked_lines": {
+            "description": "Of a confirmed order: lines that need goods",
+            "title": "Stocked Lines",
+            "type": "integer"
           }
         },
         "required": [
@@ -2445,6 +2457,8 @@
           "status",
           "deliver_on",
           "is_overdue",
+          "stocked_lines",
+          "ready_lines",
           "currency",
           "manager_id",
           "manager_name",
@@ -2510,6 +2524,21 @@
             "description": "Of the BOM, since the order was confirmed",
             "title": "Bom Revision"
           },
+          "booked": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Booked",
+            "type": "string"
+          },
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/KeptGoods"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
           "deliver_on": {
             "anyOf": [
               {
@@ -2533,6 +2562,23 @@
             "pattern": "^[0-9]+(\\.[0-9]+)?$",
             "title": "Discount",
             "type": "string"
+          },
+          "goods": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_booked",
+                  "missing",
+                  "ready"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for what is not kept in stock",
+            "title": "Goods"
           },
           "id": {
             "format": "uuid",
@@ -2595,6 +2641,15 @@
             ],
             "title": "Item State"
           },
+          "missing": {
+            "description": "What it waits for",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Missing",
+            "type": "string"
+          },
           "price": {
             "anyOf": [
               {
@@ -2617,6 +2672,15 @@
             ],
             "pattern": "^[0-9]+(\\.[0-9]+)?$",
             "title": "Quantity",
+            "type": "string"
+          },
+          "unbooked": {
+            "description": "So many can still be booked",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Unbooked",
             "type": "string"
           },
           "unit_id": {
@@ -2645,7 +2709,12 @@
           "bom_id",
           "bom_code",
           "bom_revision",
-          "bom_is_current"
+          "bom_is_current",
+          "goods",
+          "booked",
+          "unbooked",
+          "missing",
+          "bookings"
         ],
         "title": "CustomerOrderLine",
         "type": "object"
@@ -4296,6 +4365,46 @@
         "title": "ItemSummary",
         "type": "object"
       },
+      "KeptGoods": {
+        "properties": {
+          "id": {
+            "description": "Of the booking",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_code": {
+            "title": "Location Code",
+            "type": "string"
+          },
+          "lot_code": {
+            "title": "Lot Code",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "title": "Lot Id",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lot_id",
+          "lot_code",
+          "location_code",
+          "quantity"
+        ],
+        "title": "KeptGoods",
+        "type": "object"
+      },
       "Line": {
         "properties": {
           "item_code": {
@@ -4603,6 +4712,53 @@
         "title": "LogEntry",
         "type": "object"
       },
+      "LotBooking": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "needed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed On"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "order_code",
+          "quantity",
+          "needed_on"
+        ],
+        "title": "LotBooking",
+        "type": "object"
+      },
       "LotChange": {
         "properties": {
           "notes": {
@@ -4632,8 +4788,25 @@
       },
       "LotDetails": {
         "properties": {
+          "booked": {
+            "description": "Of what is left, for orders",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Booked",
+            "type": "string"
+          },
           "code": {
             "title": "Code",
+            "type": "string"
+          },
+          "free": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Free",
             "type": "string"
           },
           "id": {
@@ -4788,6 +4961,8 @@
           "status",
           "source",
           "remaining",
+          "booked",
+          "free",
           "received_at",
           "quantity",
           "split_from_id",
@@ -4796,6 +4971,35 @@
           "version"
         ],
         "title": "LotDetails",
+        "type": "object"
+      },
+      "LotForLine": {
+        "properties": {
+          "line_id": {
+            "format": "uuid",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "title": "Lot Id",
+            "type": "string"
+          },
+          "quantity": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "lot_id",
+          "quantity"
+        ],
+        "title": "LotForLine",
         "type": "object"
       },
       "LotMove": {
@@ -4823,8 +5027,25 @@
       },
       "LotSummary": {
         "properties": {
+          "booked": {
+            "description": "Of what is left, for orders",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Booked",
+            "type": "string"
+          },
           "code": {
             "title": "Code",
+            "type": "string"
+          },
+          "free": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Free",
             "type": "string"
           },
           "id": {
@@ -4932,6 +5153,8 @@
           "status",
           "source",
           "remaining",
+          "booked",
+          "free",
           "received_at"
         ],
         "title": "LotSummary",
@@ -5232,6 +5455,12 @@
       "NewCount": {
         "description": "The counted quantity of an item at one place.",
         "properties": {
+          "also_booked": {
+            "default": false,
+            "description": "Also when orders lose goods that are kept for them",
+            "title": "Also Booked",
+            "type": "boolean"
+          },
           "counted": {
             "examples": [
               "12.5"
@@ -7142,6 +7371,26 @@
         "title": "OperatorSignInRequest",
         "type": "object"
       },
+      "OrderBooking": {
+        "description": "What is there goes to the order, and what is not there is a gap.",
+        "properties": {
+          "line_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: all lines",
+            "title": "Line Id"
+          }
+        },
+        "title": "OrderBooking",
+        "type": "object"
+      },
       "OrderCalculation": {
         "properties": {
           "amounts": {
@@ -7279,6 +7528,38 @@
           "description"
         ],
         "title": "OrderLineIn",
+        "type": "object"
+      },
+      "OrderRelease": {
+        "properties": {
+          "booking_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: everything of them",
+            "title": "Booking Id"
+          },
+          "line_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: all lines",
+            "title": "Line Id"
+          }
+        },
+        "title": "OrderRelease",
         "type": "object"
       },
       "OrderToCalculate": {
@@ -10193,6 +10474,22 @@
       },
       "StockLevel": {
         "properties": {
+          "available": {
+            "anyOf": [
+              {
+                "examples": [
+                  "-12.5"
+                ],
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On hand \u2212 booked \u2212 missing",
+            "title": "Available"
+          },
           "average_cost": {
             "anyOf": [
               {
@@ -10209,6 +10506,22 @@
             "description": "Left out for people who may not see costs",
             "title": "Average Cost"
           },
+          "booked": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For orders; only at present",
+            "title": "Booked"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -10222,6 +10535,22 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What orders still wait for",
+            "title": "Missing"
           },
           "name": {
             "title": "Name",
@@ -13956,6 +14285,7 @@
                   "enum": [
                     "draft",
                     "confirmed",
+                    "ready",
                     "canceled"
                   ],
                   "type": "string"
@@ -14478,6 +14808,162 @@
         ]
       }
     },
+    "/api/v1/customer-orders/{order_id}/book": {
+      "post": {
+        "operationId": "bookCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/bookings": {
+      "post": {
+        "description": "Goods of a chosen lot for one line.",
+        "operationId": "bookLotForCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotForLine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Lot",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
     "/api/v1/customer-orders/{order_id}/cancel": {
       "post": {
         "description": "A confirmed one, for good.",
@@ -14700,6 +15186,76 @@
           }
         },
         "summary": "Use Current Boms",
+        "tags": [
+          "customer-orders"
+        ]
+      }
+    },
+    "/api/v1/customer-orders/{order_id}/release": {
+      "post": {
+        "description": "Its goods are free then, and it waits for nothing.",
+        "operationId": "releaseCustomerOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRelease"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release",
         "tags": [
           "customer-orders"
         ]
@@ -18656,6 +19212,16 @@
           },
           {
             "in": "query",
+            "name": "free",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Free",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -18972,6 +19538,70 @@
           }
         },
         "summary": "Update Lot",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/lots/{lot_id}/bookings": {
+      "get": {
+        "description": "For whom its goods are kept, the most urgent first.",
+        "operationId": "listBookingsOfLot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LotBooking"
+                  },
+                  "title": "Response Listbookingsoflot",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Bookings",
         "tags": [
           "inventory"
         ]
@@ -23966,11 +24596,13 @@
     "error.lot_in_use",
     "error.method_not_allowed",
     "error.more_rights_than_own",
+    "error.more_than_ordered",
     "error.name_taken",
     "error.not_a_number",
     "error.not_a_picture",
     "error.not_applicable",
     "error.not_found",
+    "error.not_free",
     "error.not_signed_in",
     "error.not_there",
     "error.number_taken",
@@ -23995,6 +24627,7 @@
     "error.several",
     "error.sign_in_first",
     "error.stock_changed",
+    "error.stock_is_booked",
     "error.submission_required",
     "error.submission_reused",
     "error.tax_id_check_digit",

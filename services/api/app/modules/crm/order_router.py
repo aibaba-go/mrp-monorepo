@@ -52,11 +52,20 @@ def _sees_prices(actor: Access) -> bool:
     return "prices:read" in actor.permissions
 
 
+async def _may_book(actor: Reader) -> Access:
+    """Those who sell, and those who look after the goods; prices do not matter here."""
+    if not actor.permissions & {"customer_orders:update", "stock:update"}:
+        raise AppError(403, "forbidden", "error.forbidden")
+    return actor
+
+
+Booker = Annotated[Access, Depends(_may_book)]
 Creator = Annotated[Access, Depends(_with_prices("create"))]
 Editor = Annotated[Access, Depends(_with_prices("update"))]
 Remover = Annotated[Access, Depends(_with_prices("delete"))]
 
-Status = Literal["draft", "confirmed", "canceled"]
+Status = Literal["draft", "confirmed", "ready", "canceled"]
+LineGoods = Literal["not_booked", "missing", "ready"]
 
 
 # ---- what is sent
@@ -117,7 +126,32 @@ class OrderToCalculate(BaseModel):
     lines: Annotated[list[LineToCalculate], Field(max_length=service.MOST_LINES)]
 
 
+class OrderBooking(BaseModel):
+    """What is there goes to the order, and what is not there is a gap."""
+
+    line_id: uuid.UUID | None = Field(default=None, description="Empty: all lines")
+
+
+class LotForLine(BaseModel):
+    line_id: uuid.UUID
+    lot_id: uuid.UUID
+    quantity: Positive
+
+
+class OrderRelease(BaseModel):
+    line_id: uuid.UUID | None = Field(default=None, description="Empty: all lines")
+    booking_id: uuid.UUID | None = Field(default=None, description="Empty: everything of them")
+
+
 # ---- what comes back
+
+
+class KeptGoods(BaseModel):
+    id: uuid.UUID = Field(description="Of the booking")
+    lot_id: uuid.UUID
+    lot_code: str
+    location_code: str
+    quantity: Positive
 
 
 class CustomerOrderLine(BaseModel):
@@ -137,6 +171,11 @@ class CustomerOrderLine(BaseModel):
     bom_code: str | None
     bom_revision: int | None = Field(description="Of the BOM, since the order was confirmed")
     bom_is_current: bool = Field(description="False: the BOM has changed since, or was deleted")
+    goods: LineGoods | None = Field(description="Empty for what is not kept in stock")
+    booked: Amount
+    unbooked: Amount = Field(description="So many can still be booked")
+    missing: Amount = Field(description="What it waits for")
+    bookings: list[KeptGoods]
     price: Quantity | None = Field(default=None, description="Only for those who may see prices")
     amount: Amount | None = None
 
@@ -150,6 +189,8 @@ class CustomerOrderInList(BaseModel):
     status: Status
     deliver_on: date | None
     is_overdue: bool
+    stocked_lines: int = Field(description="Of a confirmed order: lines that need goods")
+    ready_lines: int = Field(description="Those of them that have all their goods")
     currency: Currency
     gross: Amount | None = Field(default=None, description="Only for those who may see prices")
     manager_id: uuid.UUID | None
@@ -197,7 +238,7 @@ class OrderCalculation(BaseModel):
     totals: QuotationTotals | None
 
 
-def _any(value: str) -> Any:
+def _any(value: str | None) -> Any:
     return value
 
 
@@ -225,6 +266,21 @@ def _line(view: service.OrderView, one: service.LineView, *, prices: bool) -> Cu
         bom_code=bom.code if bom else None,
         bom_revision=line.bom_revision,
         bom_is_current=bom is None or (not bom.deleted and bom.revision == line.bom_revision),
+        goods=_any(one.state),
+        booked=one.goods.booked,
+        unbooked=max(line.quantity - one.goods.booked, Decimal(0)),
+        missing=one.goods.missing,
+        bookings=[
+            KeptGoods(
+                id=kept.booking.id,
+                lot_id=kept.booking.lot_id,
+                lot_code=kept.lot_code,
+                location_code=kept.location_code,
+                quantity=kept.booking.quantity,
+            )
+            for kept in one.goods.kept
+            if kept.booking.lot_id is not None
+        ],
         **seen,
     )
 
@@ -236,7 +292,7 @@ def _shown(view: service.OrderView, reader: Access) -> CustomerOrderDetails:
         name: getattr(order, name)
         for name in CustomerOrderDetails.model_fields
         if hasattr(order, name)
-    }
+    } | {"status": order.state}
     seen: dict[str, Any] = {"totals": _totals(view.sums)} if prices else {}
     return CustomerOrderDetails(
         **own,
@@ -260,9 +316,11 @@ def _row(row: service.ListedOrder, reader: Access) -> CustomerOrderInList:
         customer_id=order.customer_id,
         customer_name=row.customer.name,
         customer_reference=order.customer_reference,
-        status=_any(order.status),
+        status=_any(order.state),
         deliver_on=order.deliver_on,
         is_overdue=service.is_overdue(order),
+        stocked_lines=row.stocked_lines,
+        ready_lines=row.ready_lines,
         currency=_any(order.currency),
         manager_id=order.manager_id,
         manager_name=row.manager_name,
@@ -363,6 +421,39 @@ async def use_current_boms(
     order_id: uuid.UUID, actor: Editor, version: BasedOn, db: Db
 ) -> CustomerOrderDetails:
     return _shown(await service.use_current_boms(db, order_id, version), actor)
+
+
+@router.post(
+    "/{order_id}/book", operation_id="bookCustomerOrder", response_model_exclude_unset=True
+)
+async def book(
+    order_id: uuid.UUID, body: OrderBooking, actor: Booker, db: Db
+) -> CustomerOrderDetails:
+    return _shown(await service.book(db, order_id, body.line_id), actor)
+
+
+@router.post(
+    "/{order_id}/bookings",
+    operation_id="bookLotForCustomerOrder",
+    status_code=201,
+    response_model_exclude_unset=True,
+)
+async def book_lot(
+    order_id: uuid.UUID, body: LotForLine, actor: Booker, sent: Sent, db: Db
+) -> CustomerOrderDetails:
+    """Goods of a chosen lot for one line."""
+    view = await service.book_lot(db, sent, order_id, body.line_id, body.lot_id, body.quantity)
+    return _shown(view, actor)
+
+
+@router.post(
+    "/{order_id}/release", operation_id="releaseCustomerOrder", response_model_exclude_unset=True
+)
+async def release(
+    order_id: uuid.UUID, body: OrderRelease, actor: Booker, db: Db
+) -> CustomerOrderDetails:
+    """Its goods are free then, and it waits for nothing."""
+    return _shown(await service.release(db, order_id, body.line_id, body.booking_id), actor)
 
 
 @router.post(

@@ -33,3 +33,23 @@ def take_in_order(wanted: Decimal, lots: Sequence[Decimal]) -> list[Decimal]:
         taken.append(min(wanted, left))
         wanted -= taken[-1]
     return taken
+
+
+def take_counted(
+    short: Decimal, lots: Sequence[tuple[Decimal, Decimal]], booked: Sequence[tuple[int, Decimal]]
+) -> tuple[list[Decimal], list[Decimal]]:
+    """`short` pieces are not there (BR-INV-016). `lots`: (left, booked) of each, in the order in
+    which they are used; `booked`: (which lot, quantity) of each booking, the least urgent first.
+    How much each booking gives up, and how much each lot loses: free goods go first."""
+    free = [left - kept for left, kept in lots]
+    lacking = short - sum(free, Decimal(0))
+    given: list[Decimal] = []
+    for lot, quantity in booked:
+        given.append(max(min(quantity, lacking), Decimal(0)))
+        free[lot] += given[-1]
+        lacking -= given[-1]
+    taken: list[Decimal] = []
+    for available in free:
+        taken.append(max(min(available, short), Decimal(0)))
+        short -= taken[-1]
+    return given, taken

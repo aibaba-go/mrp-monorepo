@@ -1,4 +1,4 @@
-import { call, type components } from "@mrp/api-client";
+import { ApiError, call, type components } from "@mrp/api-client";
 import {
   dayFromToday,
   DecimalField,
@@ -9,8 +9,8 @@ import {
   useSubmissionKey,
 } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Form, Input, Select, Typography } from "antd";
-import { useState } from "react";
+import { Alert, Checkbox, Form, Input, Select, Typography } from "antd";
+import { useEffect, useState } from "react";
 
 import { RecordField } from "../../components/fields";
 import { textOrNull } from "../../components/partyValues";
@@ -199,6 +199,8 @@ export function MoveDialog(props: {
               quantity: `${decimal(lot.remaining)} ${lot.unit_name}`,
               place: lot.location_code,
             })}
+            {lot.booked !== "0" &&
+              ` ${t("lot.move.booked", { quantity: `${decimal(lot.booked)} ${lot.unit_name}` })}`}
           </Typography.Paragraph>
           <LocationField
             places={rows.filter(({ id }) => id !== lot.location_id)}
@@ -245,7 +247,7 @@ export function WriteOffDialog({ lot, onClose }: { lot: LotRow; onClose: () => v
       onClose={onClose}
     >
       <Typography.Paragraph>
-        {t("off.new.text", { quantity: `${decimal(lot.remaining)} ${lot.unit_name}` })}
+        {t("off.new.text", { quantity: `${decimal(lot.free)} ${lot.unit_name}` })}
       </Typography.Paragraph>
       <DecimalField
         name="quantity"
@@ -271,6 +273,7 @@ interface CountValues {
   counted: string;
   unit_cost?: string;
   note?: string;
+  also_booked?: boolean;
 }
 
 /** FR-INV-09: what is really there, and what that changes, before it is saved. */
@@ -306,6 +309,8 @@ function CountForm(props: {
   const send = useSend(key(STOCK));
   const submissionKey = useSubmissionKey();
   const [place, setPlace] = useState(props.first);
+  // The server has said that orders would lose goods: then somebody has to want that.
+  const [refused, setRefused] = useState<string>();
   const present = useQuery({
     queryKey: key(STOCK, "present", item.id, place ?? ""),
     queryFn: async () => {
@@ -335,15 +340,44 @@ function CountForm(props: {
           counted: values.counted.trim(),
           unit_cost: textOrNull(values.unit_cost),
           note: textOrNull(values.note),
+          also_booked: Boolean(values.also_booked) && refused === whatOf(values),
         };
         const params = { header: { "idempotency-key": submissionKey(body) } };
-        await send(api.POST("/api/v1/stock-counts", { params, body }));
+        try {
+          await send(api.POST("/api/v1/stock-counts", { params, body }));
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "stock_is_booked")
+            setRefused(whatOf(values));
+          throw error;
+        }
         onClose();
       }}
       onClose={onClose}
     >
       <CountFields item={item} places={places} onHand={onHand} onPlace={setPlace} />
+      <AlsoBooked refused={refused} />
     </FormDialog>
+  );
+}
+
+/** What somebody agrees to is about this place and quantity only: others touch other orders. */
+const whatOf = (values: Partial<CountValues>) =>
+  JSON.stringify([values.location_id, values.counted?.trim()]);
+
+function AlsoBooked({ refused }: { refused?: string }) {
+  const t = useT();
+  const form = Form.useFormInstance<CountValues>();
+  const location_id = Form.useWatch("location_id", form);
+  const counted = Form.useWatch("counted", form);
+  const asks = refused !== undefined && refused === whatOf({ location_id, counted });
+  useEffect(() => {
+    if (!asks) form.setFieldValue("also_booked", false);
+  }, [asks, form]);
+  if (!asks) return null;
+  return (
+    <Form.Item name="also_booked" valuePropName="checked">
+      <Checkbox>{t("count.alsoBooked")}</Checkbox>
+    </Form.Item>
   );
 }
 

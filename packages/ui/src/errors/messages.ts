@@ -57,12 +57,14 @@ export const errorCatalog: Catalog<MessageKey> = {
       "Something was taken out of this lot already, or it is a part of another one. Count the stock, or write goods off.",
     "error.method_not_allowed": "The server did not accept this request.",
     "error.more_rights_than_own": "You cannot give or change permissions that you do not have.",
+    "error.more_than_ordered": "Only {open} more are needed for this line.",
     "error.name_taken": "This name is already in use.",
     "error.network": "Cannot reach the server. Check your internet connection.",
     "error.not_a_number": "This is not a number, or has too many decimals.",
     "error.not_a_picture": "Choose a PNG or JPG picture of at most 2 MB.",
     "error.not_applicable":
       "This does not apply: the item is purchased, or it is not kept in stock.",
+    "error.not_free": "Only {free} of this lot are free. The rest is booked for orders.",
     "error.not_found": "This does not exist, or it was deleted.",
     "error.not_signed_in": "Your session has ended. Sign in again.",
     "error.not_there": "There is nothing called “{value}”.",
@@ -91,6 +93,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.same_name": "There is already {record}. It will be added once more.",
     "error.several": "There are several of “{value}”. Use the number.",
     "error.sign_in_first": "Sign in to your account first.",
+    "error.stock_is_booked":
+      "{booked} of what is not there are booked for orders: {orders}. Release them first, or let the orders wait.",
     "error.stock_changed":
       "The stock has changed meanwhile: now {on_hand} are there. Check your count.",
     "error.submission_required": "This page is out of date. Reload it, then try again.",

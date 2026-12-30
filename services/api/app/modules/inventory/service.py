@@ -28,10 +28,11 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import inventory as rules
-from app.modules.inventory import repository
+from app.modules.inventory import bookings, repository
 from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
 from app.modules.items import service as items
 
+__all__ = ["bookings"]  # other modules reach them from here
 type Database = async_sessionmaker[AsyncSession]
 
 FIRST_LOCATION = "MAIN"
@@ -242,6 +243,11 @@ class LotView:
     unit_name: str
     location: Location
     split_from: str | None
+    booked: Decimal
+
+    @property
+    def free(self) -> Decimal:
+        return self.lot.remaining - self.booked
 
 
 @dataclass(frozen=True)
@@ -249,6 +255,7 @@ class LotFilter:
     state: str = "there"  # or "used_up", "canceled"
     item_id: uuid.UUID | None = None
     location_id: uuid.UUID | None = None
+    free: bool = False  # only those of which something is
 
 
 async def list_lots(
@@ -264,6 +271,8 @@ async def list_lots(
         conditions.append(Lot.item_id == wanted.item_id)
     if wanted.location_id is not None:
         conditions.append(Lot.location_id == wanted.location_id)
+    if wanted.free:
+        conditions.append(repository.BOOKED < REMAINING)
     async with database.begin() as db:
         rows, total, more = await repository.list_lots(
             db, conditions, query, costs=may_see_costs(actor)
@@ -281,8 +290,19 @@ async def lot_called(db: AsyncSession, code: str) -> Lot | None:
 
 
 async def lots_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
-    """What keeps an item from being deleted, or from not being kept in stock any more."""
+    """What keeps an item from being deleted."""
     return [lot.code for lot in await repository.lots_there(db, Lot.item_id == item_id, limit=11)]
+
+
+async def goods_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    """What keeps an item in stock: its lots, and the orders that wait for it."""
+    lots = await lots_of_item(db, item_id)
+    return lots or await bookings.orders_for(db, item_id)
+
+
+async def _more(db: AsyncSession, item_id: uuid.UUID) -> None:
+    """There are more free goods: orders that wait get them at once (BR-INV-011)."""
+    await bookings.tell(db, await bookings.serve(db, {item_id}))
 
 
 async def _view(db: AsyncSession, lot_id: uuid.UUID) -> LotView:
@@ -295,6 +315,17 @@ async def _view(db: AsyncSession, lot_id: uuid.UUID) -> LotView:
 async def lot_as_entered(db: AsyncSession, lot: Lot) -> Decimal:
     """Its first quantity: moving a part makes the lot itself smaller."""
     return await repository.entered_quantity(db, lot.id) or lot.quantity
+
+
+async def bookings_of_lot(
+    database: Database, lot_id: uuid.UUID
+) -> list[tuple[bookings.Booking, str]]:
+    """Each with the number of its order."""
+    async with database.begin() as db:
+        await _view(db, lot_id)
+        found = await bookings.of_lot(db, lot_id)
+        names = await bookings.names_of(db, {one.order_id for one in found})
+    return [(one, names.get(one.order_id, "")) for one in found]
 
 
 async def _to_change(db: AsyncSession, lot_id: uuid.UUID) -> LotView:
@@ -385,6 +416,7 @@ async def create_lot(
             )
             await remember(db, sent, lot.id)
             await record(db, "create", "lot", lot.id, code, _content(lot, item, location))
+            await _more(db, item.id)
             return await _view(db, lot.id)
     except IntegrityError as error:
         raise _number_taken(error) from None
@@ -428,18 +460,13 @@ async def cancel_lot(database: Database, lot_id: uuid.UUID, version: int) -> Lot
             raise _wrong_status()
         await check_version(db, "lot", lot, version)
         part = lot.split_from_id is not None
-        if part or lot.quantity_consumed or await repository.was_split(db, lot_id):
+        used = lot.quantity_consumed or await bookings.booked_on(db, lot_id)
+        if part or used or await repository.was_split(db, lot_id):
             raise AppError(409, "lot_in_use", "error.lot_in_use")
         _note(db, lot, -lot.quantity, -lot.remaining_value, Reason("cancel"))
         lot.status, lot.remaining_value = "canceled", Decimal(0)
         await record(db, "status", "lot", lot_id, lot.code, {"status": ("received", "canceled")})
         return await _view(db, lot_id)
-
-
-def _check_left(lot: Lot, quantity: Decimal) -> None:
-    if quantity > lot.remaining:
-        details = {"left": plain(lot.remaining)}
-        raise AppError(409, "insufficient_stock", "error.insufficient_stock", ["quantity"], details)
 
 
 async def move_lot(
@@ -472,7 +499,7 @@ async def _move_lot(
             return await _view(db, earlier)
         view = await _to_change(db, lot_id)
         lot, before = view.lot, view.location
-        _check_left(lot, quantity)
+        bookings.check_left(lot, quantity)
         place = await _place(db, location_id)
         if place.id == before.id:
             raise wrong("location_id", "same_location")
@@ -490,6 +517,7 @@ async def _move_lot(
             raise AppError(409, "conflict", "error.conflict")
         value = rules.value_out(quantity, lot.remaining, lot.remaining_value, lot.unit_cost)
         had = lot.quantity
+        along = quantity - view.free  # free goods go first (BR-INV-009)
         lot.quantity -= quantity
         lot.remaining_value -= value
         _note(db, lot, -quantity, -value, reason)
@@ -511,6 +539,7 @@ async def _move_lot(
         db.add(part)
         await db.flush()
         _note(db, part, quantity, value, reason)
+        await bookings.move_along(db, lot, part, along)
         await remember(db, sent, part.id)
         shown = {"quantity": (plain(had), plain(lot.quantity)), "split_into": (None, code)}
         await record(db, "update", "lot", lot_id, name, shown)
@@ -593,8 +622,9 @@ async def create_write_off(
     async with database.begin() as db:
         if (earlier := await earlier_result(db, sent)) is not None:
             return await _write_off(db, earlier)
-        lot = (await _to_change(db, lot_id)).lot
-        _check_left(lot, quantity)
+        view = await _to_change(db, lot_id)
+        lot = view.lot
+        bookings.check_free(lot, view.booked, quantity)
         made = await _add_write_off(db, lot, code, quantity, kind, note)
         await remember(db, sent, made.id)
         return await _write_off(db, made.id)
@@ -626,6 +656,7 @@ async def _undo_write_off(database: Database, write_off_id: uuid.UUID) -> WriteO
         done.status = "canceled"
         shown = {"status": ("valid", "canceled")}
         await record(db, "status", "write_off", done.id, done.code, shown)
+        await _more(db, lot.item_id)
         return await _write_off(db, write_off_id)
 
 
@@ -645,6 +676,7 @@ class Count:
     counted: Decimal
     unit_cost: Decimal | None = None  # of what was found
     note: str | None = None
+    also_booked: bool = False  # orders may lose goods by it
 
 
 async def set_counted_quantity(
@@ -658,8 +690,9 @@ async def set_counted_quantity(
         numbers = [await take_number(database, "lot", repository.lot_has_code)]
     elif difference < 0:
         async with database.begin() as db:
-            lots = [lot.remaining for lot in await _present(db, count.item_id, count.location_id)]
-        for _ in rules.take_in_order(-difference, lots):
+            lots = await _present(db, count.item_id, count.location_id)
+            losses = (await _losses(db, lots, -difference))[1]
+        for _ in filter(None, losses):
             number = await take_number(database, "write_off", repository.write_off_has_code)
             numbers.append(number)
     try:
@@ -673,6 +706,26 @@ async def set_counted_quantity(
         raise _conflict(error) from None
 
 
+async def _losses(
+    db: AsyncSession, lots: Sequence[Lot], short: Decimal
+) -> tuple[list[tuple[bookings.Booking, Decimal]], list[Decimal]]:
+    """What each booking gives up, and what each lot loses, when so many are not there."""
+    if short <= 0:
+        return [], []
+    places = {lot.id: place for place, lot in enumerate(lots)}
+    kept = [(one, places[one.lot_id]) for one in await bookings.on_lots(db, places) if one.lot_id]
+    booked = [Decimal(0)] * len(lots)
+    for one, place in kept:
+        booked[place] += one.quantity
+    given, taken = rules.take_counted(
+        short,
+        [(lot.remaining, of) for lot, of in zip(lots, booked, strict=True)],
+        [(place, one.quantity) for one, place in kept],
+    )
+    gives = [(one, much) for (one, _), much in zip(kept, given, strict=True) if much]
+    return gives, taken
+
+
 async def _settle(
     db: AsyncSession, count: Count, difference: Decimal, numbers: Sequence[str]
 ) -> None:
@@ -682,12 +735,28 @@ async def _settle(
     here = (Lot.item_id == item.id, Lot.location_id == place.id, REMAINING > 0)
     lots = await repository.lots_to_change(db, *here)
     on_hand = sum((lot.remaining for lot in lots), Decimal(0))
-    parts = rules.take_in_order(-difference, [lot.remaining for lot in lots])
-    if on_hand != count.on_hand or (difference < 0 and len(parts) > len(numbers)):
+    if on_hand != count.on_hand:
         details = {"on_hand": plain(on_hand)}
         raise AppError(409, "stock_changed", "error.stock_changed", details=details)
-    for lot, part, number in zip(lots, parts, numbers, strict=False):
-        await _add_write_off(db, lot, number, part, "count", count.note)
+    gives, losses = await _losses(db, lots, -difference)
+    if gives and not count.also_booked:
+        orders = await bookings.names_of(db, {one.order_id for one, _ in gives})
+        details = {
+            "booked": plain(sum((much for _, much in gives), Decimal(0))),
+            "orders": ", ".join(sorted(orders.values())),
+        }
+        raise AppError(409, "stock_is_booked", "error.stock_is_booked", details=details)
+    if sum(1 for part in losses if part) > len(numbers):  # booked in another way since
+        raise AppError(409, "conflict", "error.conflict")
+    for booking, much in gives:
+        await bookings.give_way(db, booking, much)
+    left = iter(numbers)
+    for lot, part in zip(lots, losses, strict=False):
+        if part:
+            await _add_write_off(db, lot, next(left), part, "count", count.note)
+    if gives:  # perhaps there is something elsewhere
+        served = await bookings.serve(db, {item.id})
+        await bookings.tell(db, served | {one.order_id for one, _ in gives})
     if difference <= 0:
         return
     unit_cost = count.unit_cost
@@ -709,3 +778,4 @@ async def _settle(
         notes=count.note,
     )
     await record(db, "create", "lot", lot.id, lot.code, _content(lot, item, place))
+    await _more(db, item.id)

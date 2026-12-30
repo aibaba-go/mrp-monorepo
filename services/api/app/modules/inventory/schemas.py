@@ -71,6 +71,8 @@ class LotSummary(BaseModel):
     status: LotStatus
     source: LotSource
     remaining: Amount
+    booked: Amount = Field(description="Of what is left, for orders")
+    free: Amount
     received_at: datetime
     unit_cost: Amount | None = Field(default=None, description=_COSTS)
     value: Amount | None = Field(default=None, description=_COSTS)
@@ -102,6 +104,14 @@ class LotChange(BaseModel):
 class LotMove(BaseModel):
     quantity: Positive
     location_id: uuid.UUID
+
+
+class LotBooking(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    order_code: str
+    quantity: Amount
+    needed_on: date | None
 
 
 # ---- write-offs and counting
@@ -140,6 +150,9 @@ class NewCount(BaseModel):
     counted: Quantity
     unit_cost: UnitCost | None = Field(default=None, description="Of what was found")
     note: Line500 | None = None
+    also_booked: bool = Field(
+        default=False, description="Also when orders lose goods that are kept for them"
+    )
 
 
 class Counted(BaseModel):
@@ -156,6 +169,9 @@ class StockLevel(BaseModel):
     group_name: str
     unit_name: str
     on_hand: Signed
+    booked: Amount | None = Field(default=None, description="For orders; only at present")
+    missing: Amount | None = Field(default=None, description="What orders still wait for")
+    available: Signed | None = Field(default=None, description="On hand − booked − missing")
     value: Signed | None = Field(default=None, description=_COSTS)
     average_cost: Signed | None = Field(default=None, description=_COSTS)
 

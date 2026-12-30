@@ -55,7 +55,7 @@ export function StockPage() {
   const chosenDay = dayIn(filters.on);
   const day = chosenDay && chosenDay > today ? today : chosenDay;
   const on = day === today ? undefined : day;
-  const sortable = ["code", "name", "on_hand", ...(costs ? ["value"] : [])];
+  const sortable = ["code", "name", "on_hand", "available", ...(costs ? ["value"] : [])];
   const query = {
     page: state.page,
     q: filters.q,
@@ -86,6 +86,26 @@ export function StockPage() {
       render: (_, row) => `${decimal(row.on_hand)} ${row.unit_name}`,
     },
   ];
+  if (!on)
+    columns.push(
+      {
+        title: t("stock.booked"),
+        align: "right",
+        render: (_, { booked }) => decimal(booked ?? "0"),
+      },
+      {
+        title: t("stock.missing"),
+        align: "right",
+        render: (_, { missing }) => decimal(missing ?? "0"),
+      },
+      {
+        key: "available",
+        title: t("stock.available"),
+        align: "right",
+        sorter: true,
+        render: (_, { available }) => decimal(available ?? "0"),
+      },
+    );
   if (costs)
     columns.push(
       {

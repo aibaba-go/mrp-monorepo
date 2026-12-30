@@ -1,4 +1,4 @@
-export { STOCK_LOG_FIELDS } from "./fields";
+export { difference, STOCK_LOG_FIELDS } from "./fields";
 export { LocationsPage } from "./LocationsPage";
 export { LotPage } from "./LotPage";
 export { LotsPage, StockOfItem } from "./LotsPage";

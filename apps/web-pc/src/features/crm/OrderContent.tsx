@@ -8,7 +8,12 @@ import { itemsOf, ItemLinks } from "./InquiryLines";
 import { ORDER_STATUSES, type Order, type OrderInList, type OrderLine } from "./orderFields";
 import { QuotationTotals } from "./QuotationContent";
 
-const TONES = { draft: "neutral", confirmed: "success", canceled: "neutral" } as const;
+const TONES = {
+  draft: "neutral",
+  confirmed: "warning",
+  ready: "success",
+  canceled: "neutral",
+} as const;
 
 export function OrderStatusTag(props: Pick<OrderInList, "status" | "is_overdue">) {
   const t = useT();

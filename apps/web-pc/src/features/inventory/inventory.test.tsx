@@ -20,6 +20,8 @@ const LOT: Lot = {
   status: "received",
   source: "manual",
   remaining: "100",
+  booked: "0",
+  free: "100",
   quantity: "100",
   unit_cost: "5",
   value: "500",
@@ -39,6 +41,9 @@ const LEVEL = {
   group_name: "General",
   unit_name: "pcs",
   on_hand: "100",
+  booked: "30",
+  missing: "0",
+  available: "70",
   value: "500",
   average_cost: "5",
 };
@@ -85,6 +90,10 @@ function setUp(path: string, options: { lot?: Partial<Lot>; permissions?: string
       return page([lot]);
     },
     "GET /lots/lot-1": () => lot,
+    "GET /lots/lot-1/bookings": () => [
+      { id: "b", order_id: "o", order_code: "CO00001", quantity: "30", needed_on: "2027-01-10" },
+    ],
+    "POST /customer-orders/o/release": note("release", { booked: "0", free: "100" }),
     "GET /lots/lot-2": () => ({ ...lot, id: "lot-2", code: "L00002", split_from_id: "lot-1" }),
     "GET /stock-moves": ({ query }) => {
       asked.push(Object.fromEntries(query));
@@ -143,6 +152,43 @@ it("AC-INV-15 shows what is there and its value", async () => {
   expect(row).toHaveTextContent("5.00");
   expect(row).toHaveTextContent("500.00");
   expect(screen.getByText("500.00 THB")).toBeInTheDocument();
+  expect(row).toHaveTextContent("70");
+});
+
+it("AC-INV-43 a lot shows for whom it is kept, and gives it back", async () => {
+  const { sent } = setUp("/lots/lot-1", { lot: { booked: "30", free: "70" } });
+  const row = await screen.findByRole("row", { name: /CO00001/ });
+  expect(row).toHaveTextContent("30 pcs2027-01-10");
+  expect(screen.queryByRole("button", { name: "Cancel entry" })).toBeNull();
+  await press("Release: CO00001");
+  await waitFor(() => expect(sent).toEqual([["release", { booking_id: "b" }]]));
+  await waitFor(() => expect(screen.queryByRole("row", { name: /CO00001/ })).toBeNull());
+});
+
+it("AC-INV-08 orders lose goods only when somebody wants it", async () => {
+  const { backend, sent } = setUp("/stock");
+  await press("Count: Table top");
+  await choose("Location", "MAIN");
+  const form = await dialog();
+  await form.findByText("100 pcs");
+  await userEvent.type(form.getByLabelText("Counted quantity"), "60");
+  const save = backend.handlers["POST /stock-counts"]!;
+  backend.handlers["POST /stock-counts"] = () =>
+    refusal(409, "stock_is_booked", { details: { booked: "10", orders: "CO00001" } });
+  await press("Save count");
+  expect(await form.findByText(/10 of what is not there are booked/)).toBeInTheDocument();
+  backend.handlers["POST /stock-counts"] = save;
+  await userEvent.click(form.getByRole("checkbox", { name: "Let these orders wait" }));
+  // for another quantity it has to be asked again
+  await userEvent.type(form.getByLabelText("Counted quantity"), "0");
+  expect(form.queryByRole("checkbox")).toBeNull();
+  await userEvent.type(form.getByLabelText("Counted quantity"), "{Backspace}");
+  const again = await form.findByRole("checkbox", { name: "Let these orders wait" });
+  expect(again).not.toBeChecked();
+  await userEvent.click(again);
+  await press("Save count");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]![1]).toMatchObject({ counted: "60", also_booked: true });
 });
 
 it("AC-INV-09 an earlier day has another title, and nothing can be counted", async () => {

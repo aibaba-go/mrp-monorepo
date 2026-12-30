@@ -457,3 +457,9 @@ async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str]
     offered, offered_deleted = await quotations.users_of_unit(db, unit_id)
     ordered, ordered_deleted = await orders.users_of_unit(db, unit_id)
     return asked + offered + ordered, asked_deleted + offered_deleted + ordered_deleted
+
+
+# For the bookings, which come earlier and know only the IDs of orders.
+follow_goods = orders.follow_goods
+follow_item = orders.follow_item
+names_of_orders = orders.names_of

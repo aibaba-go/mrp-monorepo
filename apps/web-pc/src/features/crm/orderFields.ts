@@ -12,7 +12,15 @@ export type OrderLine = Order["lines"][number];
 export const ORDER_STATUSES: Record<Order["status"], TextKey> = {
   draft: "order.status.draft",
   confirmed: "order.status.confirmed",
+  ready: "order.status.ready",
   canceled: "order.status.canceled",
+};
+
+/** What is booked for a line (BR-SAL-007). */
+export const LINE_GOODS: Record<NonNullable<OrderLine["goods"]>, TextKey> = {
+  not_booked: "order.goods.not_booked",
+  missing: "order.goods.missing",
+  ready: "order.goods.ready",
 };
 
 const TEXTS = [
@@ -117,4 +125,5 @@ export const ORDER_LOG_FIELDS: Record<string, TextKey> = {
   quotation: "quotation",
   manager: "customer.manager",
   prices: "order.prices",
+  goods: "order.goods",
 };
