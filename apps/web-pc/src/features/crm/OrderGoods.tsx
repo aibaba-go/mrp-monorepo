@@ -17,6 +17,7 @@ const TONES = {
   possibly_delayed: "warning",
   expected: "neutral",
   ready: "success",
+  shipped: "success",
 } as const;
 
 /** The goods that are kept for a confirmed order, and what is missing (FR-SAL-04, 13). */
@@ -85,6 +86,15 @@ export function OrderGoods(props: { order: Order; onChanged: (order: Order) => v
             align: "right",
             render: (_, line) => `${decimal(line.quantity)} ${line.unit_name}`,
           },
+          ...(lines.some(({ shipped }) => shipped !== "0")
+            ? [
+                {
+                  title: t("order.shipped"),
+                  align: "right" as const,
+                  render: (_: unknown, line: OrderLine) => decimal(line.shipped),
+                },
+              ]
+            : []),
           {
             title: t("stock.booked"),
             render: (_, line) =>

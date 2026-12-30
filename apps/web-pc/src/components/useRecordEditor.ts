@@ -52,6 +52,7 @@ export function useRecordEditor<R extends EditedRecord, V extends object>(option
     | "customer-orders"
     | "purchase-orders"
     | "manufacturing-orders"
+    | "shipments"
     | "vendors"
     | "boms"
     | "routings";

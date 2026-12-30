@@ -165,13 +165,19 @@ async def quoted_boms(
     return {item: (bom, revision) for item, bom, revision in rows if item and bom and revision}
 
 
-async def set_goods(db: AsyncSession, order_id: uuid.UUID, *, booked: bool, ready: bool) -> None:
+async def set_goods(
+    db: AsyncSession,
+    order_id: uuid.UUID,
+    *,
+    booked: bool,
+    ready: bool,
+    shipped: bool | None = None,
+) -> None:
     """Without another version: somebody who edits the order meanwhile has no conflict."""
-    statement = (
-        update(CustomerOrder)
-        .where(CustomerOrder.id == order_id)
-        .values(goods_booked=booked, goods_ready=ready)
-    )
+    values = {"goods_booked": booked, "goods_ready": ready}
+    if shipped is not None:
+        values["is_shipped"] = shipped
+    statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(values)
     await db.execute(statement.execution_options(synchronize_session=False))
 
 
@@ -183,9 +189,11 @@ async def codes(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID,
 async def goods_of_orders(
     db: AsyncSession, order_ids: Collection[uuid.UUID]
 ) -> Sequence[Row[uuid.UUID, uuid.UUID, Decimal]]:
-    """(order, line, quantity) of each line with an item that is kept in stock."""
+    """(order, line, quantity that is still to be shipped) of each line with an item that is kept
+    in stock."""
+    left = CustomerOrderLine.quantity - CustomerOrderLine.shipped
     statement = (
-        select(CustomerOrderLine.order_id, CustomerOrderLine.id, CustomerOrderLine.quantity)
+        select(CustomerOrderLine.order_id, CustomerOrderLine.id, left)
         .join(
             Item,
             (Item.tenant_id == CustomerOrderLine.tenant_id)

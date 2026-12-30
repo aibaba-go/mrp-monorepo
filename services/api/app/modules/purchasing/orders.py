@@ -8,7 +8,7 @@ one order: vendor, goods of the items, items, purchase order, orders of customer
 import uuid
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import paper
 from app.core.access import not_found
 from app.core.action_log import Changes, changed, record
-from app.core.clock import ZONE, local_today, utcnow
+from app.core.clock import ZONE, local_today, moment_of, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, in_use, uses_deleted, wrong
 from app.core.fields import plain
@@ -807,17 +807,6 @@ class Arrived:
     location_id: uuid.UUID | None
 
 
-def _moment(day: date | None) -> datetime:
-    """Goods of an earlier day count from its beginning."""
-    if day is None or day == local_today():
-        return utcnow()
-    if day > local_today():
-        raise wrong("received_on", "in_future")
-    if day.year < 1900:  # a slip, like 0026
-        raise wrong("received_on")
-    return datetime.combine(day, time(), ZONE).astimezone(UTC)
-
-
 async def receive(
     database: Database,
     order_id: uuid.UUID,
@@ -839,7 +828,7 @@ async def _receive(
     arrivals: Sequence[Arrived],
     received_on: date | None,
 ) -> OrderView:
-    moment = _moment(received_on)
+    moment = moment_of(received_on, "received_on")
     came = {one.line_id: one for one in arrivals}
     if not came or len(came) < len(arrivals):
         raise wrong("lines")

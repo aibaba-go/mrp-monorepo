@@ -55,6 +55,7 @@ const inventory = () => import("../features/inventory");
 const imports = () => import("../features/imports");
 const purchasing = () => import("../features/purchasing");
 const production = () => import("../features/production");
+const shipping = () => import("../features/shipping");
 const recipes = () => import("../features/recipes");
 
 /** With the same permissions as in layout/menu.ts. */
@@ -100,6 +101,9 @@ const companyPages: RouteObject[] = [
     "manufacturing_orders:read",
     async () => (await production()).ProductionPage,
   ),
+  guarded("shipments", "shipments:read", async () => (await shipping()).ShipmentsPage),
+  guarded("shipments/new", "shipments:create", async () => (await shipping()).NewShipmentPage),
+  guarded("shipments/:shipmentId", "shipments:read", async () => (await shipping()).ShipmentPage),
   guarded("stock", "stock:read", async () => (await inventory()).StockPage),
   guarded("lots", "stock:read", async () => (await inventory()).LotsPage),
   guarded("lots/:lotId", "stock:read", async () => (await inventory()).LotPage),

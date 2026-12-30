@@ -28,6 +28,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "quotation": "Quotation",
         "confirmation": "Order confirmation",
         "purchase": "Purchase order",
+        "delivery_note": "Delivery note",
+        "order": "Order",
         "draft": "DRAFT",
         "canceled": "CANCELED",
         "number": "Number",
@@ -47,6 +49,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         "no": "No.",
         "description": "Description",
         "part_no": "Part no. {n}",
+        "lot": "Lot {n}",
         "day": "Delivery date",
         "quantity": "Quantity",
         "unit": "Unit",
@@ -73,6 +76,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "confirmed_by": "Confirmed by",
         "ordered_by": "Ordered by",
         "vendor_accepts": "Accepted by the vendor",
+        "delivered_by": "Delivered by",
+        "received_by": "Received by",
         "signed_on": "Date",
         "page": "Page",
     },
@@ -80,6 +85,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "quotation": "ใบเสนอราคา",
         "confirmation": "ใบยืนยันคำสั่งซื้อ",
         "purchase": "ใบสั่งซื้อ",
+        "delivery_note": "ใบส่งของ",
+        "order": "คำสั่งซื้อเลขที่",
         "draft": "ฉบับร่าง",
         "canceled": "ยกเลิก",
         "number": "เลขที่",
@@ -99,6 +106,7 @@ _TEXTS: dict[str, dict[str, str]] = {
         "no": "ลำดับ",
         "description": "รายการ",
         "part_no": "รหัสสินค้า {n}",
+        "lot": "ล็อต {n}",
         "day": "วันที่ส่งมอบ",
         "quantity": "จำนวน",
         "unit": "หน่วย",
@@ -125,6 +133,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "confirmed_by": "ผู้ยืนยัน",
         "ordered_by": "ผู้สั่งซื้อ",
         "vendor_accepts": "ผู้ขายผู้รับคำสั่งซื้อ",
+        "delivered_by": "ผู้ส่งของ",
+        "received_by": "ผู้รับของ",
         "signed_on": "วันที่",
         "page": "หน้า",
     },
@@ -134,6 +144,7 @@ _KINDS = {
     "quotation": ("customer", "offered_by", "accepted_by"),
     "confirmation": ("customer", "confirmed_by", "accepted_by"),
     "purchase": ("vendor", "ordered_by", "vendor_accepts"),
+    "delivery_note": ("customer", "delivered_by", "received_by"),
 }
 STYLE = """
 @page { size: A4; margin: 14mm 14mm 18mm;
@@ -197,6 +208,7 @@ class Line:
     discount: Decimal
     offers: Sequence[Offer]
     part_no: str | None = None
+    lot: str | None = None
     day: date | None = None  # when it is delivered, if not all on the same day
 
 
@@ -217,9 +229,10 @@ class Content:
     notes: str | None
     lines: Sequence[Line]
     sums: sales.Sums | None
-    kind: Literal["quotation", "confirmation", "purchase"] = "quotation"
+    kind: Literal["quotation", "confirmation", "purchase", "delivery_note"] = "quotation"
     is_canceled: bool = False
     quotation: str | None = None  # that it follows
+    order: str | None = None  # the same
     reference: str | None = None  # how the other side calls it
     deliver_on: date | None = None
     ship_to: str | None = None
@@ -334,7 +347,11 @@ def body(content: Content, kept: Mapping[str, Any], logo: str | None) -> str:
     facts.append((texts["date"], day_in_words(content.dated, language)))
     if content.valid_until:
         facts.append((texts["valid"], day_in_words(content.valid_until, language)))
-    facts += [(texts["quotation"], content.quotation), (texts["reference"], content.reference)]
+    facts += [
+        (texts["order"], content.order),
+        (texts["quotation"], content.quotation),
+        (texts["reference"], content.reference),
+    ]
     if content.deliver_on:
         facts.append((texts["deliver_on"], day_in_words(content.deliver_on, language)))
     head = (
@@ -377,9 +394,10 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
     days = any(line.day for line in content.lines)
     titles = [("no", ""), ("description", "")]
     titles += [("day", "")] if days else []
-    titles += [("quantity", "n"), ("unit", ""), ("price", "n")]
-    titles += [("discount", "n")] if discounts else []
-    titles += [("amount", "n")]
+    titles += [("quantity", "n"), ("unit", "")]
+    priced = content.kind != "delivery_note"
+    if priced:
+        titles += [("price", "n"), *([("discount", "n")] if discounts else []), ("amount", "n")]
     offers = [offer for line in content.lines for offer in line.offers]
     widths = {
         "quantity": _width([_money(one.quantity, 0) for one in offers], 15),
@@ -399,6 +417,9 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
         for n, offer in enumerate(line.offers):
             first = n == 0
             said = escape(line.description)
+            if line.lot:
+                lot = escape(texts["lot"].format(n=line.lot))
+                said += f'<br><span class="small">{lot}</span>'
             if line.part_no:
                 part_no = escape(texts["part_no"].format(n=line.part_no))
                 said += f'<br><span class="small">{part_no}</span>'
@@ -412,12 +433,13 @@ def _table(content: Content, texts: Mapping[str, str]) -> str:
             cells += [
                 f'<td class="n">{_money(offer.quantity, 0)}</td>',
                 f"<td>{escape(line.unit_name)}</td>",
-                f'<td class="n">{_money(offer.price, decimals)}</td>',
             ]
-            if discounts:
-                off = f"{plain(line.discount)}%" if line.discount else "–"
-                cells.append(f'<td class="n">{off}</td>')
-            cells.append(f'<td class="n">{_money(offer.amount, decimals)}</td>')
+            if priced:
+                cells.append(f'<td class="n">{_money(offer.price, decimals)}</td>')
+                if discounts:
+                    off = f"{plain(line.discount)}%" if line.discount else "–"
+                    cells.append(f'<td class="n">{off}</td>')
+                cells.append(f'<td class="n">{_money(offer.amount, decimals)}</td>')
             rows.append(f"<tr>{''.join(cells)}</tr>")
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   APP,
@@ -10,6 +10,7 @@ import {
   person,
   signIn,
   takeLink,
+  test,
   unique,
 } from "./system";
 

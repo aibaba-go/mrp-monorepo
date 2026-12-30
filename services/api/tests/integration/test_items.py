@@ -475,6 +475,7 @@ async def test_ac_set_12_numbers_of_items(office):
         "vendor",
         "purchase_order",
         "manufacturing_order",
+        "shipment",
         "lot",
         "write_off",
     }

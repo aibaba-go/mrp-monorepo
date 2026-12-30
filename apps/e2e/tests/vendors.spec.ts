@@ -1,6 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 async function choose(page: Page, field: string, option: string) {
   await page.getByRole("combobox", { name: field }).press("ArrowDown"); // opens the list
@@ -72,6 +81,8 @@ test("AC-VEN-01, 03, 07, 10, 13, AC-ITM-24 a vendor and what it asks", async ({ 
 
   await menu(page, "Action log");
   await expect(
-    page.getByRole("row", { name: /Purchase terms: A00001 Table top – Wood Inc\..*Purchase price: changed/ }),
+    page.getByRole("row", {
+      name: /Purchase terms: A00001 Table top – Wood Inc\..*Purchase price: changed/,
+    }),
   ).toHaveCount(2);
 });

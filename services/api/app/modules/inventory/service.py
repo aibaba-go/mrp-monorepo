@@ -224,6 +224,21 @@ async def lot_has_code(db: AsyncSession, code: str) -> bool:
     return await repository.lot_has_code(db, code)
 
 
+@dataclass(frozen=True)
+class LotShown:
+    code: str
+    location_code: str
+    is_there: bool
+
+
+async def lots_shown(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, LotShown]:
+    """For documents that name lots."""
+    return {
+        lot.id: LotShown(lot.code, location.code, lot.state == "received")
+        for lot, location in await repository.lots_by_id(db, ids)
+    }
+
+
 async def lot_code(db: AsyncSession, lot_id: uuid.UUID) -> str:
     return (await _view(db, lot_id)).lot.code
 

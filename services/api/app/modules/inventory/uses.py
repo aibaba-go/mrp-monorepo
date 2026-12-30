@@ -22,6 +22,7 @@ class Used:
     value: Decimal
 
 
+_REASONS = {"shipment": "shipment"}  # of others: "consumption"
 NOTHING = Used(Decimal(0), Decimal(0))
 
 
@@ -83,6 +84,44 @@ async def consume(
     await db.flush()
 
 
+async def take(
+    db: AsyncSession,
+    booked_line: uuid.UUID,
+    lot_id: uuid.UUID,
+    quantity: Decimal,
+    of: tuple[str, uuid.UUID, uuid.UUID],
+    at: datetime,
+) -> bool:
+    """So many of this lot, which are booked for `booked_line`, for a line of another document:
+    `of` is its kind, the document and the line. False: they are not there, or not booked."""
+    mine = (Booking.line_id == booked_line, Booking.lot_id == lot_id)
+    fresh = select(Booking).where(*mine).execution_options(populate_existing=True)
+    booking = (await db.execute(fresh)).scalar_one_or_none()
+    [lot] = await repository.lots_to_change(db, Lot.id == lot_id)
+    if booking is None or booking.quantity < quantity or lot.expected_quantity is not None:
+        return False
+    kind, document_id, line_id = of
+    value = rules.value_out(quantity, lot.remaining, lot.remaining_value, lot.unit_cost)
+    reason = Reason(_REASONS.get(kind, "consumption"), (kind, document_id))
+    take_out(db, lot, quantity, value, reason, at=max(at, lot.received_at))
+    db.add(
+        LotUse(
+            lot_id=lot_id,
+            order_kind=kind,
+            order_id=document_id,
+            line_id=line_id,
+            quantity=quantity,
+            unit_cost=lot.unit_cost,
+            value=value,
+        )
+    )
+    booking.quantity -= quantity
+    if not booking.quantity:
+        await db.delete(booking)
+    await db.flush()
+    return True
+
+
 async def give_back(
     db: AsyncSession,
     line_ids: Collection[uuid.UUID],
@@ -97,7 +136,8 @@ async def give_back(
         if lot.unit_cost != use.unit_cost:  # corrected since
             value = rules.value_of(use.quantity, lot.unit_cost)
         document = (use.order_kind, use.order_id)
-        take_out(db, lot, -use.quantity, -value, Reason("consumption", document))
+        reason = Reason(_REASONS.get(use.order_kind, "consumption"), document)
+        take_out(db, lot, -use.quantity, -value, reason)
         await db.flush()
         if needs is not None:
             await bookings.keep(db, needs[use.line_id], lot.id, use.quantity)

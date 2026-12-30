@@ -115,6 +115,12 @@ async def lots_to_change(db: AsyncSession, *conditions: ColumnElement[bool]) -> 
     return (await db.execute(fresh)).scalars().all()
 
 
+async def lots_by_id(db: AsyncSession, ids: Collection[uuid.UUID]) -> list[tuple[Lot, Location]]:
+    here = (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id)
+    rows = await db.execute(select(Lot, Location).join(Location, here).where(Lot.id.in_(ids)))
+    return [(lot, location) for lot, location in rows.all()]
+
+
 async def lots_there(
     db: AsyncSession, *conditions: ColumnElement[bool], limit: int | None = None
 ) -> Sequence[Lot]:

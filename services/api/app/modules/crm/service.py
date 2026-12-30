@@ -26,7 +26,14 @@ from app.core.parties import CONTACT_FIELDS, settled_tax
 from app.core.versions import check_version
 from app.modules.crm import inquiries, orders, quotations, repository
 from app.modules.crm.managers import check_manager
-from app.modules.crm.models import Customer, CustomerAddress, CustomerContact, Interaction
+from app.modules.crm.models import (
+    Customer,
+    CustomerAddress,
+    CustomerContact,
+    CustomerOrder,
+    CustomerOrderLine,
+    Interaction,
+)
 from app.modules.identity import service as identity
 
 type Database = async_sessionmaker[AsyncSession]
@@ -463,3 +470,11 @@ async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str]
 follow_goods = orders.follow_goods
 follow_item = orders.follow_item
 names_of_orders = orders.names_of
+ask_before_undoing = orders.ask_before_undoing
+# For the shipments, which may also join these tables.
+to_ship = orders.to_ship
+need_of = orders.need_of
+add_shipped = orders.add_shipped
+sides_of = orders.sides_of
+OrderView = orders.OrderView
+__all__ = ["Customer", "CustomerOrder", "CustomerOrderLine"]

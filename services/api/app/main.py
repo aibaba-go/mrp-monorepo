@@ -49,6 +49,8 @@ from app.modules.recipes.importing import BOMS
 from app.modules.recipes.router import router as recipes_router
 from app.modules.settings.router import company_router, rates_router
 from app.modules.settings.router import router as settings_router
+from app.modules.shipping import service as shipping
+from app.modules.shipping.router import router as shipping_router
 from app.workers.registry import build_registry
 
 
@@ -129,6 +131,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)
     items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
+    crm.ask_before_undoing(shipping.open_of_order, shipping.open_with_lines)
+    items.ask_before_deleting("shipping", shipping.users_of_item, shipping.users_of_unit)
+    inventory.name_documents(shipping.KIND, shipping.names_of)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
@@ -151,6 +156,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(imports_router)
     app.include_router(quotations_router)
     app.include_router(orders_router)
+    app.include_router(shipping_router)
     return app
 
 

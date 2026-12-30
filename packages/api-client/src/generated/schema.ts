@@ -2421,6 +2421,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shipments
+         * @description Without a status: all but the canceled ones.
+         */
+        get: operations["listShipments"];
+        put?: never;
+        /** Create */
+        post: operations["createShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ready
+         * @description Orders with goods in stock that no shipment has yet, the most urgent first.
+         */
+        get: operations["listReadyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/shippable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shippable
+         * @description What can leave of an order, besides what other shipments have; `shipment_id`: the one that
+         *     is being changed.
+         */
+        get: operations["getShippable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shipment */
+        get: operations["getShipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update */
+        patch: operations["updateShipment"];
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancelShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign
+         * @description The customer has received it, or has not after all.
+         */
+        post: operations["signShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document
+         * @description The delivery note for the customer, in the language of the order.
+         */
+        get: operations["getShipmentDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ship
+         * @description The goods leave the stock.
+         */
+        post: operations["sendShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undoShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock": {
         parameters: {
             query?: never;
@@ -2890,7 +3064,7 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status" | "production_goods" | "production_status" | "production_parts" | "production_item" | "production_lot";
+            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status" | "production_goods" | "production_status" | "production_parts" | "production_item" | "production_lot" | "shipment_goods" | "shipment_order";
             /**
              * Expected
              * @description A quantity; a day for `purchase_day`; or empty
@@ -2909,7 +3083,7 @@ export interface components {
              * Record Kind
              * @enum {string}
              */
-            record_kind: "lot" | "customer_order" | "purchase_order" | "manufacturing_order";
+            record_kind: "lot" | "customer_order" | "purchase_order" | "manufacturing_order" | "shipment";
         };
         /** CheckRequest */
         CheckRequest: {
@@ -3424,7 +3598,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "preparing" | "ready" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled";
             /**
              * Tax Rate
              * @example 12.5
@@ -3490,7 +3664,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "preparing" | "ready" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled";
             /**
              * Stocked Lines
              * @description Of a confirmed order: lines that need goods
@@ -3535,7 +3709,7 @@ export interface components {
              * Goods
              * @description Empty for what is not kept in stock
              */
-            goods: ("not_booked" | "missing" | "delayed" | "possibly_delayed" | "expected" | "ready") | null;
+            goods: ("not_booked" | "missing" | "delayed" | "possibly_delayed" | "expected" | "ready" | "shipped") | null;
             /**
              * Id
              * Format: uuid
@@ -3568,6 +3742,11 @@ export interface components {
              */
             quantity: string;
             /**
+             * Shipped
+             * @example 12.5
+             */
+            shipped: string;
+            /**
              * Unbooked
              * @description So many can still be booked
              * @example 12.5
@@ -3580,6 +3759,18 @@ export interface components {
             unit_id: string;
             /** Unit Name */
             unit_name: string;
+        };
+        /** Delivery */
+        Delivery: {
+            /**
+             * Delivered On
+             * @description Empty: it was not delivered after all
+             */
+            delivered_on: string | null;
+            /** Note */
+            note?: string | null;
+            /** Received By */
+            received_by?: string | null;
         };
         /**
          * Estimate
@@ -4300,6 +4491,24 @@ export interface components {
              */
             unit_name?: string | null;
         };
+        /** LineToShip */
+        LineToShip: {
+            /**
+             * Lot Id
+             * @description Empty for what is not kept in stock
+             */
+            lot_id?: string | null;
+            /**
+             * Order Line Id
+             * Format: uuid
+             */
+            order_line_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** LiveResponse */
         LiveResponse: {
             /**
@@ -4952,7 +5161,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption" | "shipment";
             /**
              * Value In
              * @example 12.5
@@ -5412,6 +5621,18 @@ export interface components {
             notes?: string | null;
             /** Operations */
             operations: components["schemas"]["OperationIn"][];
+        };
+        /** NewShipment */
+        NewShipment: {
+            /** Lines */
+            lines: components["schemas"]["LineToShip"][];
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Ship On */
+            ship_on?: string | null;
         };
         /** NewTerm */
         NewTerm: {
@@ -6048,6 +6269,19 @@ export interface components {
         Page_RecipeInList_: {
             /** Items */
             items: components["schemas"]["RecipeInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[ShipmentInList] */
+        Page_ShipmentInList_: {
+            /** Items */
+            items: components["schemas"]["ShipmentInList"][];
             /** More */
             more: boolean;
             /** Page */
@@ -7216,6 +7450,27 @@ export interface components {
              */
             status: "draft" | "sent" | "accepted" | "rejected" | "replaced";
         };
+        /** ReadyOrder */
+        ReadyOrder: {
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Reference */
+            customer_reference: string | null;
+            /** Deliver On */
+            deliver_on: string | null;
+            /**
+             * Is Complete
+             * @description Everything that is still to be shipped is there
+             */
+            is_complete: boolean;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /**
@@ -7280,7 +7535,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "manufacturing_order" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "manufacturing_order" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "shipment" | "unit" | "vendor" | "work_center" | "write_off";
         /** RelatedOrder */
         RelatedOrder: {
             /** Code */
@@ -7699,6 +7954,203 @@ export interface components {
              */
             warning: boolean;
         };
+        /** Sending */
+        Sending: {
+            /**
+             * Shipped On
+             * @description Left out: now
+             */
+            shipped_on?: string | null;
+        };
+        /** ShipmentChange */
+        ShipmentChange: {
+            /** Address */
+            address?: string | null;
+            /** Code */
+            code?: string;
+            /** Lines */
+            lines?: components["schemas"]["LineToShip"][];
+            /**
+             * Notes
+             * @description Also after it has left
+             */
+            notes?: string | null;
+            /** Ship On */
+            ship_on?: string | null;
+            /**
+             * Tracking No
+             * @description Also after it has left
+             */
+            tracking_no?: string | null;
+        };
+        /** ShipmentDetails */
+        ShipmentDetails: {
+            /** Address */
+            address: string | null;
+            /** Code */
+            code: string;
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Delivered On */
+            delivered_on: string | null;
+            /** Delivery Note */
+            delivery_note: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lines
+             * @description By the place where they are
+             */
+            lines: components["schemas"]["ShipmentLine"][];
+            /** Notes */
+            notes: string | null;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Received By */
+            received_by: string | null;
+            /** Ship On */
+            ship_on: string | null;
+            /** Shipped At */
+            shipped_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "shipped" | "delivered" | "canceled";
+            /** Tracking No */
+            tracking_no: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ShipmentInList */
+        ShipmentInList: {
+            /** Code */
+            code: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Delivered On */
+            delivered_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Ship On */
+            ship_on: string | null;
+            /** Shipped At */
+            shipped_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "shipped" | "delivered" | "canceled";
+            /** Tracking No */
+            tracking_no: string | null;
+        };
+        /** ShipmentLine */
+        ShipmentLine: {
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is There */
+            is_there: boolean;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Location Code */
+            location_code: string | null;
+            /** Lot Code */
+            lot_code: string | null;
+            /** Lot Id */
+            lot_id: string | null;
+            /** Order Line Id */
+            order_line_id: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** ShippableLine */
+        ShippableLine: {
+            /** Description */
+            description: string;
+            /**
+             * Is There
+             * @description False: the goods are still coming
+             */
+            is_there: boolean;
+            /** Item Code */
+            item_code: string | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Location Code */
+            location_code: string | null;
+            /** Lot Code */
+            lot_code: string | null;
+            /** Lot Id */
+            lot_id: string | null;
+            /**
+             * Order Line Id
+             * Format: uuid
+             */
+            order_line_id: string;
+            /**
+             * Quantity
+             * @description At most so many
+             * @example 12.5
+             */
+            quantity: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** ShippableOrder */
+        ShippableOrder: {
+            /** Customer Name */
+            customer_name: string;
+            /** Deliver On */
+            deliver_on: string | null;
+            /** Lines */
+            lines: components["schemas"]["ShippableLine"][];
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Shipping Address */
+            shipping_address: string | null;
+        };
         /** SignInRequest */
         SignInRequest: {
             /** Email */
@@ -7847,7 +8299,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption" | "shipment";
             /** Unit Name */
             unit_name: string;
             /**
@@ -9472,7 +9924,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Left out: all but the canceled ones */
-                status?: ("draft" | "confirmed" | "preparing" | "ready" | "canceled") | null;
+                status?: ("draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled") | null;
                 manager_id?: string | null;
                 customer_id?: string | null;
                 quotation_id?: string | null;
@@ -14465,6 +14917,395 @@ export interface operations {
             };
         };
     };
+    listShipments: {
+        parameters: {
+            query?: {
+                status?: ("new" | "shipped" | "delivered" | "canceled") | null;
+                order_id?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ShipmentInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewShipment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReadyOrders: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyOrder"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getShippable: {
+        parameters: {
+            query: {
+                order_id: string;
+                shipment_id?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShippableOrder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipmentChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Delivery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getShipmentDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sendShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sending"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoShipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listStock: {
         parameters: {
             query?: {
@@ -14615,7 +15456,7 @@ export interface operations {
                 item_id?: string | null;
                 lot_id?: string | null;
                 location_id?: string | null;
-                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption") | null;
+                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption" | "shipment") | null;
                 since?: string | null;
                 until?: string | null;
                 page?: number;

@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { expect, type Browser, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type Page } from "@playwright/test";
 
 /** Addresses of the running system; `pnpm dev` by default, the container stack in CI. */
 export const APP = process.env.E2E_APP_URL ?? "http://127.0.0.1:5184";
@@ -22,8 +22,34 @@ export function person(name: string): Person {
   return { name, email: `${unique(name.toLowerCase())}@example.com`, password: PASSWORD };
 }
 
+const pages: Page[] = [];
+
+/** Like that of Playwright. When a test fails it prints what every window showed: the report of
+ * Playwright has only the first one, which is mostly that of the operator. */
+export const test = base.extend<{ windows: void }>({
+  windows: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright wants a pattern here
+    async ({}, use, info) => {
+      pages.length = 0;
+      await use();
+      if (info.status === info.expectedStatus) return;
+      for (const page of pages.filter((one) => !one.isClosed())) {
+        const shown = await page.locator("body").ariaSnapshot({ timeout: 2000 }).catch(String);
+        console.log(`---- ${page.url().replace(/#.*/, "")}
+${shown}`);
+      }
+    },
+    { auto: true },
+  ],
+});
+
 export async function newPage(browser: Browser, options: object = {}): Promise<Page> {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-US", ...options });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    locale: "en-US",
+    ...options,
+  });
+  context.on("page", (page) => pages.push(page)); // also those that a test opens itself
   return context.newPage();
 }
 

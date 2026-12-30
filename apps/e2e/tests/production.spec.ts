@@ -1,6 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 const menu = (page: Page, name: string) =>
   page.getByRole("menuitem", { name, exact: true }).getByRole("link").click();
@@ -10,10 +19,10 @@ const closed = (page: Page) => expect(page.getByRole("dialog")).toHaveCount(0);
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-test("AC-MFG-01, 02, 03, 07, 15 an order is made, with a part that is made too", async ({
+test("AC-MFG-01, 02, 03, 07, 15, AC-SHP-10, 12 an order is made and shipped", async ({
   browser,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const ann = person("Ann");
   const ops = await operator(browser);
   const page = await newPage(browser, { viewport: { width: 1280, height: 800 } });
@@ -83,7 +92,39 @@ test("AC-MFG-01, 02, 03, 07, 15 an order is made, with a part that is made too",
   await expect(page.getByText(/Cost: 15.00 THB/)).toBeVisible();
   await menu(page, "Customer orders");
   await expect(page.getByRole("row", { name: /CO00001.*Ready to ship/ })).toBeVisible();
+
+  // 2 of them leave today, the rest later
+  await menu(page, "Shipments");
+  await page.getByRole("tab", { name: "Ready to ship (1)" }).click();
+  await button(page, "New shipment: CO00001");
+  await page.getByLabel(/^To ship: Lamp/).fill("2");
+  await button(page, "Create shipment");
+  await expect(page.getByRole("heading", { name: /^SH00001/ })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await button(page, "Ship");
+  await inDialog(page, "Ship");
+  await closed(page);
+  if (process.env.E2E_APP_URL) {
+    const loaded = page.waitForEvent("download");
+    await button(page, "PDF");
+    expect((await loaded).suggestedFilename()).toBe("SH00001.pdf");
+  }
+  await button(page, "Customer has received it");
+  await page.getByLabel("Received by").fill("Mali");
+  await inDialog(page, "Save");
+  await closed(page);
+  await expect(page.getByText("(Mali)")).toBeVisible();
+  await page.getByRole("link", { name: "CO00001" }).click();
+  await expect(page.getByRole("region", { name: "Shipments" })).toContainText("SH00001");
+  await button(page, "New shipment");
+  await expect(page.getByLabel(/^To ship: Lamp/)).toHaveValue("3");
+  await button(page, "Create shipment");
+  await button(page, "Ship");
+  await inDialog(page, "Ship");
+  await closed(page);
+  await menu(page, "Customer orders");
+  await expect(page.getByRole("row", { name: /CO00001.*Shipped/ })).toBeVisible();
   await menu(page, "Stock");
   await expect(page.getByRole("row", { name: /Board.*15 pcs/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Lamp.*5 pcs/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Lamp/ })).toHaveCount(0);
 });

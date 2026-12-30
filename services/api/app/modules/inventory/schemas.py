@@ -42,6 +42,7 @@ MoveReason = Literal[
     "purchase",
     "production",
     "consumption",
+    "shipment",
 ]
 
 _COSTS = "Left out for people who may not see costs"
@@ -249,8 +250,12 @@ class CheckDifference(BaseModel):
         "production_parts",
         "production_item",
         "production_lot",
+        "shipment_goods",
+        "shipment_order",
     ]
-    record_kind: Literal["lot", "customer_order", "purchase_order", "manufacturing_order"]
+    record_kind: Literal[
+        "lot", "customer_order", "purchase_order", "manufacturing_order", "shipment"
+    ]
     record_id: uuid.UUID
     name: str
     expected: str | None = Field(description="A quantity; a day for `purchase_day`; or empty")

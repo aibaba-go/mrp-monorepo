@@ -14,6 +14,7 @@ export const ORDER_STATUSES: Record<Order["status"], TextKey> = {
   confirmed: "order.status.confirmed",
   preparing: "order.status.preparing",
   ready: "order.status.ready",
+  shipped: "order.status.shipped",
   canceled: "order.status.canceled",
 };
 
@@ -25,6 +26,7 @@ export const LINE_GOODS: Record<NonNullable<OrderLine["goods"]>, TextKey> = {
   possibly_delayed: "order.goods.possibly_delayed",
   expected: "order.goods.expected",
   ready: "order.goods.ready",
+  shipped: "order.goods.shipped",
 };
 
 const TEXTS = [
@@ -130,4 +132,5 @@ export const ORDER_LOG_FIELDS: Record<string, TextKey> = {
   manager: "customer.manager",
   prices: "order.prices",
   goods: "order.goods",
+  shipped: "order.shipped",
 };
