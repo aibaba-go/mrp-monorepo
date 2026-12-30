@@ -173,6 +173,7 @@ class CustomerOrderLine(BaseModel):
     bom_is_current: bool = Field(description="False: the BOM has changed since, or was deleted")
     goods: LineGoods | None = Field(description="Empty for what is not kept in stock")
     booked: Amount
+    unbooked: Amount = Field(description="So many can still be booked")
     missing: Amount = Field(description="What it waits for")
     bookings: list[KeptGoods]
     price: Quantity | None = Field(default=None, description="Only for those who may see prices")
@@ -267,6 +268,7 @@ def _line(view: service.OrderView, one: service.LineView, *, prices: bool) -> Cu
         bom_is_current=bom is None or (not bom.deleted and bom.revision == line.bom_revision),
         goods=_any(one.state),
         booked=one.goods.booked,
+        unbooked=max(line.quantity - one.goods.booked, Decimal(0)),
         missing=one.goods.missing,
         bookings=[
             KeptGoods(
@@ -290,7 +292,7 @@ def _shown(view: service.OrderView, reader: Access) -> CustomerOrderDetails:
         name: getattr(order, name)
         for name in CustomerOrderDetails.model_fields
         if hasattr(order, name)
-    }
+    } | {"status": order.state}
     seen: dict[str, Any] = {"totals": _totals(view.sums)} if prices else {}
     return CustomerOrderDetails(
         **own,
@@ -314,7 +316,7 @@ def _row(row: service.ListedOrder, reader: Access) -> CustomerOrderInList:
         customer_id=order.customer_id,
         customer_name=row.customer.name,
         customer_reference=order.customer_reference,
-        status=_any(order.status),
+        status=_any(order.state),
         deliver_on=order.deliver_on,
         is_overdue=service.is_overdue(order),
         stocked_lines=row.stocked_lines,

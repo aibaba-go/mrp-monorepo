@@ -2955,6 +2955,12 @@ export interface components {
              */
             quantity: string;
             /**
+             * Unbooked
+             * @description So many can still be booked
+             * @example 12.5
+             */
+            unbooked: string;
+            /**
              * Unit Id
              * Format: uuid
              */
@@ -9834,6 +9840,7 @@ export interface operations {
                 state?: "there" | "used_up" | "canceled";
                 item_id?: string | null;
                 location_id?: string | null;
+                free?: boolean;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */

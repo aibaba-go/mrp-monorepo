@@ -17,11 +17,11 @@ import { Link } from "react-router";
 
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
+import { difference } from "../inventory";
 import "./crm.css";
 import { LINE_GOODS, type Order, type OrderLine } from "./orderFields";
 
 const TONES = { not_booked: "neutral", missing: "warning", ready: "success" } as const;
-const open_ = ({ quantity, booked }: OrderLine) => Number(quantity) - Number(booked);
 
 /** The goods that are kept for a confirmed order, and what is missing (FR-SAL-04, 13). */
 export function OrderGoods(props: { order: Order; onChanged: (order: Order) => void }) {
@@ -135,7 +135,7 @@ export function OrderGoods(props: { order: Order; onChanged: (order: Order) => v
                   title: t("actions"),
                   render: (_: unknown, line: OrderLine) => (
                     <Space wrap size={4}>
-                      {open_(line) > 0 && can("stock:read") && (
+                      {line.unbooked !== "0" && can("stock:read") && (
                         <Button
                           size="small"
                           aria-label={`${t("order.chooseLot")}: ${line.item_name}`}
@@ -179,9 +179,8 @@ function LotDialog(props: {
   const lots = useQuery({
     queryKey: key("stock", "lots", "free", line.item_id!),
     queryFn: async () => {
-      const query = { item_id: line.item_id!, page_size: 200, sort: "received_at" };
-      const { items } = await call(api.GET("/api/v1/lots", { params: { query } }));
-      return items.filter(({ free }) => free !== "0");
+      const query = { item_id: line.item_id!, free: true, page_size: 200, sort: "received_at" };
+      return (await call(api.GET("/api/v1/lots", { params: { query } }))).items;
     },
   });
   return (
@@ -222,7 +221,6 @@ function LotFields(props: {
   const form = Form.useFormInstance<{ quantity: string }>();
   if (lots.length === 0)
     return <Typography.Paragraph>{t("order.chooseLot.none")}</Typography.Paragraph>;
-  const wanted = open_(line);
   return (
     <>
       <Form.Item
@@ -237,8 +235,8 @@ function LotFields(props: {
           // as much as fits, which can still be changed
           onChange={(id: string) => {
             const free = lots.find((one) => one.id === id)!.free;
-            const most = Number(free) < wanted ? free : String(Number(wanted.toFixed(4)));
-            form.setFieldValue("quantity", most);
+            const enough = !difference(free, line.unbooked)?.startsWith("-");
+            form.setFieldValue("quantity", enough ? line.unbooked : free);
           }}
           options={lots.map((one) => ({
             value: one.id,

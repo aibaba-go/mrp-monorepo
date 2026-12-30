@@ -59,8 +59,8 @@ async def bookings_fit(keeper: Keeper) -> None:
         SELECT 'line', l.id::text FROM mrp.customer_order_line l WHERE quantity < (
             SELECT sum(b.quantity) FROM mrp.booking b WHERE b.line_id = l.id)
         UNION ALL
-        SELECT 'order', o.code FROM mrp.customer_order o WHERE o.status IN ('confirmed', 'ready')
-          AND (o.status = 'ready') <> (
+        SELECT 'order', o.code FROM mrp.customer_order o WHERE o.status = 'confirmed'
+          AND o.goods_ready <> (
             SELECT count(*) > 0 AND coalesce(bool_and(l.quantity <= (
                 SELECT coalesce(sum(b.quantity), 0) FROM mrp.booking b
                 WHERE b.line_id = l.id AND b.lot_id IS NOT NULL)), false)
@@ -68,7 +68,10 @@ async def bookings_fit(keeper: Keeper) -> None:
             WHERE l.order_id = o.id)
         UNION ALL
         SELECT 'idle', o.code FROM mrp.customer_order o JOIN mrp.booking b ON b.order_id = o.id
-          WHERE o.status NOT IN ('confirmed', 'ready')
+          WHERE o.status <> 'confirmed'
+        UNION ALL
+        SELECT 'state', o.code FROM mrp.customer_order o
+          WHERE o.goods_ready AND o.status <> 'confirmed'
         """
     )
     assert wrong == []
@@ -149,7 +152,7 @@ async def test_ac_inv_03_not_more_than_is_free(keeper):
     assert refused.json()["details"] == {"free": "65"}
     assert await keeper.goods(order) == [("not_booked", "0", "0")]
     refused = await keeper.pick(order, lot, "101")
-    assert code_of(refused) == NOT_ENOUGH and refused.json()["details"] == {"left": "65"}
+    assert code_of(refused) == NOT_ENOUGH and refused.json()["details"] == {"left": "100"}
 
 
 async def test_ac_inv_04_two_at_the_same_moment(keeper):
@@ -221,6 +224,21 @@ async def test_ac_inv_43_released_by_hand(keeper):
     assert (await keeper.pick(second, lot, "10")).json()["status"] == "ready"
 
 
+async def test_saving_another_order_does_not_take_what_was_released(keeper):
+    table = await keeper.add("Table")
+    lot = await keeper.lot(table, "10")
+    first = await keeper.book(await keeper.confirmed(keeper.want(table, "10")))
+    second = await keeper.book(await keeper.confirmed(keeper.want(table, "10")))
+    await keeper.release(first)
+    [line] = same_lines(second)
+    changed = await keeper.edit(
+        second, deliver_on=day(2), lines=[{**line, "description": "Oak", "quantity": "9"}]
+    )
+    assert changed.status_code == 200
+    assert await keeper.goods(second) == [("missing", "0", "9")]
+    assert (await keeper.see(lot))["free"] == "10"
+
+
 async def test_one_line_or_one_booking_is_released(keeper):
     table, leg = await keeper.add("Table"), await keeper.add("Leg")
     for item in (table, table, leg):
@@ -268,6 +286,17 @@ async def test_ac_inv_06_the_most_urgent_first(keeper):
     assert await keeper.goods(first) == [("missing", "15", "5")]
     assert await keeper.goods(whenever) == [("missing", "0", "1")]
     assert (await keeper.shown(second))["status"] == "ready"
+
+
+async def test_who_gives_way_keeps_the_place_in_the_queue(keeper):
+    table = await keeper.add("Table")
+    await keeper.lot(table, "10")
+    first = await keeper.book(await keeper.confirmed(keeper.want(table, "10")))
+    second = await keeper.book(await keeper.confirmed(keeper.want(table, "10")))
+    assert (await keeper.count(table, "10", "6", also_booked=True)).status_code == 201
+    await keeper.lot(table, "5")
+    assert await keeper.goods(first) == [("ready", "10", "0")]
+    assert await keeper.goods(second) == [("missing", "1", "9")]
 
 
 async def test_another_day_changes_who_is_first(keeper):
@@ -426,6 +455,29 @@ async def test_an_item_that_orders_wait_for_stays_in_stock(keeper):
     refused = await keeper.change(table, {"is_stocked": False})
     assert code_of(refused) == (409, "in_use")
     assert refused.json()["details"] == {"users": order["code"]}
+
+
+async def test_an_item_that_begins_or_ends_to_be_stocked(keeper):
+    table, extra = await keeper.add("Table"), await keeper.add("Cover", is_stocked=False)
+    await keeper.lot(table, "5")
+    order = await keeper.confirmed(keeper.want(table, "5"), keeper.want(extra, "1"))
+    assert (await keeper.book(order))["status"] == "ready"
+    extra = (await keeper.change(extra, {"is_stocked": True})).json()
+    assert (await keeper.shown(order))["status"] == "confirmed"
+    assert await keeper.codes("status=ready") == []
+    assert (await keeper.change(extra, {"is_stocked": False})).status_code == 200
+    assert (await keeper.shown(order))["status"] == "ready"
+    assert await keeper.codes("status=ready") == [order["code"]]
+    assert await keeper.codes("status=confirmed") == []
+
+
+async def test_only_lots_with_something_free(keeper):
+    table = await keeper.add("Table")
+    for quantity in ("5", "9"):
+        await keeper.lot(table, quantity)
+    await keeper.book(await keeper.confirmed(keeper.want(table, "7")))
+    [free] = (await keeper.get("/lots?free=true"))["items"]
+    assert (free["code"], free["free"]) == ("L00002", "7")
 
 
 async def test_the_stock_shows_what_is_promised(keeper):

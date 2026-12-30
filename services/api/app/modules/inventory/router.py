@@ -89,8 +89,9 @@ async def list_lots(
     state: schemas.LotState = "there",
     item_id: uuid.UUID | None = None,
     location_id: uuid.UUID | None = None,
+    free: bool = False,
 ) -> Page[schemas.LotSummary]:
-    wanted = service.LotFilter(state, item_id, location_id)
+    wanted = service.LotFilter(state, item_id, location_id, free)
     rows, total, more = await service.list_lots(db, reader, listing, wanted)
     return Page(
         items=[_shown(schemas.LotSummary, view, reader) for view in rows],

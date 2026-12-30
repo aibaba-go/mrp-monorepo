@@ -165,9 +165,9 @@ async def quoted_boms(
     return {item: (bom, revision) for item, bom, revision in rows if item and bom and revision}
 
 
-async def set_status(db: AsyncSession, order_id: uuid.UUID, status: str) -> None:
+async def set_ready(db: AsyncSession, order_id: uuid.UUID, ready: bool) -> None:
     """Without another version: somebody who edits the order meanwhile has no conflict."""
-    statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(status=status)
+    statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(goods_ready=ready)
     await db.execute(statement.execution_options(synchronize_session=False))
 
 
@@ -190,6 +190,12 @@ async def goods_of_orders(
         .where(CustomerOrderLine.order_id.in_(order_ids), Item.is_stocked)
     )
     return (await db.execute(statement)).all()
+
+
+async def confirmed_with(db: AsyncSession, item_id: uuid.UUID) -> set[uuid.UUID]:
+    uses = has_line(CustomerOrderLine.item_id == item_id)
+    found = select(CustomerOrder.id).where(CustomerOrder.status == "confirmed", uses)
+    return set((await db.execute(found)).scalars())
 
 
 async def lock(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> Sequence[CustomerOrder]:

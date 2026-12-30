@@ -10,7 +10,7 @@ import {
 } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Checkbox, Form, Input, Select, Typography } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { RecordField } from "../../components/fields";
 import { textOrNull } from "../../components/partyValues";
@@ -310,7 +310,7 @@ function CountForm(props: {
   const submissionKey = useSubmissionKey();
   const [place, setPlace] = useState(props.first);
   // The server has said that orders would lose goods: then somebody has to want that.
-  const [booked, setBooked] = useState(false);
+  const [refused, setRefused] = useState<string>();
   const present = useQuery({
     queryKey: key(STOCK, "present", item.id, place ?? ""),
     queryFn: async () => {
@@ -340,13 +340,14 @@ function CountForm(props: {
           counted: values.counted.trim(),
           unit_cost: textOrNull(values.unit_cost),
           note: textOrNull(values.note),
-          also_booked: Boolean(values.also_booked),
+          also_booked: Boolean(values.also_booked) && refused === whatOf(values),
         };
         const params = { header: { "idempotency-key": submissionKey(body) } };
         try {
           await send(api.POST("/api/v1/stock-counts", { params, body }));
         } catch (error) {
-          if (error instanceof ApiError && error.code === "stock_is_booked") setBooked(true);
+          if (error instanceof ApiError && error.code === "stock_is_booked")
+            setRefused(whatOf(values));
           throw error;
         }
         onClose();
@@ -354,12 +355,29 @@ function CountForm(props: {
       onClose={onClose}
     >
       <CountFields item={item} places={places} onHand={onHand} onPlace={setPlace} />
-      {booked && (
-        <Form.Item name="also_booked" valuePropName="checked">
-          <Checkbox>{t("count.alsoBooked")}</Checkbox>
-        </Form.Item>
-      )}
+      <AlsoBooked refused={refused} />
     </FormDialog>
+  );
+}
+
+/** What somebody agrees to is about this place and quantity only: others touch other orders. */
+const whatOf = (values: Partial<CountValues>) =>
+  JSON.stringify([values.location_id, values.counted?.trim()]);
+
+function AlsoBooked({ refused }: { refused?: string }) {
+  const t = useT();
+  const form = Form.useFormInstance<CountValues>();
+  const location_id = Form.useWatch("location_id", form);
+  const counted = Form.useWatch("counted", form);
+  const asks = refused !== undefined && refused === whatOf({ location_id, counted });
+  useEffect(() => {
+    if (!asks) form.setFieldValue("also_booked", false);
+  }, [asks, form]);
+  if (!asks) return null;
+  return (
+    <Form.Item name="also_booked" valuePropName="checked">
+      <Checkbox>{t("count.alsoBooked")}</Checkbox>
+    </Form.Item>
   );
 }
 

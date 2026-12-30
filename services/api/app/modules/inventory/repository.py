@@ -60,14 +60,14 @@ async def add_first_location(db: AsyncSession, tenant_id: uuid.UUID, code: str) 
 # ---- lots; each with its item, the name of the unit, its place, and the lot it was split from
 
 _Origin = aliased(Lot)
-_BOOKED = (
+BOOKED = (
     select(func.coalesce(func.sum(Booking.quantity), 0))
     .where(Booking.tenant_id == Lot.tenant_id, Booking.lot_id == Lot.id)
     .correlate(Lot)
     .scalar_subquery()
 )
 _LOTS = (
-    select(Lot, Item, Unit.name, Location, _Origin.code, _BOOKED)
+    select(Lot, Item, Unit.name, Location, _Origin.code, BOOKED)
     .join(Item, (Item.tenant_id == Lot.tenant_id) & (Item.id == Lot.item_id))
     .join(Unit, (Unit.tenant_id == Lot.tenant_id) & (Unit.id == Lot.unit_id))
     .join(Location, (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id))

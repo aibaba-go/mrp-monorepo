@@ -12,7 +12,7 @@ const LINE: OrderLine = {
   ...{ item_name: "Table", item_state: "active", item_source: "made", unit_id: "pcs" },
   ...{ unit_name: "pcs", quantity: "5", discount: "0", deliver_on: null, price: "70" },
   ...{ amount: "350", bom_id: null, bom_code: null, bom_revision: null, bom_is_current: true },
-  ...{ goods: "not_booked", booked: "0", missing: "0", bookings: [] },
+  ...{ goods: "not_booked", booked: "0", unbooked: "5", missing: "0", bookings: [] },
 };
 const MOULD: OrderLine = {
   ...LINE,
@@ -21,7 +21,7 @@ const MOULD: OrderLine = {
   goods: null,
 };
 const KEPT = {
-  ...{ goods: "missing" as const, booked: "3", missing: "2" },
+  ...{ goods: "missing" as const, booked: "3", unbooked: "2", missing: "2" },
   bookings: [{ id: "b", lot_id: "lot", lot_code: "L00001", location_code: "MAIN", quantity: "3" }],
 };
 const ORDER: Order = {
@@ -90,19 +90,23 @@ function setUp(
     }),
     "POST /customer-orders/o/bookings": note("choose", {
       status: "ready",
-      lines: [{ ...LINE, ...KEPT, goods: "ready", booked: "5", missing: "0" }, MOULD],
+      lines: [
+        { ...LINE, ...KEPT, goods: "ready", booked: "5", unbooked: "0", missing: "0" },
+        MOULD,
+      ],
     }),
     "POST /customer-orders/o/release": note("release", { status: "confirmed", lines: [LINE] }),
-    "GET /lots": () =>
-      pageOf(
+    "GET /lots": ({ query }) => {
+      asked.push(Object.fromEntries(query));
+      return pageOf(
         [
-          ["lot-1", "L00001", "0"],
           ["lot-2", "L00002", "1.5"],
           ["lot-3", "L00003", "80"],
         ].map(([id, code, free]) => ({
           ...{ id, code, free, location_code: "MAIN", received_at: "2026-12-20T02:00:00Z" },
         })),
-      ),
+      );
+    },
     "POST /customer-orders/o/restore": note("restore", { deleted: false }),
     "POST /customer-orders/o/current-boms": note("boms", {
       lines: [{ ...LINE, ...WITH_BOM, bom_revision: 2, bom_is_current: true }],
@@ -223,7 +227,7 @@ it("AC-SAL-22 AC-SAL-35 AC-SAL-25 confirmed, with the BOMs of then or of now, an
 });
 
 it("AC-SAL-02 AC-SAL-03 goods are booked, and what is typed meanwhile stays", async () => {
-  const { sent } = setUp("/customer-orders/o", { order: { status: "confirmed" } });
+  const { asked, sent } = setUp("/customer-orders/o", { order: { status: "confirmed" } });
   await type(await screen.findByLabelText("Purchase order of the customer"), "PO-55");
   const goods = within(await screen.findByRole("region", { name: "Goods" }));
   expect(goods.queryByRole("row", { name: /Mould/ })).toBeNull();
@@ -234,7 +238,7 @@ it("AC-SAL-02 AC-SAL-03 goods are booked, and what is typed meanwhile stays", as
   await press("Choose lot: Table");
   const form = await dialog();
   await userEvent.click(await form.findByRole("combobox", { name: "Lot" }));
-  expect(screen.queryByTitle(/^L00001/)).toBeNull(); // nothing of it is free
+  expect(asked.at(-1)).toMatchObject({ item_id: "table", free: "true" });
   await userEvent.click(await screen.findByTitle(/^L00002/));
   expect(form.getByLabelText("Quantity")).toHaveValue("1.5");
   await userEvent.click(form.getByRole("combobox", { name: "Lot" }));

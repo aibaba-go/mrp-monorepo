@@ -55,6 +55,15 @@ def ask_before_not_stocking(goods_of: UsersOf) -> None:
     _goods_of[:] = [goods_of]
 
 
+# Told when an item begins or ends to be kept in stock.
+type Told = Callable[[AsyncSession, uuid.UUID], Awaitable[None]]
+_stocking: list[Told] = []
+
+
+def tell_about_stocking(told: Told) -> None:
+    _stocking[:] = [told]
+
+
 # Other modules may join `Item` and `Unit` in their lists. All else goes through functions here.
 
 FIRST_UNITS = ("pcs", "kg", "l", "m2")
@@ -279,6 +288,9 @@ async def update_item(
             for name, value in _settled(present | values, values).items():
                 setattr(item, name, value)
             await db.flush()
+            if item.is_stocked != present["is_stocked"]:
+                for told in _stocking:
+                    await told(db, item_id)
             view = await _item(db, item_id)
             if differences := changed(before, _state(view)):
                 action = "status" if "state" in differences else "update"

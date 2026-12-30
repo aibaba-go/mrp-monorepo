@@ -2674,6 +2674,15 @@
             "title": "Quantity",
             "type": "string"
           },
+          "unbooked": {
+            "description": "So many can still be booked",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Unbooked",
+            "type": "string"
+          },
           "unit_id": {
             "format": "uuid",
             "title": "Unit Id",
@@ -2703,6 +2712,7 @@
           "bom_is_current",
           "goods",
           "booked",
+          "unbooked",
           "missing",
           "bookings"
         ],
@@ -19198,6 +19208,16 @@
                 }
               ],
               "title": "Location Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "free",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Free",
+              "type": "boolean"
             }
           },
           {

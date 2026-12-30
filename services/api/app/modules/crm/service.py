@@ -461,4 +461,5 @@ async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str]
 
 # For the bookings, which come earlier and know only the IDs of orders.
 follow_goods = orders.follow_goods
+follow_item = orders.follow_item
 names_of_orders = orders.names_of

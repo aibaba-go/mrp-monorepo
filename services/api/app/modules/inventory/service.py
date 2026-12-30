@@ -255,6 +255,7 @@ class LotFilter:
     state: str = "there"  # or "used_up", "canceled"
     item_id: uuid.UUID | None = None
     location_id: uuid.UUID | None = None
+    free: bool = False  # only those of which something is
 
 
 async def list_lots(
@@ -270,6 +271,8 @@ async def list_lots(
         conditions.append(Lot.item_id == wanted.item_id)
     if wanted.location_id is not None:
         conditions.append(Lot.location_id == wanted.location_id)
+    if wanted.free:
+        conditions.append(repository.BOOKED < REMAINING)
     async with database.begin() as db:
         rows, total, more = await repository.list_lots(
             db, conditions, query, costs=may_see_costs(actor)
@@ -466,12 +469,6 @@ async def cancel_lot(database: Database, lot_id: uuid.UUID, version: int) -> Lot
         return await _view(db, lot_id)
 
 
-def _check_left(lot: Lot, quantity: Decimal) -> None:
-    if quantity > lot.remaining:
-        details = {"left": plain(lot.remaining)}
-        raise AppError(409, "insufficient_stock", "error.insufficient_stock", ["quantity"], details)
-
-
 async def move_lot(
     database: Database,
     sent: Submission,
@@ -502,7 +499,7 @@ async def _move_lot(
             return await _view(db, earlier)
         view = await _to_change(db, lot_id)
         lot, before = view.lot, view.location
-        _check_left(lot, quantity)
+        bookings.check_left(lot, quantity)
         place = await _place(db, location_id)
         if place.id == before.id:
             raise wrong("location_id", "same_location")

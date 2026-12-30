@@ -8,7 +8,7 @@ lots or bookings meanwhile.
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, delete, func, select, update
@@ -47,6 +47,7 @@ class Need:
     line_id: uuid.UUID
     item_id: uuid.UUID
     needed_on: date | None
+    asked_at: datetime | None = None  # None: since the line has anything, or now
 
 
 @dataclass(frozen=True)
@@ -161,6 +162,8 @@ async def _add(db: AsyncSession, need: Need, lot_id: uuid.UUID | None, quantity:
     if present := await _rows(db, Booking.line_id == need.line_id, same):
         present[0].quantity += quantity
     else:
+        first = select(func.min(Booking.asked_at)).where(Booking.line_id == need.line_id)
+        asked_at = need.asked_at or (await db.execute(first)).scalar_one() or utcnow()
         db.add(
             Booking(
                 item_id=need.item_id,
@@ -168,7 +171,7 @@ async def _add(db: AsyncSession, need: Need, lot_id: uuid.UUID | None, quantity:
                 order_id=need.order_id,
                 line_id=need.line_id,
                 needed_on=need.needed_on,
-                asked_at=utcnow(),
+                asked_at=asked_at,  # nobody loses the place in the queue
                 quantity=quantity,
             )
         )
@@ -212,7 +215,9 @@ async def want(db: AsyncSession, need: Need, quantity: Decimal) -> None:
         await _less(db, one.booking, part)
         over -= part
     rest = max(quantity - goods.booked, Decimal(0))
-    await _set_gap(db, need, await _give(db, need, rest))
+    if quantity >= goods.booked + goods.missing:  # who needs less takes nothing more
+        rest = await _give(db, need, rest)
+    await _set_gap(db, need, rest)
 
 
 async def choose(
@@ -233,13 +238,17 @@ async def choose(
     await _set_gap(db, need, min(goods.missing, open_ - quantity))
 
 
-def check_free(lot: Lot, booked: Decimal, quantity: Decimal) -> None:
-    free = lot.remaining - booked
-    if quantity > free and booked and quantity <= lot.remaining:
-        raise AppError(409, "not_free", "error.not_free", ["quantity"], {"free": plain(free)})
-    if quantity > free:
-        details = {"left": plain(free)}
+def check_left(lot: Lot, quantity: Decimal) -> None:
+    if quantity > lot.remaining:
+        details = {"left": plain(lot.remaining)}
         raise AppError(409, "insufficient_stock", "error.insufficient_stock", ["quantity"], details)
+
+
+def check_free(lot: Lot, booked: Decimal, quantity: Decimal) -> None:
+    check_left(lot, quantity)
+    if quantity > lot.remaining - booked:
+        details = {"free": plain(lot.remaining - booked)}
+        raise AppError(409, "not_free", "error.not_free", ["quantity"], details)
 
 
 async def release(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> None:
@@ -247,8 +256,10 @@ async def release(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> None:
         await db.execute(delete(Booking).where(Booking.line_id.in_(line_ids)))
 
 
-async def release_one(db: AsyncSession, line_id: uuid.UUID, booking_id: uuid.UUID) -> bool:
-    found = await _rows(db, Booking.id == booking_id, Booking.line_id == line_id)
+async def release_one(
+    db: AsyncSession, line_ids: Collection[uuid.UUID], booking_id: uuid.UUID
+) -> bool:
+    found = await _rows(db, Booking.id == booking_id, Booking.line_id.in_(line_ids))
     for booking in found:
         await _less(db, booking, booking.quantity)
     return bool(found)
@@ -265,7 +276,7 @@ async def serve(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> set[uuid.U
     served: set[uuid.UUID] = set()
     for item_id in sorted(item_ids):
         for gap in await _rows(db, Booking.item_id == item_id, Booking.lot_id.is_(None)):
-            need = Need(gap.order_id, gap.line_id, item_id, gap.needed_on)
+            need = Need(gap.order_id, gap.line_id, item_id, gap.needed_on, gap.asked_at)
             missing = await _give(db, need, gap.quantity)
             if missing == gap.quantity:
                 break  # nothing is free any more
@@ -276,7 +287,8 @@ async def serve(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> set[uuid.U
 
 async def give_way(db: AsyncSession, booking: Booking, quantity: Decimal) -> None:
     """Its goods are not there: this much of it becomes a gap."""
-    need = Need(booking.order_id, booking.line_id, booking.item_id, booking.needed_on)
+    one = booking
+    need = Need(one.order_id, one.line_id, one.item_id, one.needed_on, one.asked_at)
     await _less(db, booking, quantity)
     await _add(db, need, None, quantity)
 

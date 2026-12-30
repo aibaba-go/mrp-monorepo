@@ -83,7 +83,6 @@ _LINE_FIELDS = (
     "deliver_on",
 )
 MOST_LINES = 100
-CONFIRMED = ("confirmed", "ready")
 
 
 @dataclass(frozen=True)
@@ -195,10 +194,12 @@ async def list_page(
         CustomerOrder.deleted_at.is_not(None)
         if wanted.deleted
         else CustomerOrder.deleted_at.is_(None),
-        CustomerOrder.status == wanted.status
+        CustomerOrder.status == ("confirmed" if wanted.status == "ready" else wanted.status)
         if wanted.status
         else CustomerOrder.status != "canceled",
     ]
+    if wanted.status in ("confirmed", "ready"):
+        conditions.append(CustomerOrder.goods_ready.is_(wanted.status == "ready"))
     for column, value in (
         (CustomerOrder.manager_id, wanted.manager_id),
         (CustomerOrder.customer_id, wanted.customer_id),
@@ -209,7 +210,7 @@ async def list_page(
     async with database.begin() as db:
         rows, total, more = await own.list_orders(db, conditions, query)
         names = {member.id: member.name for member in await identity.member_names(db)}
-        counts = await _ready_lines(db, {o.id for o, _ in rows if o.status in CONFIRMED})
+        counts = await _ready_lines(db, {o.id for o, _ in rows if o.status == "confirmed"})
     listed = [
         ListedOrder(o, c, names.get(o.manager_id or o.id), *counts.get(o.id, (0, 0)))
         for o, c in rows
@@ -249,6 +250,7 @@ def _in_words(view: OrderView) -> dict[str, Any]:
     everybody who sees orders may see them (BR-GEN-016)."""
     order = view.order
     state = {name: getattr(order, name) for name in _FIELDS}
+    state["status"] = order.state
     state["deliver_on"] = order.deliver_on.isoformat() if order.deliver_on else None
     for name in ("tax_rate", "discount"):
         state[name] = plain(state[name])
@@ -372,26 +374,31 @@ async def _ready_lines(
     return counts
 
 
-async def _status_by_goods(db: AsyncSession, order_id: uuid.UUID) -> str:
-    """BR-SAL-008. Nobody says when services are ready."""
-    stocked, ready = (await _ready_lines(db, {order_id})).get(order_id, (0, 0))
-    return "ready" if stocked and stocked == ready else "confirmed"
+async def _have_all(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The orders whose goods are all there (BR-SAL-008). Nobody says when services are ready."""
+    counts = await _ready_lines(db, order_ids)
+    return {order_id for order_id, (stocked, ready) in counts.items() if stocked == ready}
 
 
 async def follow_goods(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> None:
     """The goods of these orders have changed."""
     await db.flush()
+    ready = await _have_all(db, order_ids)
     for order in await own.lock(db, order_ids):
-        status = await _status_by_goods(db, order.id)
-        if order.status not in CONFIRMED or order.status == status:
+        if order.status != "confirmed" or order.goods_ready == (order.id in ready):
             continue
-        before = order.status
-        await own.set_status(db, order.id, status)
+        before = order.state
+        await own.set_ready(db, order.id, order.id in ready)
         await db.refresh(order)
         customer = await repository.customer_by_id(db, order.customer_id)
         assert customer is not None  # rows of customers stay
-        shown = {"status": (before, status)}
+        shown = {"status": (before, order.state)}
         await record(db, "status", "customer_order", order.id, _label(order, customer), shown)
+
+
+async def follow_item(db: AsyncSession, item_id: uuid.UUID) -> None:
+    """The item is kept in stock from now on, or no more: other lines count."""
+    await follow_goods(db, await own.confirmed_with(db, item_id))
 
 
 async def names_of(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -411,6 +418,7 @@ async def _hold_goods(
     order or those that may get something of them."""
     found = {one for one in item_ids if one is not None}
     await inventory.lock_items(db, found)
+    await items.hold_items(db, found)  # whether they are kept in stock
     await own.lock(db, {order_id} | await bookings.waiting(db, found))
     return found
 
@@ -420,7 +428,7 @@ async def _with_goods(db: AsyncSession, order_id: uuid.UUID) -> OrderView:
     found = await _view(db, order_id)
     held = await _hold_goods(db, order_id, {one.line.item_id for one in found.lines})
     view = await _view(db, order_id, lock=True)
-    if view.order.status not in CONFIRMED or view.order.deleted_at is not None:
+    if view.order.status != "confirmed" or view.order.deleted_at is not None:
         raise quotations.wrong_status()
     if not held.issuperset({i for one in view.lines if (i := one.line.item_id)}):
         raise AppError(409, "conflict", "error.conflict")  # another item since
@@ -493,7 +501,7 @@ async def release(
         lines = [one.line.id for one in _lines_of(view, line_id)]
         if booking_id is None:
             await bookings.release(db, lines)
-        elif not any([await bookings.release_one(db, one, booking_id) for one in lines]):
+        elif not await bookings.release_one(db, lines, booking_id):
             raise wrong("booking_id")
         return await _booked(db, order_id, before)
 
@@ -524,19 +532,22 @@ async def _adjust_goods(
         if not wanted or item_id is None:
             continue
         line = now.get(old)
-        freed.add(item_id)
         if line is None or line.line.item_id != item_id:
             await bookings.release(db, [old])
+            if goods.booked:
+                freed.add(item_id)
             continue
         await bookings.needed_on(db, old, line.line.deliver_on or order.deliver_on)
         # a line that was booked in part by hand stays so
         new = line.line.quantity
         target = new if wanted >= quantity else min(wanted, new)
+        if target < goods.booked:  # only then: goods released by hand wait for a decision
+            freed.add(item_id)
         if target != wanted:
             await bookings.want(db, _need(order, line.line), target)
     served = await bookings.serve(db, freed)
     await follow_goods(db, served - {order.id})
-    order.status = await _status_by_goods(db, order.id)
+    order.goods_ready = order.id in await _have_all(db, {order.id})
 
 
 # ---- writing
@@ -721,7 +732,7 @@ async def update(
         async with database.begin() as db:
             also = [line["item_id"] for line in lines or ()]
             goods = lines is not None or "deliver_on" in values
-            states = ("draft", *CONFIRMED)
+            states = ("draft", "confirmed")
             view = await _open(db, order_id, version, *states, also=also, goods=goods)
             order, before, were = view.order, _in_words(view), _as_they_are(view)
             if "manager_id" in values:
@@ -734,11 +745,11 @@ async def update(
                 # the same content is no change, whichever IDs came with it
                 if _contents(settled) != _contents([vars(one) for one in present]):
                     await own.save_lines(db, order_id, settled, present)
-                    if order.status in CONFIRMED:
+                    if order.status == "confirmed":
                         view = await _view(db, order_id)
                         _check_complete(view)
                         await _fix_boms(db, view)
-            if goods and order.status in CONFIRMED:
+            if goods and order.status == "confirmed":
                 await db.flush()
                 await _adjust_goods(db, were, await _view(db, order_id))
             return await _saved(db, view, before)
@@ -760,19 +771,20 @@ async def confirm(database: Database, order_id: uuid.UUID, version: int) -> Orde
 async def reopen(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     """A draft again, which gets its BOMs when it is confirmed the next time."""
     async with database.begin() as db:
-        view = await _open(db, order_id, version, *CONFIRMED, goods=True)
+        view = await _open(db, order_id, version, "confirmed", goods=True)
         before = _in_words(view)
         await _give_back(db, view)
         for one in view.lines:
             one.line.bom_id = one.line.bom_revision = None
         view.order.status, view.order.confirmed_at = "draft", None
+        view.order.goods_ready = False
         return await _saved(db, view, before)
 
 
 async def use_current_boms(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     """AC-SAL-35: somebody has decided that the order gets what the BOMs say now."""
     async with database.begin() as db:
-        view = await _open(db, order_id, version, *CONFIRMED)
+        view = await _open(db, order_id, version, "confirmed")
         before = _in_words(view)
         await _fix_boms(db, view, renew=True)
         return await _saved(db, view, before)
@@ -780,10 +792,10 @@ async def use_current_boms(database: Database, order_id: uuid.UUID, version: int
 
 async def cancel(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
     async with database.begin() as db:
-        view = await _open(db, order_id, version, *CONFIRMED, goods=True)
+        view = await _open(db, order_id, version, "confirmed", goods=True)
         before = _in_words(view)
         await _give_back(db, view)
-        view.order.status = "canceled"
+        view.order.status, view.order.goods_ready = "canceled", False
         return await _saved(db, view, before)
 
 

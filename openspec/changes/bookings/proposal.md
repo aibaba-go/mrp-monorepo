@@ -50,7 +50,7 @@
 
 ## Impact
 
-- 数据库：新增 `booking`；`customer_order.status` 增加 `ready`。
+- 数据库：新增 `booking`；`customer_order` 增加 `goods_ready`。
 - 模块：预订放在 `inventory`；`crm` 调用它，并登记“预订改变后更新订单状态”的函数。
 - 权限：没有新增。预订与释放需要订单的修改权限，或库存的修改权限。
 - 页面：订单、订单列表、库存、批次、批次详情、盘点。

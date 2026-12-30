@@ -1,6 +1,6 @@
 """Bookings (FR-INV-04), and orders whose goods are ready (FR-SAL-07).
 
-A new table, and one more state that only the new version writes.
+A new table, and a column with a default: the previous version goes on without them.
 
 Revision ID: 0017
 Revises: 0016
@@ -17,13 +17,6 @@ revision: str = "0017"
 down_revision: str | None = "0016"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
-
-
-def _states(*states: str) -> None:
-    listed = ", ".join(f"'{state}'" for state in states)
-    name = op.f("ck_customer_order_status")
-    op.drop_constraint(name, "customer_order", schema="mrp")
-    op.create_check_constraint(name, "customer_order", f"status IN ({listed})", schema="mrp")
 
 
 def upgrade() -> None:
@@ -69,12 +62,13 @@ def upgrade() -> None:
         op.create_index(f"ix_booking_{column}", "booking", ["tenant_id", column], schema="mrp")
     for statement in protect_table("booking"):
         op.execute(statement)
-    _states("draft", "confirmed", "ready", "canceled")
+    op.add_column(
+        "customer_order",
+        sa.Column("goods_ready", sa.Boolean(), server_default=sa.false(), nullable=False),
+        schema="mrp",
+    )
 
 
 def downgrade() -> None:
-    op.execute("ALTER TABLE mrp.customer_order NO FORCE ROW LEVEL SECURITY")
-    op.execute("UPDATE mrp.customer_order SET status = 'confirmed' WHERE status = 'ready'")
-    op.execute("ALTER TABLE mrp.customer_order FORCE ROW LEVEL SECURITY")
-    _states("draft", "confirmed", "canceled")
+    op.drop_column("customer_order", "goods_ready", schema="mrp")
     op.drop_table("booking", schema="mrp")

@@ -179,6 +179,13 @@ it("AC-INV-08 orders lose goods only when somebody wants it", async () => {
   expect(await form.findByText(/10 of what is not there are booked/)).toBeInTheDocument();
   backend.handlers["POST /stock-counts"] = save;
   await userEvent.click(form.getByRole("checkbox", { name: "Let these orders wait" }));
+  // for another quantity it has to be asked again
+  await userEvent.type(form.getByLabelText("Counted quantity"), "0");
+  expect(form.queryByRole("checkbox")).toBeNull();
+  await userEvent.type(form.getByLabelText("Counted quantity"), "{Backspace}");
+  const again = await form.findByRole("checkbox", { name: "Let these orders wait" });
+  expect(again).not.toBeChecked();
+  await userEvent.click(again);
   await press("Save count");
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]![1]).toMatchObject({ counted: "60", also_booked: true });
