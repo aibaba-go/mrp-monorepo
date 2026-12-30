@@ -32,6 +32,7 @@ test("AC-SAL-02, 03, 36, AC-INV-08, 43, 44 goods are kept for orders", async ({ 
   await page.getByRole("button", { name: "New customer" }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Furniture World");
   await page.getByRole("button", { name: "Save customer" }).click();
+  await expect(page.getByRole("heading", { name: "CU00001 Furniture World" })).toBeVisible();
 
   const order = async (quantity: string) => {
     await menu(page, "Customers");
