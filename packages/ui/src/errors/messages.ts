@@ -47,6 +47,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.internal": "Something went wrong on the server.",
     "error.invalid_credentials": "These sign-in details are not correct. Check both fields.",
     "error.item_is_draft": "This item is a draft. Activate it first.",
+    "error.item_is_made": "This item is made, not bought.",
     "error.item_not_draft": "An active item cannot become a draft again.",
     "error.item_not_sellable": "This item is not for sale.",
     "error.item_not_stocked": "This item is not kept in stock.",
@@ -75,6 +76,8 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.number_used":
       "Numbers up to here may have been used already. Choose a higher one, or another prefix.",
     "error.one_default": "Of each kind of address only one can be the default.",
+    "error.ordered_meanwhile":
+      "Somebody else has put these into purchase orders meanwhile: {names}. Look at the list again.",
     "error.other_account": "This invitation is for another account.",
     "error.other_product": "This BOM is for another product.",
     "error.other_unit":
@@ -92,6 +95,7 @@ export const errorCatalog: Catalog<MessageKey> = {
     "error.rate_missing": "Enter the exchange rate.",
     "error.reason_required": "Say why.",
     "error.record_deleted": "Somebody has deleted this meanwhile.",
+    "error.requirements_changed": "The list has changed meanwhile. Look at it again.",
     "error.role_in_use":
       "Members or open invitations still use this role. Give them another role first.",
     "error.same_location": "The goods are there already.",

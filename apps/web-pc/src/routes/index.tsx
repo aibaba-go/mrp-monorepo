@@ -91,6 +91,11 @@ const companyPages: RouteObject[] = [
   guarded("stock-movement", "costs:read", async () => (await inventory()).MovementPage),
   guarded("locations", "stock:read", async () => (await inventory()).LocationsPage),
   guarded(
+    "requirements",
+    "purchase_orders:read",
+    async () => (await purchasing()).RequirementsPage,
+  ),
+  guarded(
     "purchase-orders",
     "purchase_orders:read",
     async () => (await purchasing()).PurchasesPage,

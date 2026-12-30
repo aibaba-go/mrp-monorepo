@@ -4,13 +4,15 @@ import uuid
 from collections.abc import Collection, Sequence
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import ColumnElement, Date, Row, Select, func, insert, literal, select
+from sqlalchemy import ColumnElement, Date, Row, Select, func, insert, literal, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.lists import Column, ListQuery, read_page
 from app.modules.inventory.models import (
+    LEFT,
     REMAINING,
     USED_FIRST,
     Booking,
@@ -153,6 +155,38 @@ async def stock_of(db: AsyncSession, item_id: uuid.UUID) -> tuple[Decimal, Decim
     )
     row = (await db.execute(sums.where(Lot.item_id == item_id))).one()
     return row[0], row[1]
+
+
+async def below_reorder_point(
+    db: AsyncSession, item_ids: Collection[uuid.UUID] | None
+) -> Sequence[Row[Item, str, Decimal]]:
+    """(item, unit, projected available) (BR-INV-004, 014)"""
+
+    def total(column: ColumnElement[Decimal], *conditions: ColumnElement[bool]) -> Any:
+        found = select(func.coalesce(func.sum(column), 0)).where(*conditions)
+        return found.correlate(Item).scalar_subquery()
+
+    there = total(LEFT, Lot.tenant_id == Item.tenant_id, Lot.item_id == Item.id)
+    promised = total(
+        type_coerce(Booking.quantity, Booking.quantity.type),
+        Booking.tenant_id == Item.tenant_id,
+        Booking.item_id == Item.id,
+    )
+    projected = there - promised
+    statement = (
+        select(Item, Unit.name, projected)
+        .join(Unit, (Unit.tenant_id == Item.tenant_id) & (Unit.id == Item.unit_id))
+        .where(
+            Item.reorder_point.is_not(None),
+            Item.state == "active",
+            Item.deleted_at.is_(None),
+            projected < Item.reorder_point,
+        )
+        .order_by(Item.code)
+    )
+    if item_ids is not None:
+        statement = statement.where(Item.id.in_(item_ids))
+    return (await db.execute(statement)).all()
 
 
 # ---- write-offs
