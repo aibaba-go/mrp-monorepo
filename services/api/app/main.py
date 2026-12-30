@@ -34,6 +34,8 @@ from app.modules.inventory.router import router as inventory_router
 from app.modules.items import service as items
 from app.modules.items.importing import ITEMS
 from app.modules.items.router import router as items_router
+from app.modules.manufacturing import service as manufacturing
+from app.modules.manufacturing.router import router as manufacturing_router
 from app.modules.platform import service as platform
 from app.modules.platform.router import router as platform_router
 from app.modules.platform.visit_router import router as visit_router
@@ -113,9 +115,16 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     inventory.name_documents("purchase_order", purchasing.order_names)
     items.ask_before_deleting("inventory", inventory.lots_of_item)
     items.ask_before_not_stocking(inventory.goods_of_item)
-    inventory.bookings.work_for(crm.follow_goods, crm.names_of_orders)
+    inventory.bookings.work_for("customer_order", crm.follow_goods, crm.names_of_orders)
     items.tell_about_stocking(crm.follow_item)
-    items.ask_before_stocking_or_not(purchasing.open_orders_for)
+    items.ask_before_stocking_or_not(purchasing.open_orders_for, manufacturing.open_for_item)
+    inventory.bookings.work_for(
+        manufacturing.KIND, manufacturing.follow_goods, manufacturing.names_of
+    )
+    inventory.name_documents(manufacturing.KIND, manufacturing.names_of)
+    items.ask_before_deleting(
+        "manufacturing", manufacturing.users_of_item, manufacturing.users_of_unit
+    )
     inventory.estimate_with(costing.usual_cost)
     for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)
@@ -135,6 +144,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(purchasing_router)
     app.include_router(purchase_orders_router)
     app.include_router(requirements_router)
+    app.include_router(manufacturing_router)
     app.include_router(costing_router)
     app.include_router(inventory_router)
     app.include_router(crm_router)

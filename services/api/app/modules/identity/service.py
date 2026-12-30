@@ -45,6 +45,9 @@ _QUOTATIONS = [
 ]
 _ORDERS = [f"customer_orders:{action}" for action in ("create", "delete", "read", "update")]
 _PURCHASES = [f"purchase_orders:{action}" for action in ("create", "delete", "read", "update")]
+_PRODUCTION = [
+    f"manufacturing_orders:{action}" for action in ("create", "delete", "read", "update")
+]
 _STOCK = ["stock:create", "stock:delete", "stock:read", "stock:update"]
 _RECIPES = [
     f"{resource}:{action}"
@@ -65,6 +68,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_ORDERS,
         *_RECIPES,
         *_PURCHASES,
+        *_PRODUCTION,
         *_VENDORS,
         *_COSTS,
         *_STOCK,
@@ -78,6 +82,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         *_QUOTATIONS,
         *_ORDERS,
         "boms:read",
+        "manufacturing_orders:read",
         "purchase_orders:read",
         "stock:read",
     ],
@@ -88,6 +93,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customers:read",
         "inquiries:read",
         "inquiries:update",
+        "manufacturing_orders:read",
         "purchase_orders:read",
         "vendors:read",
         *_COSTS,
@@ -99,6 +105,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customer_orders:read",
         "customers:read",
         "inquiries:read",
+        *_PRODUCTION,
         "purchase_orders:read",
         "vendors:read",
         *_COSTS,
@@ -111,6 +118,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "items:update",
         "boms:read",
         "customer_orders:read",
+        "manufacturing_orders:read",
         *_PURCHASES,
         *_VENDORS,
         *_COSTS,
@@ -121,6 +129,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "boms:read",
         "customer_orders:read",
         "customers:read",
+        "manufacturing_orders:read",
         "purchase_orders:read",
         "vendors:read",
         *_STOCK,
@@ -134,6 +143,7 @@ PRESET_ROLES: dict[str, list[str]] = {
         "customer_orders:read",
         "customers:read",
         "inquiries:read",
+        "manufacturing_orders:read",
         "purchase_orders:read",
         "vendors:read",
         "stock:read",

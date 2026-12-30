@@ -2,6 +2,7 @@
 export const MESSAGE_KEYS = [
   "error.administrator_exists",
   "error.administrator_role",
+  "error.after_due",
   "error.already_invited",
   "error.already_member",
   "error.barcode_check_digit",
@@ -32,6 +33,7 @@ export const MESSAGE_KEYS = [
   "error.insufficient_stock",
   "error.internal",
   "error.invalid_credentials",
+  "error.item_is_bought",
   "error.item_is_draft",
   "error.item_is_made",
   "error.item_not_draft",
@@ -55,6 +57,7 @@ export const MESSAGE_KEYS = [
   "error.not_free",
   "error.not_signed_in",
   "error.not_there",
+  "error.nothing_to_use",
   "error.number_taken",
   "error.number_used",
   "error.one_default",
@@ -63,6 +66,7 @@ export const MESSAGE_KEYS = [
   "error.other_product",
   "error.other_unit",
   "error.own_role",
+  "error.part_used",
   "error.partly_received",
   "error.password.common",
   "error.password.length",
@@ -132,6 +136,12 @@ export const RESOURCES = {
     "delete"
   ],
   "items": [
+    "read",
+    "create",
+    "update",
+    "delete"
+  ],
+  "manufacturing_orders": [
     "read",
     "create",
     "update",

@@ -13,6 +13,7 @@ const PAGES = {
   lot: "lots",
   customer_order: "customer-orders",
   purchase_order: "purchase-orders",
+  manufacturing_order: "manufacturing-orders",
 } satisfies Record<Difference["record_kind"], string>;
 
 /** FR-INV-23: for administrators, when the check of last night has found differences. */

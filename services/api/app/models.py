@@ -12,6 +12,7 @@ import app.modules.identity.models  # noqa: F401
 import app.modules.imports.models  # noqa: F401
 import app.modules.inventory.models  # noqa: F401
 import app.modules.items.models  # noqa: F401
+import app.modules.manufacturing.models  # noqa: F401
 import app.modules.platform.models  # noqa: F401
 import app.modules.purchasing.models  # noqa: F401
 import app.modules.recipes.models  # noqa: F401

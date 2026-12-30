@@ -9,6 +9,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.action_log import record
 from app.core.actor import actor_var
 from app.core.clock import utcnow
 from app.core.errors import uses_deleted, wrong
@@ -84,3 +85,24 @@ async def hold_place(db: AsyncSession, location_id: uuid.UUID) -> Location:
     if found.deleted_at is not None:
         raise uses_deleted([found.code])
     return found
+
+
+def take_out(db: AsyncSession, lot: Lot, quantity: Decimal, value: Decimal, reason: Reason) -> None:
+    """Out of the lot, which has that much; below 0: back into it."""
+    lot.quantity_consumed += quantity
+    lot.remaining_value -= value
+    note(db, lot, -quantity, -value, reason)
+
+
+async def place_again(db: AsyncSession, lot: Lot) -> None:
+    """Goods come back into a lot that was empty: the place may have been deleted since. Then it is
+    there again, or the one that has its number now takes them."""
+    place = await repository.location_by_id(db, lot.location_id, lock=True)
+    assert place is not None  # rows of locations stay
+    if place.deleted_at is None:
+        return
+    if other := await repository.location_by_code(db, place.code, hold=True):
+        lot.location_id = other.id
+        return
+    place.deleted_at = None
+    await record(db, "restore", "location", place.id, place.code)

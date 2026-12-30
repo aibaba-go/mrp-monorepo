@@ -123,6 +123,49 @@ async def test_ac_inv_51_what_is_wrong(shop, damage, found, caplog):
     assert await shop.api.stock_differences(other) == []
 
 
+async def test_ac_inv_51_what_is_wrong_in_production(shop):
+    table, wood = await shop.add("Table"), await shop.part("Wood")
+    body = {"item_id": table["id"], "quantity": "10", "due_on": soon(7)}
+    order = (await shop.send("POST", "/manufacturing-orders", body)).json()
+    parts = {"parts": [{"item_id": wood["id"], "quantity": "10"}]}
+    assert (await shop.change(order, parts, path="/manufacturing-orders")).status_code == 200
+    lot = order["lot_code"]
+    for damage, back, found in (
+        (
+            "manufacturing_order SET quantity = 9",
+            "quantity = 10",
+            ["production_goods MO00001 9 10"],
+        ),
+        (
+            "manufacturing_order SET due_on = due_on + 1",
+            "due_on = due_on - 1",
+            ["production_status MO00001 None None"],
+        ),
+        (
+            "manufacturing_part SET quantity = 8",
+            "quantity = 10",
+            ["production_parts MO00001 – Wood 8 10"],
+        ),
+        (
+            "manufacturing_order SET status = 'canceled'",
+            "status = 'new'",
+            [
+                "production_status MO00001 None None",
+                "production_parts MO00001 – Wood 10 10",
+                f"production_lot {lot} 0 10",
+            ],
+        ),
+    ):
+        await shop.api.sql(f"UPDATE mrp.{damage}")
+        assert await shop.api.stock_differences(shop.company) == found, damage
+        await shop.api.sql(f"UPDATE mrp.{damage.split()[0]} SET {back}")
+    await shop.api.sql(
+        "UPDATE mrp.booking SET line_id = uuidv7() WHERE order_kind <> 'customer_order'"
+    )
+    found = await shop.api.stock_differences(shop.company)
+    assert found == ["production_item MO00001 None None"]
+
+
 async def test_a_canceled_order_whose_goods_have_come(shop):
     [order] = (await shop.get("/purchase-orders"))["items"]
     await shop.receive(await shop.bought_order(order), "40")

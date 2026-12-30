@@ -59,8 +59,20 @@ it("AC-IAM-60 shows who changed what, in words", async () => {
         permissions: [["roles:read"], ["members:read", "members:update"]],
       },
     }),
-    entry(2, { actor_kind: "operator", actor_name: null, record_kind: "company", action: "status", record_name: "A", changes: { status: ["active", "suspended"] } }),
-    entry(3, { record_kind: "account", action: "password", record_name: "Bob", changes: { password: null } }),
+    entry(2, {
+      actor_kind: "operator",
+      actor_name: null,
+      record_kind: "company",
+      action: "status",
+      record_name: "A",
+      changes: { status: ["active", "suspended"] },
+    }),
+    entry(3, {
+      record_kind: "account",
+      action: "password",
+      record_name: "Bob",
+      changes: { password: null },
+    }),
   ]);
   const [, first, second, third] = await screen.findAllByRole("row");
   expect(first).toHaveTextContent("2026-12-29 00:05");
@@ -79,7 +91,12 @@ it("AC-ITM-23 shows items in words, and of a price only that it changed", async 
   setUp("", [
     entry(1, { action: "update", record_kind: "item", record_name: "A00004 Table", changes }),
     entry(2, { action: "restore", record_kind: "item", record_name: "made" }),
-    entry(3, { action: "update", record_kind: "number_series", record_name: "item", changes: { width: [5, 4] } }),
+    entry(3, {
+      action: "update",
+      record_kind: "number_series",
+      record_name: "item",
+      changes: { width: [5, 4] },
+    }),
   ]);
   const [, first, second, third] = await screen.findAllByRole("row");
   expect(first).toHaveTextContent("Item: A00004 Table");
@@ -93,7 +110,10 @@ it("AC-ITM-23 shows items in words, and of a price only that it changed", async 
 });
 
 it("AC-IAM-67 filters on the server", async () => {
-  const { app, asked } = setUp("?page=2", Array.from({ length: 60 }, (_, n) => entry(n)));
+  const { app, asked } = setUp(
+    "?page=2",
+    Array.from({ length: 60 }, (_, n) => entry(n)),
+  );
   await screen.findByText("Role: Role 55");
   await choose("Person", "Ann");
   await choose("Action", "Changed");
@@ -123,7 +143,9 @@ it("AC-COM-35 keeps page and filters in the address", async () => {
 it("AC-COM-36 nothing found is not nothing there", async () => {
   const { app } = setUp("?q=nothing");
   expect(await screen.findByText("Nothing matches these filters")).toBeInTheDocument();
-  await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Clear filters" }));
+  await userEvent.click(
+    within(screen.getByRole("table")).getByRole("button", { name: "Clear filters" }),
+  );
   expect(await screen.findByText("Role: Role 1")).toBeInTheDocument();
   expect(app.address()).toBe("/c/a/settings/log");
 });
@@ -137,7 +159,13 @@ it("a page after the last one leads back", async () => {
 });
 
 it("translates codes only where they are codes", async () => {
-  setUp("", [entry(1, { action: "update", record_name: "active", changes: { name: ["inactive", "active"] } })]);
+  setUp("", [
+    entry(1, {
+      action: "update",
+      record_name: "active",
+      changes: { name: ["inactive", "active"] },
+    }),
+  ]);
   expect(await screen.findByText("Role: active")).toBeInTheDocument();
   expect(screen.getByText("Name: inactive → active")).toBeInTheDocument();
 });

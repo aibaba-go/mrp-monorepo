@@ -6,9 +6,15 @@ import { Link } from "react-router";
 
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
-import { CURRENCY, REASONS, STOCK, type Move } from "./fields";
+import { CURRENCY, ORDER_PAGES, REASONS, STOCK, type Move } from "./fields";
 
 const FILTERS = ["reason"] as const;
+
+/** Those that have a page. */
+const DOCUMENTS: Record<string, { page: string; needs: string }> = {
+  ...ORDER_PAGES,
+  purchase_order: { page: "purchase-orders", needs: "purchase_orders:read" },
+};
 
 /** The ledger: of one lot, or of a period (FR-INV-10). */
 export function MoveList(props: { lotId?: string; since?: string; until?: string }) {
@@ -50,8 +56,8 @@ export function MoveList(props: { lotId?: string; since?: string; until?: string
     {
       title: t("move.reason"),
       render: (_, move) =>
-        move.document_kind === "purchase_order" && can("purchase_orders:read") ? (
-          <Link to={path(`/purchase-orders/${move.document_id}`)}>
+        move.document_kind && can(DOCUMENTS[move.document_kind]?.needs ?? "") ? (
+          <Link to={path(`/${DOCUMENTS[move.document_kind]!.page}/${move.document_id}`)}>
             {t(REASONS[move.reason])} ({move.document_code})
           </Link>
         ) : (

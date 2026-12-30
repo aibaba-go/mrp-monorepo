@@ -1399,6 +1399,241 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manufacturing-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Orders
+         * @description Without a status: all but the canceled ones.
+         */
+        get: operations["listManufacturingOrders"];
+        put?: never;
+        /** Create Order */
+        post: operations["createManufacturingOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Managers */
+        get: operations["listProductionManagers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan
+         * @description What the order would need and cost; nothing is saved.
+         */
+        post: operations["planManufacturingOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Order */
+        get: operations["getManufacturingOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Order */
+        patch: operations["updateManufacturingOrder"];
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book */
+        post: operations["bookProductionParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/book-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book Lot */
+        post: operations["bookProductionLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancelManufacturingOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch Up
+         * @description Uses the parts that were missing at the end and have come since.
+         */
+        post: operations["useOwedParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish */
+        post: operations["finishManufacturingOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release */
+        post: operations["releaseProductionParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["startManufacturingOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/undo-finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Finish */
+        post: operations["returnToProduction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manufacturing-orders/{order_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use
+         * @description Takes booked parts out of the stock before the end.
+         */
+        post: operations["useProductionParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -2655,7 +2890,7 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status";
+            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status" | "production_goods" | "production_status" | "production_parts" | "production_item" | "production_lot";
             /**
              * Expected
              * @description A quantity; a day for `purchase_day`; or empty
@@ -2674,7 +2909,7 @@ export interface components {
              * Record Kind
              * @enum {string}
              */
-            record_kind: "lot" | "customer_order" | "purchase_order";
+            record_kind: "lot" | "customer_order" | "purchase_order" | "manufacturing_order";
         };
         /** CheckRequest */
         CheckRequest: {
@@ -3416,6 +3651,25 @@ export interface components {
             /** Rate */
             rate: string | null;
         };
+        /** Finish */
+        Finish: {
+            /**
+             * Finished On
+             * @description Left out: now
+             */
+            finished_on?: string | null;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /**
+             * Quantity
+             * @description What was really made
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** Group */
         Group: {
             /** Code */
@@ -4141,6 +4395,11 @@ export interface components {
              */
             order_id: string;
             /**
+             * Order Kind
+             * @enum {string}
+             */
+            order_kind: "customer_order" | "manufacturing_order";
+            /**
              * Quantity
              * @example 12.5
              */
@@ -4155,6 +4414,24 @@ export interface components {
              * @example 12.5
              */
             unit_cost?: string;
+        };
+        /** LotChoice */
+        LotChoice: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Part Id
+             * Format: uuid
+             */
+            part_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
         };
         /** LotDetails */
         LotDetails: {
@@ -4221,7 +4498,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "count" | "purchase";
+            source: "manual" | "count" | "purchase" | "production";
             /** Split From Code */
             split_from_code: string | null;
             /** Split From Id */
@@ -4334,7 +4611,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "manual" | "count" | "purchase";
+            source: "manual" | "count" | "purchase" | "production";
             /**
              * Status
              * @enum {string}
@@ -4377,6 +4654,237 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** ManufacturingOperation */
+        ManufacturingOperation: {
+            /** Cost */
+            cost?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Minutes
+             * @example 12.5
+             */
+            minutes: string;
+            /** Work Center Name */
+            work_center_name: string;
+        };
+        /** ManufacturingOrderChange */
+        ManufacturingOrderChange: {
+            /** Code */
+            code?: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on?: string;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Parts */
+            parts?: components["schemas"]["PartToSave"][];
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity?: string;
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** ManufacturingOrderDetails */
+        ManufacturingOrderDetails: {
+            /** Bom Code */
+            bom_code: string | null;
+            /** Bom Id */
+            bom_id: string | null;
+            /** Bom Revision */
+            bom_revision: number | null;
+            /** Children */
+            children: components["schemas"]["RelatedOrder"][];
+            /** Code */
+            code: string;
+            /** @description Only for those who see costs */
+            costs?: components["schemas"]["OrderCosts"] | null;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Lot Code */
+            lot_code: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /** Made Quantity */
+            made_quantity: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Operations */
+            operations: components["schemas"]["ManufacturingOperation"][];
+            /** @description The order that it was planned for */
+            parent: components["schemas"]["RelatedOrder"] | null;
+            /** Parts */
+            parts: components["schemas"]["ManufacturingPart"][];
+            /**
+             * Parts State
+             * @description Empty when nobody waits for parts
+             */
+            parts_state: ("missing" | "delayed" | "expected" | "ready" | "owed") | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Started At */
+            started_at: string | null;
+            /** Starts On */
+            starts_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "in_progress" | "done" | "canceled";
+            /** Unit Name */
+            unit_name: string;
+            /** Version */
+            version: number;
+        };
+        /** ManufacturingOrderInList */
+        ManufacturingOrderInList: {
+            /** Code */
+            code: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Made Quantity */
+            made_quantity: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /**
+             * Parts State
+             * @description Empty when nobody waits for parts
+             */
+            parts_state: ("missing" | "delayed" | "expected" | "ready" | "owed") | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Starts On */
+            starts_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "in_progress" | "done" | "canceled";
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** ManufacturingPart */
+        ManufacturingPart: {
+            /**
+             * Booked
+             * @example 12.5
+             */
+            booked: string;
+            /** Booked Lots */
+            booked_lots: components["schemas"]["PartLot"][];
+            /**
+             * Cost
+             * @description Only for those who see costs
+             */
+            cost?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Stocked */
+            is_stocked: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Missing
+             * @example 12.5
+             */
+            missing: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * There
+             * @description Of what is booked
+             * @example 12.5
+             */
+            there: string;
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Used
+             * @example 12.5
+             */
+            used: string;
+            /** Used Lots */
+            used_lots: components["schemas"]["PartLot"][];
         };
         /** Me */
         Me: {
@@ -4444,7 +4952,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption";
             /**
              * Value In
              * @example 12.5
@@ -4823,6 +5331,41 @@ export interface components {
              * @description Empty: the usual one
              */
             unit_cost?: string | null;
+        };
+        /** NewManufacturingOrder */
+        NewManufacturingOrder: {
+            /**
+             * Bom Id
+             * @description Else the first of the product
+             */
+            bom_id?: string | null;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /** Starts On */
+            starts_on?: string | null;
+            /**
+             * With Parts
+             * @description Also orders for the parts that are missing and can be made
+             * @default false
+             */
+            with_parts: boolean;
         };
         /** NewPurchaseOrder */
         NewPurchaseOrder: {
@@ -5227,6 +5770,29 @@ export interface components {
             amounts: (string | null)[];
             totals: components["schemas"]["QuotationTotals"] | null;
         };
+        /** OrderCosts */
+        OrderCosts: {
+            /**
+             * Materials
+             * @example 12.5
+             */
+            materials: string;
+            /**
+             * Operations
+             * @example 12.5
+             */
+            operations: string;
+            /**
+             * Per Piece
+             * @example 12.5
+             */
+            per_piece: string;
+            /**
+             * Total
+             * @example 12.5
+             */
+            total: string;
+        };
         /** OrderLineIn */
         OrderLineIn: {
             /**
@@ -5297,6 +5863,30 @@ export interface components {
              * @example 12.5
              */
             tax_rate: string;
+        };
+        /** OrderToPlan */
+        OrderToPlan: {
+            /**
+             * Bom Id
+             * @description Else the first of the product
+             */
+            bom_id?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * With Parts
+             * @description Also orders for the parts that are missing and can be made
+             * @default false
+             */
+            with_parts: boolean;
         };
         /** Page[ContactInList] */
         Page_ContactInList_: {
@@ -5415,6 +6005,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[ManufacturingOrderInList] */
+        Page_ManufacturingOrderInList_: {
+            /** Items */
+            items: components["schemas"]["ManufacturingOrderInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[PurchaseOrderInList] */
         Page_PurchaseOrderInList_: {
             /** Items */
@@ -5506,6 +6109,14 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PartChoice */
+        PartChoice: {
+            /**
+             * Part Id
+             * @description Left out: all parts
+             */
+            part_id?: string | null;
+        };
         /**
          * PartCost
          * @description What is bought, over all levels.
@@ -5550,6 +6161,26 @@ export interface components {
             /** Vendor Name */
             vendor_name: string | null;
         };
+        /** PartLot */
+        PartLot: {
+            /**
+             * Expected On
+             * @description Empty: it is there, or was used
+             */
+            expected_on: string | null;
+            /** Lot Code */
+            lot_code: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
         /** PartReplacement */
         PartReplacement: {
             /** Bom Ids */
@@ -5571,6 +6202,21 @@ export interface components {
              * Format: uuid
              */
             old_item_id: string;
+        };
+        /** PartToSave */
+        PartToSave: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
         };
         /** PastLine */
         PastLine: {
@@ -5634,6 +6280,94 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * PlannedOrder
+         * @description One of the orders that will be made; the first is the one that was asked for.
+         */
+        PlannedOrder: {
+            /** Bom Id */
+            bom_id: string | null;
+            /**
+             * Cost
+             * @description Only for those who see costs
+             */
+            cost?: string | null;
+            /** Cost Is Complete */
+            cost_is_complete?: boolean | null;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Minutes
+             * @example 12.5
+             */
+            minutes: string;
+            /** Parts */
+            parts: components["schemas"]["PlannedPart"][];
+            /** Per Piece */
+            per_piece?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        /** PlannedPart */
+        PlannedPart: {
+            /** Can Be Made */
+            can_be_made: boolean;
+            /**
+             * Free
+             * @example 12.5
+             */
+            free: string;
+            /** Is Stocked */
+            is_stocked: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Missing
+             * @example 12.5
+             */
+            missing: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Unit Cost
+             * @description Only for those who see costs
+             */
+            unit_cost?: string | null;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** ProductionManager */
+        ProductionManager: {
+            /** Active */
+            active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
         };
         /** PurchaseCalculation */
         PurchaseCalculation: {
@@ -6546,7 +7280,17 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "manufacturing_order" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        /** RelatedOrder */
+        RelatedOrder: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ReorderRow */
         ReorderRow: {
             /**
@@ -6719,6 +7463,11 @@ export interface components {
              * Format: uuid
              */
             order_id: string;
+            /**
+             * Order Kind
+             * @enum {string}
+             */
+            order_kind: "customer_order" | "manufacturing_order";
             /**
              * Seen
              * @description Of the item in all of those; send it back when ordering
@@ -7098,7 +7847,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase";
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption";
             /** Unit Name */
             unit_name: string;
             /**
@@ -11209,6 +11958,546 @@ export interface operations {
             };
         };
     };
+    listManufacturingOrders: {
+        parameters: {
+            query?: {
+                status?: ("new" | "in_progress" | "done" | "canceled") | null;
+                manager_id?: string | null;
+                item_id?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ManufacturingOrderInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewManufacturingOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listProductionManagers: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionManager"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    planManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderToPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedOrder"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManufacturingOrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bookProductionParts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bookProductionLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    useOwedParts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finishManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Finish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    releaseProductionParts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startManufacturingOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    returnToProduction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    useProductionParts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManufacturingOrderDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -13326,7 +14615,7 @@ export interface operations {
                 item_id?: string | null;
                 lot_id?: string | null;
                 location_id?: string | null;
-                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase") | null;
+                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation" | "purchase" | "production" | "consumption") | null;
                 since?: string | null;
                 until?: string | null;
                 page?: number;

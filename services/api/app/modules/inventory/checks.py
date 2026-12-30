@@ -10,7 +10,9 @@ _LOTS = text("""
 WITH moved AS (
   SELECT lot_id, sum(quantity) AS quantity, sum(value) AS value FROM mrp.stock_move GROUP BY 1
 ), gone AS (
-  SELECT lot_id, sum(quantity) AS quantity FROM mrp.write_off WHERE status = 'valid' GROUP BY 1
+  SELECT lot_id, sum(quantity) AS quantity FROM (
+    SELECT lot_id, quantity FROM mrp.write_off WHERE status = 'valid'
+    UNION ALL SELECT lot_id, quantity FROM mrp.lot_use) AS out GROUP BY 1
 ), booked AS (
   SELECT lot_id, sum(quantity) AS quantity FROM mrp.booking WHERE lot_id IS NOT NULL GROUP BY 1
 ), state AS (

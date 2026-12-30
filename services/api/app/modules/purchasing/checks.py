@@ -86,7 +86,7 @@ async def differences(db: AsyncSession) -> list[checks.Difference]:
         select(
             literal("purchase_lot"), literal("lot"), lots.c.id, lots.c.code, literal(0), quantity
         )
-        .where(quantity.is_not(None), ~wanted)
+        .where(quantity.is_not(None), lots.c.source == "purchase", ~wanted)
         .order_by(lots.c.code)
     )
     return await checks.differences(

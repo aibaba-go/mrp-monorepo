@@ -52,7 +52,7 @@ async def differences(db: AsyncSession) -> list[checks.Difference]:
         .select_from(held)
         .outerjoin(line, same_line)
         .outerjoin(order, order.id == held.c.order_id)
-        .where(line.id.is_(None))
+        .where(line.id.is_(None), held.c.order_kind == "customer_order")
         .order_by(name)
     )
     booked = func.coalesce(needs.c.booked, False)

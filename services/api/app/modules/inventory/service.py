@@ -28,18 +28,20 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import inventory as rules
-from app.modules.inventory import bookings, expected, repository
+from app.modules.inventory import bookings, expected, repository, uses
 from app.modules.inventory.ledger import (
     Reason,
     hold_place,
     lock_items,
     name_documents,
     note,
+    place_again,
+    take_out,
 )
 from app.modules.inventory.models import LEFT, REMAINING, Location, Lot, WriteOff
 from app.modules.items import service as items
 
-__all__ = ["bookings", "expected", "lock_items", "name_documents"]  # for other modules
+__all__ = ["bookings", "expected", "lock_items", "name_documents", "uses"]  # for other modules
 type Database = async_sessionmaker[AsyncSession]
 
 FIRST_LOCATION = "MAIN"
@@ -121,20 +123,6 @@ async def _location(db: AsyncSession, location_id: uuid.UUID, *, lock: bool = Fa
     return found
 
 
-async def _place_again(db: AsyncSession, lot: Lot) -> None:
-    """Goods come back into a lot that was empty: the place may have been deleted since. Then it is
-    there again, or the one that has its number now takes them."""
-    place = await repository.location_by_id(db, lot.location_id, lock=True)
-    assert place is not None  # rows of locations stay
-    if place.deleted_at is None:
-        return
-    if other := await repository.location_by_code(db, place.code, hold=True):
-        lot.location_id = other.id
-        return
-    place.deleted_at = None
-    await record(db, "restore", "location", place.id, place.code)
-
-
 async def update_location(
     database: Database, location_id: uuid.UUID, version: int, values: Mapping[str, Any]
 ) -> LocationView:
@@ -171,13 +159,6 @@ async def locations_called(db: AsyncSession, code: str) -> list[Location]:
 
 
 # ---- the ledger
-
-
-def _consume(db: AsyncSession, lot: Lot, quantity: Decimal, value: Decimal, reason: Reason) -> None:
-    """Out of the lot, which has that much; below 0: back into it."""
-    lot.quantity_consumed += quantity
-    lot.remaining_value -= value
-    note(db, lot, -quantity, -value, reason)
 
 
 async def _new_lot(db: AsyncSession, reason: Reason, **values: Any) -> Lot:
@@ -241,6 +222,10 @@ async def get_lot(database: Database, lot_id: uuid.UUID) -> LotView:
 
 async def lot_has_code(db: AsyncSession, code: str) -> bool:
     return await repository.lot_has_code(db, code)
+
+
+async def lot_code(db: AsyncSession, lot_id: uuid.UUID) -> str:
+    return (await _view(db, lot_id)).lot.code
 
 
 async def lot_called(db: AsyncSession, code: str) -> Lot | None:
@@ -325,7 +310,7 @@ async def _stockable(db: AsyncSession, item_id: uuid.UUID) -> items.Item:
     return item
 
 
-async def _usual_cost(db: AsyncSession, item_id: uuid.UUID, quantity: Decimal) -> Decimal:
+async def usual_cost(db: AsyncSession, item_id: uuid.UUID, quantity: Decimal) -> Decimal:
     """BR-CST-002: of what is there, or else of buying or making it; 0 when nobody knows."""
     on_hand, value = await repository.stock_of(db, item_id)
     if on_hand:
@@ -375,7 +360,7 @@ async def create_lot(
             location = await hold_place(db, values["location_id"])
             quantity, unit_cost = values["quantity"], values.get("unit_cost")
             if unit_cost is None:
-                unit_cost = await _usual_cost(db, item.id, quantity)
+                unit_cost = await usual_cost(db, item.id, quantity)
             lot = await _new_lot(
                 db,
                 Reason("manual"),
@@ -396,6 +381,9 @@ async def create_lot(
             return await _view(db, lot.id)
     except IntegrityError as error:
         raise _number_taken(error) from None
+
+
+_OF_ORDERS = ("purchase", "production")
 
 
 def _wrong_status() -> AppError:
@@ -432,7 +420,7 @@ async def cancel_lot(database: Database, lot_id: uuid.UUID, version: int) -> Lot
     itself was never entered; goods leave it by a write-off."""
     async with database.begin() as db:
         lot = (await _to_change(db, lot_id)).lot
-        if lot.state != "received" or lot.source == "purchase":  # that is undone in its order
+        if lot.state != "received" or lot.source in _OF_ORDERS:  # that is undone there
             raise _wrong_status()
         await check_version(db, "lot", lot, version)
         part = lot.split_from_id is not None
@@ -574,7 +562,7 @@ async def _add_write_off(
     db.add(made)
     await db.flush()
     reason = "count" if kind == "count" else "write_off"
-    _consume(db, lot, quantity, value, Reason(reason, ("write_off", made.id)))
+    take_out(db, lot, quantity, value, Reason(reason, ("write_off", made.id)))
     content: Changes = {
         "lot": (None, lot.code),
         "quantity": (None, plain(quantity)),
@@ -623,13 +611,13 @@ async def _undo_write_off(database: Database, write_off_id: uuid.UUID) -> WriteO
         done = row[0]
         [lot] = await repository.lots_to_change(db, Lot.id == done.lot_id)
         await _stockable(db, lot.item_id)
-        await _place_again(db, lot)
+        await place_again(db, lot)
         value = done.value
         if lot.unit_cost != done.unit_cost:  # corrected since
             value = rules.value_of(done.quantity, lot.unit_cost)
         name = "count" if done.kind == "count" else "undo"
         reason = Reason(name, ("write_off", done.id))
-        _consume(db, lot, -done.quantity, -value, reason)
+        take_out(db, lot, -done.quantity, -value, reason)
         done.status = "canceled"
         shown = {"status": ("valid", "canceled")}
         await record(db, "status", "write_off", done.id, done.code, shown)
@@ -739,7 +727,7 @@ async def _settle(
     unit_cost = count.unit_cost
     if unit_cost is None:
         newest = await repository.newest_lot(db, item.id)
-        unit_cost = newest.unit_cost if newest else await _usual_cost(db, item.id, difference)
+        unit_cost = newest.unit_cost if newest else await usual_cost(db, item.id, difference)
     lot = await _new_lot(
         db,
         Reason("count"),

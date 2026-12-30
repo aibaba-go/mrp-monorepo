@@ -43,6 +43,7 @@ class UsedPart:
 
 @dataclass(frozen=True)
 class UsedOperation:
+    work_center_id: uuid.UUID
     work_center_name: str
     description: str
     work: Work
@@ -111,6 +112,7 @@ async def structure(db: AsyncSession, bom_id: uuid.UUID) -> Structure:
 
 def _used(operation: Operation, center: WorkCenter) -> UsedOperation:
     return UsedOperation(
+        center.id,
         center.name,
         operation.description,
         Work(
