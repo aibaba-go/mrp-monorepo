@@ -150,6 +150,33 @@ async def lot_with_parts(db: AsyncSession, lot_id: uuid.UUID) -> Sequence[Lot]:
     return await lots_to_change(db, Lot.id.in_(select(family.c.id)))
 
 
+async def origin(
+    db: AsyncSession, lot_id: uuid.UUID
+) -> tuple[set[uuid.UUID], tuple[str, uuid.UUID] | None]:
+    """All lots that were one lot with this one in the beginning, and the document with which that
+    came; None: somebody has entered it by hand."""
+    above = select(Lot.id, Lot.split_from_id).where(Lot.id == lot_id)
+    above = above.cte("above", recursive=True)
+    upper = select(Lot.id, Lot.split_from_id).join(above, Lot.id == above.c.split_from_id)
+    above = above.union(upper)
+    first = await db.scalar(select(above.c.id).where(above.c.split_from_id.is_(None)))
+    family = select(Lot.id).where(Lot.id == first).cte("family", recursive=True)
+    family = family.union(select(Lot.id).join(family, Lot.split_from_id == family.c.id))
+    lots = set((await db.scalars(select(family.c.id))).all())
+    came = (
+        select(StockMove.document_kind, StockMove.document_id)
+        .where(
+            StockMove.lot_id == first,
+            StockMove.reason.in_(("purchase", "production")),
+            StockMove.document_id.is_not(None),
+        )
+        .order_by(StockMove.id)
+        .limit(1)
+    )
+    kind, document_id = (await db.execute(came)).one_or_none() or (None, None)
+    return lots, (kind, document_id) if kind and document_id else None
+
+
 async def was_split(db: AsyncSession, lot_id: uuid.UUID) -> bool:
     return (await db.execute(select(Lot.id).where(Lot.split_from_id == lot_id))).first() is not None
 

@@ -15,6 +15,7 @@ export const ORDER_STATUSES: Record<Order["status"], TextKey> = {
   preparing: "order.status.preparing",
   ready: "order.status.ready",
   shipped: "order.status.shipped",
+  closed: "order.status.closed",
   canceled: "order.status.canceled",
 };
 

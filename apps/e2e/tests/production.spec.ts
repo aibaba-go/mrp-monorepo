@@ -19,7 +19,7 @@ const closed = (page: Page) => expect(page.getByRole("dialog")).toHaveCount(0);
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-test("AC-MFG-01, 02, 03, 07, 15, AC-SHP-10, 12 an order is made and shipped", async ({
+test("AC-MFG-01, 02, 03, 07, 15, AC-SHP-10, 12, AC-FBK-01, 02, 03, 05 an order is made, shipped and closed", async ({
   browser,
 }) => {
   test.setTimeout(240_000);
@@ -124,6 +124,43 @@ test("AC-MFG-01, 02, 03, 07, 15, AC-SHP-10, 12 an order is made and shipped", as
   await closed(page);
   await menu(page, "Customer orders");
   await expect(page.getByRole("row", { name: /CO00001.*Shipped/ })).toBeVisible();
+
+  // one of the first two is scratched: it is replaced, and the order comes to its end
+  await menu(page, "Shipments");
+  await page.getByRole("link", { name: "SH00001" }).click();
+  await button(page, "New feedback");
+  const inside = page.getByRole("dialog");
+  await inside.getByLabel("What the customer says").fill("One lamp has a scratch");
+  await inside.getByLabel("Goods").click();
+  await page.getByTitle(/^Lamp \(L0000\d\): 2 pcs$/).click();
+  await inside.getByLabel("Quantity concerned").fill("1");
+  await inDialog(page, "Save feedback");
+  await expect(page.getByRole("heading", { name: /^FB00001/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Goods" })).toContainText("MO00001");
+  expect(await fits(page)).toBe(true);
+  await button(page, "Make replacement order");
+  await expect(page.getByRole("link", { name: "CO00002" })).toBeVisible();
+  await button(page, "Mark as done");
+  await inside.getByLabel("Result").fill("A new one is sent");
+  await inDialog(page, "Mark as done");
+  await closed(page);
+  await page.getByRole("link", { name: "CO00001" }).click();
+  await button(page, "Close order");
+  await inDialog(page, "Close order");
+  await expect(inside).toContainText("SH00002");
+  await inDialog(page, "Cancel");
+  await closed(page);
+  await page.getByRole("link", { name: "SH00002" }).click();
+  await button(page, "Customer has received it");
+  await inDialog(page, "Save");
+  await closed(page);
+  await page.getByRole("link", { name: "CO00001" }).click();
+  await expect(page.getByRole("region", { name: "Compared with the plan" })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await button(page, "Close order");
+  await inDialog(page, "Close order");
+  await closed(page);
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible();
   await menu(page, "Stock");
   await expect(page.getByRole("row", { name: /Board.*15 pcs/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Lamp/ })).toHaveCount(0);

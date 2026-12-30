@@ -19,6 +19,7 @@ import { CRM_LOG_FIELDS, INQUIRY_LOG_FIELDS, ORDER_LOG_FIELDS, QUOTATION_LOG_FIE
 import { STOCK_LOG_FIELDS } from "../inventory";
 import { ITEM_FIELDS } from "../items";
 import { PRODUCTION_LOG_FIELDS } from "../production/fields";
+import { FEEDBACK_LOG_FIELDS } from "../feedback/fields";
 import { SHIPMENT_LOG_FIELDS } from "../shipping/fields";
 import { PURCHASE_LOG_FIELDS, TERM_FIELDS, VENDOR_FIELDS } from "../purchasing";
 import { RECIPE_FIELDS } from "../recipes";
@@ -58,6 +59,7 @@ const KINDS: Record<Kind, { label: TextKey; needs: string }> = {
   purchase_order: { label: "purchase", needs: "purchase_orders:read" },
   manufacturing_order: { label: "production.order", needs: "manufacturing_orders:read" },
   shipment: { label: "shipment", needs: "shipments:read" },
+  feedback: { label: "feedback", needs: "feedback:read" },
   purchase_term: { label: "log.kind.purchase_term", needs: "vendors:read" },
   member: { label: "log.kind.member", needs: "members:read" },
   invitation: { label: "log.kind.invitation", needs: "members:read" },
@@ -98,6 +100,7 @@ const FIELDS_OF: Partial<Record<Kind, Record<string, TextKey>>> = {
   purchase_order: PURCHASE_LOG_FIELDS,
   manufacturing_order: PRODUCTION_LOG_FIELDS,
   shipment: SHIPMENT_LOG_FIELDS,
+  feedback: FEEDBACK_LOG_FIELDS,
   company_settings: {
     name_th: "companySettings.nameTh",
     name_en: "companySettings.nameEn",
@@ -129,6 +132,11 @@ const CODES_OF: Partial<Record<Kind, Record<string, string>>> = {
   purchase_order: { status: "purchase.status" },
   manufacturing_order: { status: "production.status" },
   shipment: { status: "shipment.status" },
+  feedback: {
+    status: "feedback.status",
+    kind: "feedback.kind",
+    solution: "feedback.solution",
+  },
   interaction: { kind: "interaction.kind" },
   lot: { status: "lot.state" },
   write_off: { kind: "off.kind", status: "off.status" },

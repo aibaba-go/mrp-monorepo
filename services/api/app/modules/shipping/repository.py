@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Collection, Sequence
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Row, and_, func, select
@@ -83,6 +84,55 @@ async def open_of_order(db: AsyncSession, order_id: uuid.UUID) -> list[str]:
     mine = (Shipment.order_id == order_id, Shipment.status == "new")
     found = select(Shipment.code).where(*mine).order_by(Shipment.code).limit(11)
     return list((await db.scalars(found)).all())
+
+
+async def of_order(db: AsyncSession, order_id: uuid.UUID) -> Sequence[Shipment]:
+    """All but the canceled ones."""
+    mine = (Shipment.order_id == order_id, Shipment.status != "canceled")
+    return (await db.scalars(select(Shipment).where(*mine).order_by(Shipment.code))).all()
+
+
+async def sent_lines(
+    db: AsyncSession, order_id: uuid.UUID
+) -> Sequence[Row[ShipmentLine, datetime]]:
+    """What has left of an order: (line, when)."""
+    statement = (
+        select(ShipmentLine, Shipment.shipped_at)
+        .join(
+            Shipment,
+            (Shipment.tenant_id == ShipmentLine.tenant_id)
+            & (Shipment.id == ShipmentLine.shipment_id),
+        )
+        .where(Shipment.order_id == order_id, Shipment.shipped_at.is_not(None))
+    )
+    return (await db.execute(statement)).all()  # pyright: ignore[reportReturnType] -- not empty
+
+
+async def orders_with_lots(
+    db: AsyncSession, lot_ids: Collection[uuid.UUID], but: uuid.UUID
+) -> Sequence[Row[CustomerOrder, Customer]]:
+    """Other orders that have got something of these lots; at most 100."""
+    got = (
+        select(Shipment.order_id)
+        .join(
+            ShipmentLine,
+            (ShipmentLine.tenant_id == Shipment.tenant_id)
+            & (ShipmentLine.shipment_id == Shipment.id),
+        )
+        .where(Shipment.status == "shipped", ShipmentLine.lot_id.in_(lot_ids))
+    )
+    statement = (
+        select(CustomerOrder, Customer)
+        .join(
+            Customer,
+            (Customer.tenant_id == CustomerOrder.tenant_id)
+            & (Customer.id == CustomerOrder.customer_id),
+        )
+        .where(CustomerOrder.id.in_(got), CustomerOrder.id != but)
+        .order_by(CustomerOrder.code)
+        .limit(100)
+    )
+    return (await db.execute(statement)).all()
 
 
 async def lines_of(db: AsyncSession, shipment_id: uuid.UUID) -> list[LineRow]:

@@ -49,7 +49,8 @@ const ORDER: Order = {
   ...{ id: "o", code: "CO00001", customer_id: "world", customer_code: "CU00001" },
   ...{ customer_name: "Furniture World", customer_reference: null, quotation_id: "q" },
   ...{ quotation_code: "QT00001", quotation_number: 1, status: "draft", is_overdue: false },
-  ...{ confirmed_at: null, manager_id: "m-ann", manager_name: "Ann", contact_name: null },
+  ...{ confirmed_at: null, closed_at: null },
+  ...{ manager_id: "m-ann", manager_name: "Ann", contact_name: null },
   ...{ currency: "THB", language: "th", tax_rate: "7", discount: "0", deliver_on: "2099-01-28" },
   ...{ delivery_terms: null, shipping_address: "1 Road", payment_days: 30 },
   ...{ payment_from: "invoice_date", notes: null, internal_notes: null, lines: [LINE, MOULD] },
@@ -118,6 +119,11 @@ function setUp(
     }),
     "POST /customer-orders/o/release": note("release", { status: "confirmed", lines: [LINE] }),
     "GET /shipments": () => pageOf([]),
+    "GET /feedback": () => pageOf([]),
+    "GET /customer-orders/o/comparison": () => ({
+      ...{ due_on: null, shipped_on: "2026-12-30", delivered_on: null, days_late: null },
+      ...{ has_quotation: false, costs: null },
+    }),
     "GET /lots": ({ query }) => {
       asked.push(Object.fromEntries(query));
       return pageOf(

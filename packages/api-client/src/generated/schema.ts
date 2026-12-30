@@ -616,6 +616,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-orders/{order_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close
+         * @description When everything was received, and no feedback is left to be dealt with.
+         */
+        post: operations["closeCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description How it went, compared with what was promised and quoted; once everything has left.
+         */
+        get: operations["compareCustomerOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-orders/{order_id}/confirm": {
         parameters: {
             query?: never;
@@ -667,6 +707,23 @@ export interface paths {
         get: operations["getCustomerOrderDocument"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-orders/{order_id}/open-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Again */
+        post: operations["openCustomerOrderAgain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -830,6 +887,140 @@ export interface paths {
         /** Set Rate */
         put: operations["setExchangeRate"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Feedback */
+        get: operations["listFeedback"];
+        put?: never;
+        /**
+         * Create
+         * @description A closed order is open again then.
+         */
+        post: operations["createFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feedback */
+        get: operations["getFeedback"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["deleteFeedback"];
+        options?: never;
+        head?: never;
+        /**
+         * Update
+         * @description Not after it is done.
+         */
+        patch: operations["updateFeedback"];
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish */
+        post: operations["finishFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopenFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace
+         * @description A draft of an order with the same goods, which cost nothing.
+         */
+        post: operations["replaceGoods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source
+         * @description Where its goods came from, and who else has got some of them.
+         */
+        get: operations["getFeedbackSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["startFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3015,6 +3206,20 @@ export interface components {
             /** Routings */
             routings: components["schemas"]["RoutingOfBom"][];
         };
+        /** BoughtWith */
+        BoughtWith: {
+            /** Code */
+            code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Vendor Id */
+            vendor_id: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
+        };
         /** CalculatedLine */
         CalculatedLine: {
             /** Prices */
@@ -3521,6 +3726,8 @@ export interface components {
         };
         /** CustomerOrderDetails */
         CustomerOrderDetails: {
+            /** Closed At */
+            closed_at: string | null;
             /** Code */
             code: string;
             /** Confirmed At */
@@ -3598,7 +3805,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "closed" | "canceled";
             /**
              * Tax Rate
              * @example 12.5
@@ -3664,7 +3871,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled";
+            status: "draft" | "confirmed" | "preparing" | "ready" | "shipped" | "closed" | "canceled";
             /**
              * Stocked Lines
              * @description Of a confirmed order: lines that need goods
@@ -3842,6 +4049,183 @@ export interface components {
             /** Rate */
             rate: string | null;
         };
+        /**
+         * FeedbackChange
+         * @description Only the fields that change.
+         */
+        FeedbackChange: {
+            /** Bom Id */
+            bom_id?: string | null;
+            /** Code */
+            code?: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind?: "quality" | "quantity" | "delivery" | "packaging" | "other";
+            /** Manager Id */
+            manager_id?: string | null;
+            /** Manufacturing Order Id */
+            manufacturing_order_id?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Replacement Id
+             * @description Another order of the same customer
+             */
+            replacement_id?: string | null;
+            /**
+             * Reported On
+             * Format: date
+             */
+            reported_on?: string;
+            /** Shipment Id */
+            shipment_id?: string | null;
+            /** Shipment Line Id */
+            shipment_line_id?: string | null;
+            /** Text */
+            text?: string;
+        };
+        /** FeedbackDetails */
+        FeedbackDetails: {
+            /** Bom Code */
+            bom_code: string | null;
+            /** Bom Id */
+            bom_id: string | null;
+            /** Code */
+            code: string;
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Description
+             * @description Of the goods
+             */
+            description: string | null;
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Id */
+            item_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "quality" | "quantity" | "delivery" | "packaging" | "other";
+            /** Lot Code */
+            lot_code: string | null;
+            /** Lot Id */
+            lot_id: string | null;
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Manufacturing Order Code */
+            manufacturing_order_code: string | null;
+            /** Manufacturing Order Id */
+            manufacturing_order_id: string | null;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Quantity */
+            quantity: string | null;
+            /** Replacement Code */
+            replacement_code: string | null;
+            /** Replacement Id */
+            replacement_id: string | null;
+            /**
+             * Reported On
+             * Format: date
+             */
+            reported_on: string;
+            /** Result */
+            result: string | null;
+            /** Shipment Code */
+            shipment_code: string | null;
+            /** Shipment Id */
+            shipment_id: string | null;
+            /** Shipment Line Id */
+            shipment_line_id: string | null;
+            /** Solution */
+            solution: ("nothing" | "replacement" | "rework" | "bom_change") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done";
+            /** Text */
+            text: string;
+            /** Unit Name */
+            unit_name: string | null;
+            /** Version */
+            version: number;
+        };
+        /** FeedbackEnd */
+        FeedbackEnd: {
+            /** Result */
+            result: string;
+            /**
+             * Solution
+             * @enum {string}
+             */
+            solution: "nothing" | "replacement" | "rework" | "bom_change";
+        };
+        /** FeedbackInList */
+        FeedbackInList: {
+            /** Code */
+            code: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "quality" | "quantity" | "delivery" | "packaging" | "other";
+            /** Manager Id */
+            manager_id: string | null;
+            /** Manager Name */
+            manager_name: string | null;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Reported On
+             * Format: date
+             */
+            reported_on: string;
+            /** Solution */
+            solution: ("nothing" | "replacement" | "rework" | "bom_change") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done";
+            /** Text */
+            text: string;
+        };
         /** Finish */
         Finish: {
             /**
@@ -3860,6 +4244,19 @@ export interface components {
              * @example 12.5
              */
             quantity: string;
+        };
+        /**
+         * GoodsSource
+         * @description Empty: it is not known, or this person may not see it.
+         */
+        GoodsSource: {
+            bought: components["schemas"]["BoughtWith"] | null;
+            made: components["schemas"]["MadeWith"] | null;
+            /**
+             * Others
+             * @description They have got some of the same lot
+             */
+            others: components["schemas"]["OtherOrder"][];
         };
         /** Group */
         Group: {
@@ -4849,6 +5246,22 @@ export interface components {
              */
             id: string;
         };
+        /** MadeWith */
+        MadeWith: {
+            /** Bom Code */
+            bom_code: string | null;
+            /** Bom Id */
+            bom_id: string | null;
+            /** Bom Revision */
+            bom_revision: number | null;
+            /** Code */
+            code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+        };
         /** Manager */
         Manager: {
             /**
@@ -4919,7 +5332,7 @@ export interface components {
             /** Code */
             code: string;
             /** @description Only for those who see costs */
-            costs?: components["schemas"]["OrderCosts"] | null;
+            costs?: components["schemas"]["app__modules__manufacturing__router__OrderCosts"] | null;
             /**
              * Due On
              * Format: date
@@ -5342,6 +5755,40 @@ export interface components {
              * @description An accepted one
              */
             quotation_id?: string | null;
+        };
+        /** NewFeedback */
+        NewFeedback: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "quality" | "quantity" | "delivery" | "packaging" | "other";
+            /** Manager Id */
+            manager_id?: string | null;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Quantity
+             * @description So many of them
+             */
+            quantity?: string | null;
+            /**
+             * Reported On
+             * @description Left out: today
+             */
+            reported_on?: string | null;
+            /** Shipment Id */
+            shipment_id?: string | null;
+            /**
+             * Shipment Line Id
+             * @description Which goods
+             */
+            shipment_line_id?: string | null;
+            /** Text */
+            text: string;
         };
         /** NewGroup */
         NewGroup: {
@@ -5991,28 +6438,33 @@ export interface components {
             amounts: (string | null)[];
             totals: components["schemas"]["QuotationTotals"] | null;
         };
-        /** OrderCosts */
-        OrderCosts: {
+        /** OrderComparison */
+        OrderComparison: {
+            /** @description Only for who may see costs */
+            costs: components["schemas"]["app__modules__feedback__router__OrderCosts"] | null;
             /**
-             * Materials
-             * @example 12.5
+             * Days Late
+             * @description Below 0: early
              */
-            materials: string;
+            days_late: number | null;
+            /** Delivered On */
+            delivered_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Has Quotation */
+            has_quotation: boolean;
             /**
-             * Operations
-             * @example 12.5
+             * Shipped On
+             * Format: date
              */
-            operations: string;
-            /**
-             * Per Piece
-             * @example 12.5
-             */
-            per_piece: string;
-            /**
-             * Total
-             * @example 12.5
-             */
-            total: string;
+            shipped_on: string;
+        };
+        /** OrderEnd */
+        OrderEnd: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Version */
+            version: number;
         };
         /** OrderLineIn */
         OrderLineIn: {
@@ -6109,6 +6561,18 @@ export interface components {
              */
             with_parts: boolean;
         };
+        /** OtherOrder */
+        OtherOrder: {
+            /** Code */
+            code: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+        };
         /** Page[ContactInList] */
         Page_ContactInList_: {
             /** Items */
@@ -6139,6 +6603,19 @@ export interface components {
         Page_CustomerOrderInList_: {
             /** Items */
             items: components["schemas"]["CustomerOrderInList"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[FeedbackInList] */
+        Page_FeedbackInList_: {
+            /** Items */
+            items: components["schemas"]["FeedbackInList"][];
             /** More */
             more: boolean;
             /** Page */
@@ -7535,7 +8012,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "manufacturing_order" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "shipment" | "unit" | "vendor" | "work_center" | "write_off";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "feedback" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "manufacturing_order" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "shipment" | "unit" | "vendor" | "work_center" | "write_off";
         /** RelatedOrder */
         RelatedOrder: {
             /** Code */
@@ -8824,6 +9301,60 @@ export interface components {
             /** Prices */
             prices: components["schemas"]["QuotationPriceIn"][];
         };
+        /**
+         * OrderCosts
+         * @description In the currency of the company.
+         */
+        app__modules__feedback__router__OrderCosts: {
+            /**
+             * Actual
+             * @example 12.5
+             */
+            actual: string;
+            /** Actual Margin */
+            actual_margin: string | null;
+            /** Is Complete */
+            is_complete: boolean;
+            /**
+             * More
+             * @description Below 0: it has cost less
+             * @example -12.5
+             */
+            more: string;
+            /**
+             * Quoted
+             * @example 12.5
+             */
+            quoted: string;
+            /**
+             * Quoted Margin
+             * @description Percent; only for who may see prices
+             */
+            quoted_margin: string | null;
+        };
+        /** OrderCosts */
+        app__modules__manufacturing__router__OrderCosts: {
+            /**
+             * Materials
+             * @example 12.5
+             */
+            materials: string;
+            /**
+             * Operations
+             * @example 12.5
+             */
+            operations: string;
+            /**
+             * Per Piece
+             * @example 12.5
+             */
+            per_piece: string;
+            /**
+             * Total
+             * @example 12.5
+             */
+            total: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -9924,7 +10455,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Left out: all but the canceled ones */
-                status?: ("draft" | "confirmed" | "preparing" | "ready" | "shipped" | "canceled") | null;
+                status?: ("draft" | "confirmed" | "preparing" | "ready" | "shipped" | "closed" | "canceled") | null;
                 manager_id?: string | null;
                 customer_id?: string | null;
                 quotation_id?: string | null;
@@ -10247,6 +10778,73 @@ export interface operations {
             };
         };
     };
+    closeCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEnd"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compareCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirmCustomerOrder: {
         parameters: {
             query?: never;
@@ -10335,6 +10933,40 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openCustomerOrderAgain: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEnd"];
                 };
             };
             /** @description Validation Error */
@@ -10806,6 +11438,360 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExchangeRate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listFeedback: {
+        parameters: {
+            query?: {
+                status?: ("open" | "in_progress" | "done") | null;
+                kind?: ("quality" | "quantity" | "delivery" | "packaging" | "other") | null;
+                manager_id?: string | null;
+                order_id?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FeedbackInList_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFeedback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finishFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replaceGoods: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFeedbackSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsSource"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startFeedback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetails"];
                 };
             };
             /** @description Validation Error */

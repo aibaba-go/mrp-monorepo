@@ -17,6 +17,7 @@ from app.modules.crm.models import (
     CustomerOrderLine,
     Quotation,
     QuotationLine,
+    QuotationPrice,
     QuotationVersion,
 )
 from app.modules.items.service import Item, Unit
@@ -163,6 +164,28 @@ async def quoted_boms(
     )
     rows = (await db.execute(statement)).all()
     return {item: (bom, revision) for item, bom, revision in rows if item and bom and revision}
+
+
+async def quoted_costs(
+    db: AsyncSession, quotation_id: uuid.UUID, number: int
+) -> Sequence[Row[uuid.UUID | None, str, Decimal, Decimal | None, bool | None, Decimal | None]]:
+    """Of what the customer has chosen in this version, as it was when that was sent."""
+    line, price, version = QuotationLine, QuotationPrice, QuotationVersion
+    statement = (
+        select(
+            line.item_id,
+            line.description,
+            price.quantity,
+            price.unit_cost,
+            price.cost_complete,
+            version.exchange_rate,
+        )
+        .join(version, (version.tenant_id == line.tenant_id) & (version.id == line.version_id))
+        .join(price, (price.tenant_id == line.tenant_id) & (price.line_id == line.id))
+        .where(version.quotation_id == quotation_id, version.number == number, price.chosen)
+        .order_by(line.place, price.place)
+    )
+    return (await db.execute(statement)).all()
 
 
 async def set_goods(

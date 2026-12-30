@@ -3,6 +3,7 @@
 from app.modules.manufacturing.orders import (
     KIND,
     follow_goods,
+    made_with,
     names_of,
     open_for_item,
     users_of_item,
@@ -12,6 +13,7 @@ from app.modules.manufacturing.orders import (
 __all__ = [
     "KIND",
     "follow_goods",
+    "made_with",
     "names_of",
     "open_for_item",
     "users_of_item",

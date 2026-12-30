@@ -21,6 +21,7 @@ import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
+import { NewFeedback } from "../feedback";
 import {
   cleanShipment,
   SHIPMENT_FIELDS,
@@ -41,7 +42,7 @@ const params = ({ id, version }: EditedRecord) => ({
 type Answer = Omit<Shipment, "deleted">;
 const whole = (shipment: Answer): Shipment => ({ ...shipment, deleted: false });
 
-type Dialog = "ship" | "undo" | "cancel" | "lines" | "delivery";
+type Dialog = "ship" | "undo" | "cancel" | "lines" | "delivery" | "feedback";
 
 /** PG-SHP-02: a shipment (FR-SHP-02, 04, 05, 12). */
 export function ShipmentEditor(props: { shipment: Shipment }) {
@@ -135,6 +136,11 @@ export function ShipmentEditor(props: { shipment: Shipment }) {
             {editable && status === "delivered" && (
               <Button loading={unsign.pending} {...saveFirst} onClick={() => void unsign.run()}>
                 {t("shipment.unsign")}
+              </Button>
+            )}
+            {base.shipped_at && can("feedback:create") && (
+              <Button {...saveFirst} onClick={() => open("feedback")}>
+                {t("feedback.new")}
               </Button>
             )}
             {editable && status === "shipped" && can("stock:delete") && (
@@ -271,6 +277,14 @@ export function ShipmentEditor(props: { shipment: Shipment }) {
             <Input.TextArea autoSize={{ minRows: 2, maxRows: 8 }} maxLength={5000} />
           </Form.Item>
         </FormDialog>
+      )}
+      {dialog === "feedback" && (
+        <NewFeedback
+          orderId={base.order_id}
+          shipmentId={base.id}
+          text={base.delivery_note}
+          onClose={close}
+        />
       )}
       {dialog === "undo" && (
         <ConfirmDialog

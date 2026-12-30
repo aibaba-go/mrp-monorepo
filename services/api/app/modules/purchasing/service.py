@@ -312,6 +312,12 @@ async def order_names(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid
     return await orders.names_of(db, ids)
 
 
+async def bought_with(
+    db: AsyncSession, order_id: uuid.UUID
+) -> tuple[orders.PurchaseOrder, Vendor] | None:
+    return await orders.with_vendor(db, order_id)
+
+
 async def terms_of_vendor(
     database: Database, vendor_id: uuid.UUID, query: ListQuery
 ) -> tuple[list[TermView], int, bool]:

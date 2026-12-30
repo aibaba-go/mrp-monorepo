@@ -66,7 +66,8 @@ Creator = Annotated[Access, Depends(_with_prices("create"))]
 Editor = Annotated[Access, Depends(_with_prices("update"))]
 Remover = Annotated[Access, Depends(_with_prices("delete"))]
 
-Status = Literal["draft", "confirmed", "preparing", "ready", "shipped", "canceled"]
+# A little longer than the ones of the table: they also tell about the goods (BR-SAL-008, 013).
+Status = Literal["draft", "confirmed", "preparing", "ready", "shipped", "closed", "canceled"]
 LineGoods = Literal[
     "not_booked", "missing", "delayed", "possibly_delayed", "expected", "ready", "shipped"
 ]
@@ -218,6 +219,7 @@ class CustomerOrderDetails(BaseModel):
     status: Status
     is_overdue: bool
     confirmed_at: AwareDatetime | None
+    closed_at: AwareDatetime | None
     manager_id: uuid.UUID | None
     manager_name: str | None
     contact_name: str | None
