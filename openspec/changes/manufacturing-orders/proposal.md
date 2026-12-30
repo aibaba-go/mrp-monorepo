@@ -28,6 +28,6 @@
 
 ## Impact
 
-- 规格：新增 `manufacturing-orders`；修改 `bookings`、`requirements`、`stock-check`（预订的对象增加生产单的材料）。
-- 数据库：新表 `manufacturing_order`、`manufacturing_part`、`manufacturing_operation`；批次来源增加“生产”。
+- 规格：新增 `manufacturing-orders`；`bookings`、`requirements`、`stock-check` 的规则不变，适用范围增加生产单的材料。
+- 数据库：新表 `manufacturing_order`、`manufacturing_part`、`manufacturing_operation`、`lot_use`；批次来源增加“生产”。
 - 权限：新增 `manufacturing_orders`。生产经理与计划员可以修改，仓库可以完工入库，销售只读；成本仍需成本权限。

@@ -15,12 +15,13 @@ import {
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Select, Space, Table, Tabs, type TableProps } from "antd";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { RecordSelect } from "../../components/fields";
 import { isDecimal, plainNumber } from "../../components/quantities";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
+import { ORDER_PAGES } from "../inventory";
 import "./purchases.css";
 import { useFindVendors } from "./useFindVendors";
 
@@ -39,6 +40,13 @@ const LISTS = { orders: "requirements.orders", stock: "requirements.stock" } as 
 const isReorder = (row: Row): row is Reorder => "reorder_point" in row;
 /** An item and a gap could have the same ID only by accident, but they are not the same row. */
 const keyOf = (row: Row) => `${isReorder(row) ? "stock" : "orders"}:${row.id}`;
+
+/** The page that plans what is missing of an item that is made. */
+const productionOf = (row: Row) => {
+  const due = isReorder(row) ? undefined : row.needed_on;
+  const asked = { item: row.item_id, quantity: row.suggested, ...(due && { due }) };
+  return `/manufacturing-orders/new?${new URLSearchParams(asked)}`;
+};
 
 /** PG-PUR-04 and PG-INV-05: what has to be bought (FR-PUR-08, 09, FR-INV-13). */
 export function RequirementsPage() {
@@ -206,6 +214,7 @@ function Rows<R extends Row>(props: {
   const { can, key, path } = useCompany();
   const decimal = useDecimal();
   const findVendors = useFindVendors();
+  const navigate = useNavigate();
   const right = { align: "right" as const };
   const columns: NonNullable<TableProps<R>["columns"]> = [
     {
@@ -215,7 +224,18 @@ function Rows<R extends Row>(props: {
           <Link to={path(`/items/${row.item_id}`)}>
             {row.item_code} {row.item_name}
           </Link>
-          {row.is_made && <StatusTag tone="neutral">{t("requirements.made.item")}</StatusTag>}
+          {row.is_made &&
+            (can("manufacturing_orders:create") ? (
+              <Button
+                size="small"
+                aria-label={`${t("requirements.make")}: ${row.item_name}`}
+                onClick={() => void navigate(path(productionOf(row)))}
+              >
+                {t("requirements.make")}
+              </Button>
+            ) : (
+              <StatusTag tone="neutral">{t("requirements.made.item")}</StatusTag>
+            ))}
         </Space>
       ),
     },
@@ -224,12 +244,10 @@ function Rows<R extends Row>(props: {
           {
             title: t("order"),
             render: (_: unknown, row: R) => {
-              const { order_id, order_code } = row as Requirement;
-              return can("customer_orders:read") ? (
-                <Link to={path(`/customer-orders/${order_id}`)}>{order_code}</Link>
-              ) : (
-                order_code
-              );
+              const { order_kind, order_id, order_code } = row as Requirement;
+              const { page, needs } = ORDER_PAGES[order_kind];
+              if (!can(needs)) return order_code;
+              return <Link to={path(`/${page}/${order_id}`)}>{order_code}</Link>;
             },
           },
           {

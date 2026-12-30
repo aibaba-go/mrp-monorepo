@@ -1,0 +1,23 @@
+.production-plan {
+  margin-bottom: 24px;
+}
+
+.production-plan__facts,
+.production-links {
+  margin-bottom: 12px;
+}
+
+.production-owed {
+  margin-bottom: 16px;
+}
+
+.production-costs {
+  margin: 16px 0;
+}
+
+.production-part {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+}

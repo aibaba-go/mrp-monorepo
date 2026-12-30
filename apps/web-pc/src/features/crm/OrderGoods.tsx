@@ -1,23 +1,12 @@
-import { call, type components } from "@mrp/api-client";
-import {
-  DecimalField,
-  ErrorAlert,
-  FormDialog,
-  QueryView,
-  StatusTag,
-  useDay,
-  useDecimal,
-  useDialog,
-  useSubmissionKey,
-  useSubmit,
-} from "@mrp/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Form, Select, Space, Table, Typography } from "antd";
+import { call } from "@mrp/api-client";
+import { ErrorAlert, StatusTag, useDecimal, useDialog, useSubmit } from "@mrp/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button, Space, Table, Typography } from "antd";
 import { Link } from "react-router";
 
+import { LotDialog } from "../../components/LotDialog";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
-import { difference } from "../inventory";
 import "./crm.css";
 import { LINE_GOODS, type Order, type OrderLine } from "./orderFields";
 
@@ -172,99 +161,25 @@ export function OrderGoods(props: { order: Order; onChanged: (order: Order) => v
             : []),
         ]}
       />
-      {dialog && <LotDialog orderId={order.id} line={dialog} onBooked={done} onClose={close} />}
-    </section>
-  );
-}
-
-function LotDialog(props: {
-  orderId: string;
-  line: OrderLine;
-  onBooked: (order: Order) => void;
-  onClose: () => void;
-}) {
-  const { orderId, line, onBooked, onClose } = props;
-  const t = useT();
-  const { api, key } = useCompany();
-  const submissionKey = useSubmissionKey();
-  const lots = useQuery({
-    queryKey: key("stock", "lots", "free", line.item_id!),
-    queryFn: async () => {
-      const query = {
-        ...{ item_id: line.item_id!, state: "bookable" as const },
-        ...{ page_size: 200, sort: "expected_on" },
-      };
-      return (await call(api.GET("/api/v1/lots", { params: { query } }))).items;
-    },
-  });
-  return (
-    <QueryView query={lots}>
-      {(found) => (
-        <FormDialog<{ lot_id: string; quantity: string }>
-          title={t("order.chooseLot.title", { name: line.item_name ?? "" })}
-          action={t("order.chooseLot.save")}
-          submit={async ({ lot_id, quantity }) => {
-            const body = { line_id: line.id, lot_id, quantity: quantity.trim() };
-            const params = {
-              path: { order_id: orderId },
-              header: { "idempotency-key": submissionKey(body) },
-            };
-            const order = await call(
-              api.POST("/api/v1/customer-orders/{order_id}/bookings", { params, body }),
+      {dialog && (
+        <LotDialog
+          item={{ id: dialog.item_id!, name: dialog.item_name ?? "", unit: dialog.unit_name }}
+          open={dialog.unbooked}
+          onChoose={async (lot, submissionKey) => {
+            const body = { line_id: dialog.id, ...lot };
+            const header = { "idempotency-key": submissionKey(body) };
+            const booked = await call(
+              api.POST("/api/v1/customer-orders/{order_id}/bookings", {
+                params: { ...params, header },
+                body,
+              }),
             );
-            onClose();
-            onBooked(order);
+            close();
+            done(booked);
           }}
-          onClose={onClose}
-        >
-          <LotFields line={line} lots={found} />
-        </FormDialog>
-      )}
-    </QueryView>
-  );
-}
-
-function LotFields(props: { line: OrderLine; lots: components["schemas"]["LotSummary"][] }) {
-  const { line, lots } = props;
-  const t = useT();
-  const decimal = useDecimal();
-  const day = useDay();
-  const form = Form.useFormInstance<{ quantity: string }>();
-  if (lots.length === 0)
-    return <Typography.Paragraph>{t("order.chooseLot.none")}</Typography.Paragraph>;
-  return (
-    <>
-      <Form.Item
-        name="lot_id"
-        label={t("lot")}
-        validateTrigger="onSubmit"
-        rules={[{ required: true, message: t("required") }]}
-      >
-        <Select
-          showSearch
-          optionFilterProp="label"
-          // as much as fits, which can still be changed
-          onChange={(id: string) => {
-            const free = lots.find((one) => one.id === id)!.free;
-            const enough = !difference(free, line.unbooked)?.startsWith("-");
-            form.setFieldValue("quantity", enough ? line.unbooked : free);
-          }}
-          options={lots.map((one) => ({
-            value: one.id,
-            label: t(one.expected_on ? "order.lot.expected" : "order.lot", {
-              ...{ lot: one.code, place: one.location_code },
-              day: one.expected_on ?? day(one.received_at),
-              quantity: `${decimal(one.free)} ${line.unit_name}`,
-            }),
-          }))}
+          onClose={close}
         />
-      </Form.Item>
-      <DecimalField
-        name="quantity"
-        label={t("stock.quantity")}
-        unit={line.unit_name}
-        required="positive"
-      />
-    </>
+      )}
+    </section>
   );
 }

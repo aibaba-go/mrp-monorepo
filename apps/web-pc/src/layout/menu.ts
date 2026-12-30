@@ -59,6 +59,13 @@ export function useMenu(): MenuEntry[] {
       group: production,
       needs: "work_centers:read",
     },
+    {
+      path: path("/manufacturing-orders"),
+      label: t("productions"),
+      icon: "production",
+      group: t("production"),
+      needs: "manufacturing_orders:read",
+    },
     ...(
       [
         ["/stock", "stock", "stock", "stock"],
