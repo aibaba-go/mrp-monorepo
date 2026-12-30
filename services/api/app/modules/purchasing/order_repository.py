@@ -157,6 +157,11 @@ async def save_lines(
         await db.execute(insert(PurchaseOrderLine), new)
 
 
+async def orders_by_id(db: AsyncSession, ids: Collection[uuid.UUID]) -> list[PurchaseOrder]:
+    found = select(PurchaseOrder).where(PurchaseOrder.id.in_(ids)).order_by(PurchaseOrder.code)
+    return list((await db.execute(found)).scalars())
+
+
 async def in_new_orders(
     db: AsyncSession, item_ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, Decimal]:

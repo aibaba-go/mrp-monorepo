@@ -22,17 +22,18 @@ class Planner(Buyer):
         return await self.book(await self.confirmed(self.want(item, quantity), **terms))
 
     def line(self, row: dict, **more) -> dict:
-        body = {"id": row["id"], "quantity": row["suggested"], "seen": row["seen"]}
+        body = {name: row[name] for name in ("id", "seen", "suggested")}
+        body["quantity"] = row["suggested"]
         body["is_reorder"] = "reorder_point" in row
         vendor = row["offers"][0]["vendor_id"] if row["offers"] else None
         return body | {"vendor_id": vendor} | more
 
-    async def buy_all(self, *lines: dict, person=None):
-        return await self.send("POST", f"{LISTS}/order", {"lines": list(lines)}, person)
+    async def buy_all(self, *lines: dict, person=None, **more):
+        return await self.send("POST", f"{LISTS}/order", {"lines": list(lines)}, person, **more)
 
     async def bought_all(self, *lines: dict) -> list[dict]:
         response = await self.buy_all(*lines)
-        assert response.status_code == 200, response.text
+        assert response.status_code == 201, response.text
         return [await self.bought_order(one) for one in response.json()]
 
 
@@ -179,11 +180,74 @@ async def test_ac_pur_32_two_people_order(planner):
     await planner.missing(top, "10")
     [row] = (await planner.lists())[0]
     results = await asyncio.gather(*(planner.buy_all(planner.line(row)) for _ in range(2)))
-    assert sorted(r.status_code for r in results) == [200, 409]
+    assert sorted(r.status_code for r in results) == [201, 409]
     [refused] = [r for r in results if r.status_code == 409]
     assert code_of(refused) == (409, "ordered_meanwhile")
     assert refused.json()["details"] == {"names": f"{top['code']} Table top"}
     assert (await planner.get(PURCHASES))["total"] == 1
+
+
+async def test_somebody_has_ordered_and_sent_it_already(planner):
+    top, vendor = await planner.part(reorder_point="30"), await planner.vendor()
+    await planner.term(top, vendor, "5")
+    await planner.missing(top, "100")
+    [gap], [low] = await planner.lists()
+    await planner.ordered(planner.buy(top, "60"), vendor=vendor)
+    # the same gap is smaller now, although nothing is in a new order
+    assert (await planner.lists())[0][0]["id"] == gap["id"]
+    assert code_of(await planner.buy_all(planner.line(gap))) == (409, "requirements_changed")
+    await planner.ordered(planner.buy(top, "50"), vendor=vendor)
+    assert code_of(await planner.buy_all(planner.line(low))) == (409, "requirements_changed")
+
+
+async def test_the_same_press_makes_its_orders_once(planner):
+    items = [await planner.part(name) for name in ("Top", "Varnish")]
+    for item in items:
+        await planner.term(item, await planner.vendor(f"Of {item['name']}"), "5")
+        await planner.missing(item, "10")
+    lines = [planner.line(row) for row in (await planner.lists())[0]]
+    key = "3e0c1a52-5f0c-4b2e-9c41-6b1f7a3f1a41"
+    first, again = [await planner.buy_all(*lines, Idempotency_Key=key) for _ in range(2)]
+    assert first.status_code == again.status_code == 201 and len(first.json()) == 2
+    codes = [sorted(one["code"] for one in answer.json()) for answer in (first, again)]
+    assert codes[0] == codes[1]
+    assert (await planner.get(PURCHASES))["total"] == 2
+
+
+async def test_an_item_that_is_made_since(planner):
+    top, vendor = await planner.part(), await planner.vendor()
+    await planner.term(top, vendor, "5", lead_time_days=30)
+    await planner.missing(top, "10", deliver_on=soon(10))
+    assert (await planner.change(top, {"source": "made"})).status_code == 200
+    [row] = (await planner.lists())[0]
+    assert (row["is_made"], row["offers"], row["is_late"]) == (True, [], False)
+
+
+async def test_the_stock_page_says_the_same(planner):
+    """BR-INV-004 is worked out in two places."""
+    top = await planner.part(reorder_point="1000")
+    await planner.lot(top, "30")
+    await planner.ordered(planner.buy(top, "50"))
+    for quantity in ("20", "45", "60"):
+        await planner.missing(top, quantity)
+    await planner.off((await planner.get("/lots"))["items"][0], "1")
+    [low] = (await planner.lists())[1]
+    [level] = (await planner.get(f"/stock?item_id={top['id']}"))["items"]
+    assert low["projected"] == level["projected"] and low["projected"].startswith("-")
+
+
+async def test_a_term_while_somebody_orders(planner):
+    top, vendor = await planner.part(), await planner.vendor()
+    await planner.term(top, vendor, "5")
+    for _ in range(5):
+        await planner.missing(top, "1")
+    rows = (await planner.lists())[0]
+    term = {"item_id": top["id"], "vendor_id": vendor["id"], "price": "4"}
+    results = await asyncio.gather(
+        *(planner.send("POST", "/purchase-terms", term) for _ in range(4)),
+        *(planner.buy_all(planner.line(row)) for row in rows),
+    )
+    assert {r.status_code for r in results} <= {201, 409}
 
 
 async def test_all_or_none(planner):
@@ -221,12 +285,15 @@ async def test_ac_pur_33_who_may_order(planner):
     top, vendor = await planner.part(), await planner.vendor()
     await planner.term(top, vendor, "5")
     await planner.missing(top, "10")
+    await planner.term(top, await planner.vendor("A dear one"), "9")
     viewer = await planner.member("viewer")
-    [row] = (await planner.lists(person=viewer))[0]
-    assert not {"price", "currency"} & row["offers"][0].keys()
+    [seen] = (await planner.lists(person=viewer))[0]
+    assert not {"price", "currency"} & seen["offers"][0].keys()
+    assert seen["offers"][0]["vendor_name"] == "A dear one"  # not the best one first
+    [row] = (await planner.lists())[0]
     assert code_of(await planner.buy_all(planner.line(row), person=viewer)) == FORBIDDEN
     buyer = await planner.member("purchasing")
-    assert (await planner.buy_all(planner.line(row), person=buyer)).status_code == 200
+    assert (await planner.buy_all(planner.line(row), person=buyer)).status_code == 201
     b, bob = await planner.api.company("B", BOB)
     found = (await bob.inside(b, "GET", LISTS)).json()
     assert (found["requirements"], found["reorders"]) == ([], [])

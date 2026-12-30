@@ -4,7 +4,7 @@
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.clock import local_today
 from app.core.errors import AppError, uses_deleted, wrong
 from app.core.numbers import take_number
+from app.core.once import Submission, earlier_result, remember
 from app.domain import exact, search
 from app.modules.inventory import service as inventory
 from app.modules.items import service as items
@@ -21,7 +22,7 @@ from app.modules.items.service import Item
 from app.modules.purchasing import order_repository as own
 from app.modules.purchasing import orders, repository
 from app.modules.purchasing import service as vendors
-from app.modules.purchasing.models import PurchaseOrder
+from app.modules.purchasing.models import PurchaseOrder, PurchaseTerm
 from app.modules.settings import service as settings
 
 type Database = async_sessionmaker[AsyncSession]
@@ -29,6 +30,10 @@ type Offers = Sequence[vendors.Offer]
 
 MOST_ROWS = 1000  # that are shown; the most urgent ones
 _NOTHING = Decimal(0)
+
+
+def _is_made(item: Item) -> bool:
+    return item.source == "made"
 
 
 @dataclass(frozen=True)
@@ -45,7 +50,7 @@ class Row:
 
     @property
     def is_made(self) -> bool:
-        return self.item.source == "made"
+        return _is_made(self.item)
 
 
 @dataclass(frozen=True)
@@ -82,7 +87,9 @@ class Wanted:
     is_reorder: bool
     quantity: Decimal  # in stock units
     vendor_id: uuid.UUID
+    # As the page has shown them.
     seen: Decimal
+    suggested: Decimal
 
 
 def _offers_for(offers: Offers, quantity: Decimal) -> Offers:
@@ -102,7 +109,9 @@ async def _lists(db: AsyncSession, item_ids: Collection[uuid.UUID] | None = None
     names = await inventory.bookings.names_of(db, {gap.order_id for gap, _, _ in gaps})
     found = {item.id for _, item, _ in gaps} | {one.item.id for one in low}
     seen = await own.in_new_orders(db, found)
-    terms = await vendors.terms_in_order(db, found, await settings.rates(db))
+    # Of an item that is made nobody buys, even if it was bought before (FR-VEN-08).
+    bought = {i.id for i in [*(i for _, i, _ in gaps), *(o.item for o in low)] if not _is_made(i)}
+    terms = await vendors.terms_in_order(db, bought, await settings.rates(db))
     left = dict(seen)  # goes to the gaps, the most urgent first, as it will when it is ordered
 
     def take(item_id: uuid.UUID, most: Decimal) -> Decimal:
@@ -176,6 +185,10 @@ async def lists(database: Database, q: str | None) -> Lists:
 # ---- ordering
 
 
+def _changed() -> AppError:
+    return AppError(409, "requirements_changed", "error.requirements_changed")
+
+
 def _checked(found: Lists, wanted: Sequence[Wanted]) -> list[tuple[Row, Wanted]]:
     """Each with its row as it is now, if nobody has ordered it meanwhile (AC-PUR-32)."""
     gaps: Mapping[uuid.UUID, Row] = {one.id: one for one in found.requirements}
@@ -185,9 +198,11 @@ def _checked(found: Lists, wanted: Sequence[Wanted]) -> list[tuple[Row, Wanted]]
     for one in wanted:
         row = (low if one.is_reorder else gaps).get(one.id)
         if row is None:  # its goods have come, or nobody waits any more
-            raise AppError(409, "requirements_changed", "error.requirements_changed", details=None)
+            raise _changed()
         if row.seen != one.seen:
             changed.add(f"{row.item.code} {row.item.name}")
+        elif row.suggested != one.suggested:  # ordered and sent already, or something has come
+            raise _changed()
         if row.is_made:
             raise wrong("lines", "item_is_made")
         result.append((row, one))
@@ -203,8 +218,16 @@ async def _items_of(db: AsyncSession, wanted: Sequence[Wanted]) -> set[uuid.UUID
     return low | await inventory.bookings.items_of_gaps(db, gaps)
 
 
+def _of_vendor(sent: Submission, vendor_id: uuid.UUID) -> Submission:
+    """One press makes several orders, and each is remembered."""
+    return replace(sent, key=uuid.uuid5(sent.key, str(vendor_id)))
+
+
 async def order(
-    database: Database, wanted: Sequence[Wanted], manager_id: uuid.UUID | None
+    database: Database,
+    sent: Submission,
+    wanted: Sequence[Wanted],
+    manager_id: uuid.UUID | None,
 ) -> list[PurchaseOrder]:
     """One new purchase order for each vendor, with one line for each item (FR-PUR-09)."""
     if len({(one.id, one.is_reorder) for one in wanted}) < len(wanted):
@@ -214,6 +237,9 @@ async def order(
     made: list[PurchaseOrder] = []
     try:
         async with database.begin() as db:
+            earlier = [await earlier_result(db, _of_vendor(sent, one)) for one in vendor_ids]
+            if done := [one for one in earlier if one is not None]:
+                return await own.orders_by_id(db, done)
             held = {one: await orders.hold_vendor(db, one) for one in vendor_ids}
             item_ids = await _items_of(db, wanted)
             # Whoever orders the same items waits here, and then sees these orders.
@@ -222,6 +248,9 @@ async def order(
             if gone := [f"{i.code} {i.name}" for i in stocked.values() if i.deleted_at]:
                 raise uses_deleted(gone)
             rows = _checked(await _lists(db, item_ids), wanted)
+            terms: dict[tuple[uuid.UUID, uuid.UUID], list[PurchaseTerm]] = {}
+            for term, _, _, vendor in await repository.terms_of_items(db, item_ids):
+                terms.setdefault((vendor.id, term.item_id), []).append(term)
             for vendor_id, code in zip(vendor_ids, codes, strict=True):
                 needed: dict[uuid.UUID, tuple[Item, Decimal]] = {}
                 for row, one in rows:
@@ -229,12 +258,11 @@ async def order(
                         before = needed.get(row.item.id, (row.item, _NOTHING))[1]
                         needed[row.item.id] = (row.item, before + one.quantity)
                 vendor = held[vendor_id]
-                terms = await repository.terms_of_items(db, needed.keys())
                 lines: list[orders.Line] = []
                 for item, quantity in needed.values():
                     asked = orders.proposal_of(
                         vendor,
-                        [t for t, _, _, of in terms if of.id == vendor_id and t.item_id == item.id],
+                        terms.get((vendor_id, item.id), []),
                         quantity,
                     )
                     lines.append(
@@ -252,8 +280,10 @@ async def order(
                         }
                     )
                 if len(lines) > orders.MOST_LINES:
-                    raise wrong("lines", "too_many")
+                    details = {"most": orders.MOST_LINES}
+                    raise AppError(409, "too_many", "error.too_many", ["lines"], details)
                 view = await orders.begin(db, code, vendor, manager_id, lines)
+                await remember(db, _of_vendor(sent, vendor_id), view.order.id)
                 made.append(view.order)
     except IntegrityError as error:
         raise orders.refusal(error) from None

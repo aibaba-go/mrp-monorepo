@@ -13,7 +13,7 @@ from app.core.access import Access
 from app.core.clock import local_today
 from app.core.fields import SIGNED_TEXT, Currency, Factor, Positive, Quantity
 from app.modules.purchasing import requirements as service
-from app.modules.purchasing.order_router import Amount, Creator, Db, Reader
+from app.modules.purchasing.order_router import Amount, Creator, Db, Reader, Sent
 from app.modules.purchasing.service import may_see_costs
 
 Signed = Annotated[Decimal, *SIGNED_TEXT]
@@ -70,7 +70,8 @@ class RequirementToOrder(BaseModel):
     is_reorder: bool = Field(default=False, description="Of the reorder list")
     quantity: Positive = Field(description="In the unit of the item")
     vendor_id: uuid.UUID
-    seen: Amount
+    seen: Amount = Field(description="As the list has shown it; refused when it has changed")
+    suggested: Amount = Field(description="The same")
 
 
 class RequirementsToOrder(BaseModel):
@@ -106,7 +107,13 @@ def _known(row: service.Row, reader: Access) -> dict[str, Any]:
         "in_orders": row.in_orders,
         "seen": row.seen,
         "suggested": row.suggested,
-        "offers": [offer(one) for one in row.offers],
+        # the order would tell the prices
+        "offers": [
+            offer(one)
+            for one in (
+                row.offers if costs else sorted(row.offers, key=lambda o: o.vendor_name.lower())
+            )
+        ],
     }
 
 
@@ -142,9 +149,11 @@ async def list_requirements(
     )
 
 
-@router.post("/order", operation_id="orderRequirements")
-async def order(body: RequirementsToOrder, actor: Creator, db: Db) -> list[MadePurchaseOrder]:
+@router.post("/order", operation_id="orderRequirements", status_code=201)
+async def order(
+    body: RequirementsToOrder, actor: Creator, sent: Sent, db: Db
+) -> list[MadePurchaseOrder]:
     """One new purchase order for each vendor; none, when one of the rows has changed."""
     wanted = [service.Wanted(**dict(one)) for one in body.lines]
-    made = await service.order(db, wanted, actor.membership_id)
+    made = await service.order(db, sent, wanted, actor.membership_id)
     return [MadePurchaseOrder(id=one.id, code=one.code) for one in made]

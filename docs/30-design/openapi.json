@@ -11724,11 +11724,21 @@
             "type": "string"
           },
           "seen": {
+            "description": "As the list has shown it; refused when it has changed",
             "examples": [
               "12.5"
             ],
             "pattern": "^[0-9]+(\\.[0-9]+)?$",
             "title": "Seen",
+            "type": "string"
+          },
+          "suggested": {
+            "description": "The same",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Suggested",
             "type": "string"
           },
           "vendor_id": {
@@ -11741,7 +11751,8 @@
           "id",
           "quantity",
           "vendor_id",
-          "seen"
+          "seen",
+          "suggested"
         ],
         "title": "RequirementToOrder",
         "type": "object"
@@ -24752,6 +24763,23 @@
               ],
               "title": "X-Tenant-Id"
             }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -24765,7 +24793,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {

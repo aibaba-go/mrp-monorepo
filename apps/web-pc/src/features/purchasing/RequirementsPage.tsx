@@ -1,4 +1,4 @@
-import { call, type components } from "@mrp/api-client";
+import { ApiError, call, type components } from "@mrp/api-client";
 import {
   ErrorAlert,
   known,
@@ -9,6 +9,7 @@ import {
   StatusTag,
   useDecimal,
   useListState,
+  useSubmissionKey,
   useSubmit,
 } from "@mrp/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +34,7 @@ interface Typed {
 }
 
 const FILTERS = ["q", "list"] as const;
+const CHANGED = ["ordered_meanwhile", "requirements_changed"];
 const LISTS = { orders: "requirements.orders", stock: "requirements.stock" } as const;
 const isReorder = (row: Row): row is Reorder => "reorder_point" in row;
 /** An item and a gap could have the same ID only by accident, but they are not the same row. */
@@ -43,10 +45,13 @@ export function RequirementsPage() {
   const t = useT();
   const { api, can, key, path } = useCompany();
   const queryClient = useQueryClient();
+  const submissionKey = useSubmissionKey();
   const state = useListState(FILTERS);
   const { filters, filter } = state;
   const [typed, setTyped] = useState<Record<string, Typed>>({});
-  const [chosen, setChosen] = useState<string[]>([]);
+  // As they were when they were chosen, also while a search hides them: the server refuses them
+  // when somebody has ordered them since.
+  const [chosen, setChosen] = useState<Record<string, Row>>({});
   const [incomplete, setIncomplete] = useState(false);
   const [made, setMade] = useState<Schemas["MadePurchaseOrder"][]>([]);
   const mayOrder = can("purchase_orders:create") && can("costs:read");
@@ -62,11 +67,12 @@ export function RequirementsPage() {
     setTyped((before) => ({ ...before, [keyOf(row)]: { ...before[keyOf(row)], ...more } }));
   };
   const all: Row[] = [...(query.data?.requirements ?? []), ...(query.data?.reorders ?? [])];
-  const rows = all.filter((row) => chosen.includes(keyOf(row)));
+  const rows = Object.values(chosen);
   const vendors = new Set(rows.map(vendorOf));
   const order = useSubmit(async () => {
     const lines = rows.map((row) => ({
       ...{ id: row.id, is_reorder: isReorder(row), seen: row.seen },
+      suggested: row.suggested,
       ...{ quantity: plainNumber(quantityOf(row)), vendor_id: vendorOf(row) },
     }));
     const fine = lines.every(
@@ -74,25 +80,35 @@ export function RequirementsPage() {
     );
     setIncomplete(!fine);
     if (!fine) return;
-    try {
-      const body = { lines } as Schemas["RequirementsToOrder"];
-      setMade(await call(api.POST("/api/v1/requirements/order", { body })));
-      setChosen([]);
+    const begin = () => {
+      setChosen({});
       setTyped({});
+    };
+    const body = { lines } as Schemas["RequirementsToOrder"];
+    const params = { header: { "idempotency-key": submissionKey(body) } };
+    try {
+      setMade(await call(api.POST("/api/v1/requirements/order", { params, body })));
+      begin();
+    } catch (error) {
+      // The list is another one now: nothing of what was typed for the old one counts.
+      if (error instanceof ApiError && CHANGED.includes(error.code)) begin();
+      throw error;
     } finally {
-      // also after a refusal: somebody else has changed the list
       await queryClient.invalidateQueries({ queryKey: key("purchase-orders") });
     }
   });
   const tab = known(LISTS, filters.list) ?? "orders";
   const table = {
     ...{ quantityOf, vendorOf, change, mayOrder },
-    chosen,
+    chosen: Object.keys(chosen),
     onChosen: (keys: string[], of: string) => {
       setIncomplete(false);
       setMade([]);
       // those of the other list stay
-      setChosen([...chosen.filter((one) => !one.startsWith(of)), ...keys]);
+      const others = Object.keys(chosen).filter((one) => !one.startsWith(of));
+      const found = new Map(all.map((row) => [keyOf(row), row]));
+      const next = [...others, ...keys].map((one) => [one, chosen[one] ?? found.get(one)!]);
+      setChosen(Object.fromEntries(next) as Record<string, Row>);
     },
   };
   return (
@@ -139,6 +155,14 @@ export function RequirementsPage() {
           value={filters.q}
           onSearch={(q) => filter({ q })}
         />
+        {rows.length > 0 && (
+          <Space>
+            {t("requirements.chosen", { n: rows.length })}
+            <Button size="small" onClick={() => setChosen({})}>
+              {t("requirements.unchoose")}
+            </Button>
+          </Space>
+        )}
       </ListFilters>
       <QueryView query={query}>
         {({ requirements, reorders, more }) => (
@@ -322,6 +346,7 @@ function Rows<R extends Row>(props: {
       rowSelection={
         mayOrder
           ? {
+              preserveSelectedRowKeys: true, // of those that a search hides
               selectedRowKeys: chosen.filter((one) => one.startsWith(of)),
               onChange: (keys) => onChosen(keys.map(String), of),
               getCheckboxProps: (row) => ({

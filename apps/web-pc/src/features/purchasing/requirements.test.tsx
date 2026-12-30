@@ -33,7 +33,9 @@ function setUp(options: { permissions?: string[]; rows?: object[] } = {}) {
   const backend = new Backend({
     "GET /requirements": ({ query }) => {
       asked.push(Object.fromEntries(query));
-      return { requirements: rows, reorders: [LOW], more: false };
+      const q = query.get("q")?.toLowerCase();
+      const found = q ? rows.filter((row) => JSON.stringify(row).toLowerCase().includes(q)) : rows;
+      return { requirements: found, reorders: [LOW], more: false };
     },
     "POST /requirements/order": ({ body }: { body: Body }) => {
       sent.push(body);
@@ -84,13 +86,14 @@ it("AC-PUR-06 AC-INV-12 rows of both lists become orders of several vendors", as
   await userEvent.click(await screen.findByTitle("V00003 Chemicals Inc."));
   await press("Make purchase orders (3 vendors)");
   expect(await screen.findByRole("link", { name: "PO00001" })).toBeInTheDocument();
-  const line = { is_reorder: false, seen: "0" };
+  const line = { is_reorder: false, seen: "0", suggested: "10" };
+  const reorder = { is_reorder: true, suggested: "8" };
   expect(sent).toEqual([
     {
       lines: [
         { ...line, id: "gap-1", quantity: "10", vendor_id: "wood" },
         { ...line, id: "gap-2", quantity: "12.5", vendor_id: "oak" },
-        { ...line, id: "varnish", quantity: "8", vendor_id: "chem", is_reorder: true },
+        { ...line, id: "varnish", quantity: "8", vendor_id: "chem", ...reorder },
       ],
     },
   ]);
@@ -103,9 +106,25 @@ it("AC-PUR-32 after a refusal the list is read again", async () => {
   backend.handlers["POST /requirements/order"] = () =>
     refusal(409, "ordered_meanwhile", { details: { names: "A00001 Table top" } });
   await tick("Table top");
+  await userEvent.type(screen.getByLabelText("To buy: Table top"), "0");
   await press("Make purchase orders (1 vendors)");
   expect(await screen.findByText(/meanwhile: A00001 Table top/)).toBeInTheDocument();
   await waitFor(() => expect(asked).toHaveLength(2));
+  // what was typed for the old list does not count for the new one
+  expect(screen.getByLabelText("To buy: Table top")).toHaveValue("10");
+  expect(screen.getByRole("checkbox", { name: "Choose Table top" })).not.toBeChecked();
+});
+
+it("what was chosen stays while something else is searched", async () => {
+  const { sent } = setUp();
+  await tick("Table top");
+  await userEvent.type(screen.getByRole("searchbox"), "leg{Enter}");
+  await waitFor(() => expect(screen.queryByRole("row", { name: /Table top/ })).toBeNull());
+  await tick("Leg");
+  expect(screen.getByText("2 rows chosen")).toBeInTheDocument();
+  await press("Make purchase orders (1 vendors)");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect((sent[0]!.lines as Body[]).map(({ id }) => id)).toEqual(["gap-1", "gap-2"]);
 });
 
 it("AC-PUR-33 who may not order only looks", async () => {

@@ -385,8 +385,9 @@ async def create_term(
     async with database.begin() as db:
         if (earlier := await earlier_result(db, sent)) is not None:
             return await _term(db, earlier)
-        item = await _buyable(db, values["item_id"])  # locked: also for the number of its terms
+        # the vendor first, as for purchase orders: so nobody waits for each other
         vendor = await repository.vendor_by_id(db, values["vendor_id"], lock=True)
+        item = await _buyable(db, values["item_id"])  # locked: also for the number of its terms
         if vendor is None or vendor.deleted_at is not None:
             raise wrong("vendor_id")
         if len(await repository.terms_of_item(db, item.id)) >= MOST_TERMS:

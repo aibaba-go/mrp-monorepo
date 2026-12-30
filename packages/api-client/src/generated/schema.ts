@@ -6662,9 +6662,16 @@ export interface components {
             quantity: string;
             /**
              * Seen
+             * @description As the list has shown it; refused when it has changed
              * @example 12.5
              */
             seen: string;
+            /**
+             * Suggested
+             * @description The same
+             * @example 12.5
+             */
+            suggested: string;
             /**
              * Vendor Id
              * Format: uuid
@@ -12514,6 +12521,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -12525,7 +12533,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
