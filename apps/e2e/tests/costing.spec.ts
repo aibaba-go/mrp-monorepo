@@ -1,6 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 async function choose(page: Page, field: string, option: string) {
   const list = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
@@ -44,7 +53,10 @@ test("AC-CST-02, 06, 09, 10, 12 what a table costs", async ({ browser }) => {
   const cost = page.getByRole("region", { name: "Estimated cost" });
   await expect(cost.getByText("it has no purchase terms")).toBeVisible();
 
-  await cost.getByRole("link", { name: /Table top/ }).first().click();
+  await cost
+    .getByRole("link", { name: /Table top/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: "New purchase terms" }).click();
   await choose(page, "Vendor", "Shenzhen Hardware");
   await page.getByLabel("Purchase price").fill("400");

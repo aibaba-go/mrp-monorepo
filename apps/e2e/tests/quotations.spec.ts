@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 const menu = (page: Page, name: string) =>
   page.getByRole("menuitem", { name, exact: true }).getByRole("link").click();
@@ -109,7 +118,9 @@ test("AC-INQ-13, 18, 21, 22, 24, 26, 27, AC-SET-15, 16, AC-DOC-15 two versions o
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await menu(page, "Quotations");
-  await expect(page.getByRole("row", { name: /QT00001.*2.*Accepted.*1,870\.00 THB/ })).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: /QT00001.*2.*Accepted.*1,870\.00 THB/ }),
+  ).toBeVisible();
   await menu(page, "Action log");
   await expect(
     page.getByRole("row", { name: /Quotation: QT00001 Oak tables.*Sent → Accepted/ }),

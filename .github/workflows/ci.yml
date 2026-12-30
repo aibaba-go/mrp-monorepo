@@ -152,7 +152,10 @@ jobs:
       - name: logs on failure
         if: failure()
         working-directory: temp/stack
-        run: docker compose --project-name mrp-stack logs --no-color --tail 200
+        run: |
+          docker compose --project-name mrp-stack logs --no-color --tail 200
+          echo "== all requests that were refused, and all errors"
+          docker compose --project-name mrp-stack logs --no-color | grep -E '"message": "[A-Z]+ [^"]* [45][0-9]{2} |"severity": "(WARNING|ERROR|CRITICAL)"|Traceback' | tail -200 || true
 
   # Only the newest commit of develop goes to the test server (AC-PLAT-21).
   head:

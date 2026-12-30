@@ -1,6 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 async function choose(page: Page, field: string, option: string) {
   const list = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
@@ -68,7 +77,10 @@ test("AC-MFD-02, 06, 12, 15, 19, 23, AC-ITM-25 how a table is made", async ({ br
   await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page.getByRole("cell", { name: "40 pcs" })).toBeVisible();
   // its name is in the language of the person, which is Thai at first
-  await page.getByRole("row", { name: /Table leg .*40 pcs/ }).getByRole("button").click();
+  await page
+    .getByRole("row", { name: /Table leg .*40 pcs/ })
+    .getByRole("button")
+    .click();
   await expect(page.getByRole("cell", { name: "20 kg" })).toBeVisible();
   expect(await fits(page)).toBe(true);
 

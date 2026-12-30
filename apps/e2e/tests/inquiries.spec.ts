@@ -1,6 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+import {
+  createAccount,
+  fits,
+  newPage,
+  openCompany,
+  operator,
+  person,
+  test,
+  unique,
+} from "./system";
 
 async function choose(page: Page, field: string, option: string) {
   await page.getByRole("combobox", { name: field }).press("ArrowDown"); // opens the list
