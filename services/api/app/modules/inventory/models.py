@@ -1,7 +1,7 @@
 """Locations, lots, write-offs and the stock ledger (FR-INV)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -163,3 +163,29 @@ class StockMove(TenantMixin, Base):
     document_id: Mapped[uuid.UUID | None]
     actor_kind: Mapped[str] = mapped_column(Text)
     actor_name: Mapped[str | None] = mapped_column(Text)
+
+
+class Booking(TenantMixin, Base):
+    """Goods of a lot that are kept for a line of an order; without a lot: what it still waits
+    for (BR-INV-007, 010). A line has one row for each lot, and one gap."""
+
+    __tablename__ = "booking"
+    __table_args__ = (
+        _part_of("item_id", "item"),
+        _part_of("lot_id", "lot"),
+        UniqueConstraint("tenant_id", "line_id", "lot_id", postgresql_nulls_not_distinct=True),
+        Index("ix_booking_item_id", "tenant_id", "item_id"),
+        Index("ix_booking_lot_id", "tenant_id", "lot_id"),
+        Index("ix_booking_order_id", "tenant_id", "order_id"),
+        CheckConstraint("quantity > 0", name="quantity"),
+    )
+    needs_record = False  # the order tells what has changed for it
+
+    item_id: Mapped[uuid.UUID]
+    lot_id: Mapped[uuid.UUID | None]
+    # Of a later module, so without foreign keys; `crm` releases them with the lines.
+    order_id: Mapped[uuid.UUID]
+    line_id: Mapped[uuid.UUID]
+    needed_on: Mapped[date | None]  # A-03
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)

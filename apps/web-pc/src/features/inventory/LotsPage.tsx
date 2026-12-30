@@ -67,6 +67,11 @@ function useColumns(ofOneItem = false): NonNullable<TableProps<LotRow>["columns"
       sorter: !ofOneItem,
       render: (_, lot) => `${decimal(lot.remaining)} ${lot.unit_name}`,
     },
+    {
+      title: t("lot.free"),
+      align: "right",
+      render: (_, lot) => decimal(lot.free),
+    },
     ...(can("costs:read")
       ? [
           {
@@ -194,6 +199,11 @@ export function StockOfItem(props: {
           {t("stock")}
           {level.data !== undefined && `: ${decimal(onHand)} ${item.unit_name}`}
         </Typography.Title>
+        {level.data?.available != null && level.data.available !== onHand && (
+          <span>
+            {t("stock.available")}: {decimal(level.data.available)} {item.unit_name}
+          </span>
+        )}
         {usable && (
           <Space wrap>
             {can("stock:update") && <Button onClick={() => open("count")}>{t("count")}</Button>}

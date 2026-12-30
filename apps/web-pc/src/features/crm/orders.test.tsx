@@ -12,11 +12,17 @@ const LINE: OrderLine = {
   ...{ item_name: "Table", item_state: "active", item_source: "made", unit_id: "pcs" },
   ...{ unit_name: "pcs", quantity: "5", discount: "0", deliver_on: null, price: "70" },
   ...{ amount: "350", bom_id: null, bom_code: null, bom_revision: null, bom_is_current: true },
+  ...{ goods: "not_booked", booked: "0", missing: "0", bookings: [] },
 };
 const MOULD: OrderLine = {
   ...LINE,
   ...{ id: "line-2", description: "Mould", item_id: null, item_code: null, item_name: null },
   ...{ item_state: null, item_source: null, quantity: "1", price: "500", amount: "500" },
+  goods: null,
+};
+const KEPT = {
+  ...{ goods: "missing" as const, booked: "3", missing: "2" },
+  bookings: [{ id: "b", lot_id: "lot", lot_code: "L00001", location_code: "MAIN", quantity: "3" }],
 };
 const ORDER: Order = {
   ...{ id: "o", code: "CO00001", customer_id: "world", customer_code: "CU00001" },
@@ -63,7 +69,8 @@ function setUp(
   const backend = new Backend({
     "GET /customer-orders": ({ query }) => {
       asked.push(Object.fromEntries(query));
-      return pageOf((options.listed ?? [{}]).map((one) => ({ ...order, gross: "909.5", ...one })));
+      const row = { ...order, gross: "909.5", stocked_lines: 2, ready_lines: 1 };
+      return pageOf((options.listed ?? [{}]).map((one) => ({ ...row, ...one })));
     },
     "GET /customer-orders/o": () => order,
     "POST /customer-orders": note("create"),
@@ -78,6 +85,24 @@ function setUp(
     }),
     "POST /customer-orders/o/reopen": note("reopen", { status: "draft" }),
     "POST /customer-orders/o/cancel": note("cancel", { status: "canceled" }),
+    "POST /customer-orders/o/book": note("book", {
+      lines: [{ ...LINE, ...KEPT }, MOULD],
+    }),
+    "POST /customer-orders/o/bookings": note("choose", {
+      status: "ready",
+      lines: [{ ...LINE, ...KEPT, goods: "ready", booked: "5", missing: "0" }, MOULD],
+    }),
+    "POST /customer-orders/o/release": note("release", { status: "confirmed", lines: [LINE] }),
+    "GET /lots": () =>
+      pageOf(
+        [
+          ["lot-1", "L00001", "0"],
+          ["lot-2", "L00002", "1.5"],
+          ["lot-3", "L00003", "80"],
+        ].map(([id, code, free]) => ({
+          ...{ id, code, free, location_code: "MAIN", received_at: "2026-12-20T02:00:00Z" },
+        })),
+      ),
     "POST /customer-orders/o/restore": note("restore", { deleted: false }),
     "POST /customer-orders/o/current-boms": note("boms", {
       lines: [{ ...LINE, ...WITH_BOM, bom_revision: 2, bom_is_current: true }],
@@ -197,6 +222,51 @@ it("AC-SAL-22 AC-SAL-35 AC-SAL-25 confirmed, with the BOMs of then or of now, an
   expect(sent.map(([name]) => name)).toEqual(["confirm", "boms", "cancel"]);
 });
 
+it("AC-SAL-02 AC-SAL-03 goods are booked, and what is typed meanwhile stays", async () => {
+  const { sent } = setUp("/customer-orders/o", { order: { status: "confirmed" } });
+  await type(await screen.findByLabelText("Purchase order of the customer"), "PO-55");
+  const goods = within(await screen.findByRole("region", { name: "Goods" }));
+  expect(goods.queryByRole("row", { name: /Mould/ })).toBeNull();
+  await press("Book goods");
+  const row = await goods.findByRole("row", { name: /L00001/ });
+  expect(row).toHaveTextContent("5 pcs3 from L00001 (MAIN)×2Missing");
+  expect(screen.getByLabelText("Purchase order of the customer")).toHaveValue("PO-55");
+  await press("Choose lot: Table");
+  const form = await dialog();
+  await userEvent.click(await form.findByRole("combobox", { name: "Lot" }));
+  expect(screen.queryByTitle(/^L00001/)).toBeNull(); // nothing of it is free
+  await userEvent.click(await screen.findByTitle(/^L00002/));
+  expect(form.getByLabelText("Quantity")).toHaveValue("1.5");
+  await userEvent.click(form.getByRole("combobox", { name: "Lot" }));
+  await userEvent.click(await screen.findByTitle(/^L00003/));
+  expect(form.getByLabelText("Quantity")).toHaveValue("2");
+  await userEvent.click(form.getByRole("button", { name: "Book" }));
+  expect(await screen.findByText("Ready to ship")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Book goods" })).toBeNull();
+  await press("Release this: L00001");
+  await waitFor(() => expect(sent).toHaveLength(3));
+  expect(sent.map(([name, body]) => [name, body])).toEqual([
+    ["book", { line_id: null }],
+    ["choose", { line_id: "line-1", lot_id: "lot-3", quantity: "2" }],
+    ["release", { booking_id: "b" }],
+  ]);
+});
+
+const READ = ["customer_orders:read", "stock:read"];
+const WAITING = { status: "confirmed" as const, lines: [{ ...LINE, ...KEPT }] };
+
+it("AC-INV-45 the warehouse books without seeing prices", async () => {
+  setUp("/customer-orders/o", { permissions: [...READ, "stock:update"], order: WAITING });
+  expect(await screen.findByRole("button", { name: "Book goods" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Release: Table" })).toBeInTheDocument();
+});
+
+it("AC-INV-45 who only looks cannot book", async () => {
+  setUp("/customer-orders/o", { permissions: READ, order: WAITING });
+  expect(await screen.findByRole("region", { name: "Goods" })).toHaveTextContent("Missing");
+  expect(screen.queryByRole("button", { name: /Book|Release/ })).toBeNull();
+});
+
 it("AC-SAL-24 says which items are drafts", async () => {
   const { backend } = setUp("/customer-orders/o");
   backend.handlers["POST /customer-orders/o/confirm"] = () =>
@@ -252,6 +322,7 @@ it("AC-SAL-28 the list marks what is overdue", async () => {
   const row = await screen.findByRole("row", { name: /CO00001/ });
   expect(row).toHaveTextContent("Overdue");
   expect(row).toHaveTextContent("909.50 THB");
+  expect(row).toHaveTextContent("1 of 2 ready");
   expect(screen.getByRole("row", { name: /CO00002/ })).not.toHaveTextContent("Overdue");
   expect(asked[0]).toEqual({ page: "1", status: "confirmed" });
 });

@@ -109,7 +109,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     items.ask_before_deleting("recipes", recipes.users_of_item)
     items.ask_before_deleting("purchasing", purchasing.users_of_item)
     items.ask_before_deleting("inventory", inventory.lots_of_item)
-    items.ask_before_not_stocking(inventory.lots_of_item)
+    items.ask_before_not_stocking(inventory.goods_of_item)
+    inventory.bookings.work_for(crm.follow_goods, crm.names_of_orders)
     inventory.estimate_with(costing.usual_cost)
     for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)

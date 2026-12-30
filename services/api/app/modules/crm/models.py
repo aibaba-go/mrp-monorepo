@@ -357,7 +357,7 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
         Index("ix_customer_order_quotation_id", "tenant_id", "quotation_id"),
         Index("ix_customer_order_manager_id", "tenant_id", "manager_id"),
         Index("ix_customer_order_deliver_on", "tenant_id", "deliver_on"),
-        CheckConstraint("status IN ('draft', 'confirmed', 'canceled')", name="status"),
+        CheckConstraint("status IN ('draft', 'confirmed', 'ready', 'canceled')", name="status"),
         CheckConstraint("(quotation_id IS NULL) = (quotation_number IS NULL)", name="quotation"),
         CheckConstraint("language IN ('th', 'en')", name="language"),
         CheckConstraint("tax_rate BETWEEN 0 AND 100", name="tax_rate"),

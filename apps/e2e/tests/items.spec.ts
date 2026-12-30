@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
 
 async function choose(page: Page, field: string, option: string) {
+  // the list before is still closing: it would take the click, or move this one
+  await expect(page.locator(".ant-select-dropdown:visible")).toHaveCount(0);
   await page.getByRole("combobox", { name: field }).press("ArrowDown"); // opens the list
   await page.locator(".ant-select-item-option").filter({ hasText: option }).click();
 }
@@ -98,6 +100,8 @@ test("AC-ITM-02, 09, 14, 16, 19 a new company builds up its items", async ({ bro
   await menu(page, "Action log");
   await expect(page.getByRole("row", { name: /Numbers: Items/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Restored Item: A00001 Table top/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Wooden table .*Selling price: changed/ })).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: /Wooden table .*Selling price: changed/ }),
+  ).toBeVisible();
   await expect(page.getByText("1234567890")).toHaveCount(0);
 });

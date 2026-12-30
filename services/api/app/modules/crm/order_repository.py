@@ -1,11 +1,12 @@
 """SQL of customer orders."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Date, Row, delete, func, insert, literal, select
+from sqlalchemy import ColumnElement, Date, Row, delete, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -162,6 +163,45 @@ async def quoted_boms(
     )
     rows = (await db.execute(statement)).all()
     return {item: (bom, revision) for item, bom, revision in rows if item and bom and revision}
+
+
+async def set_status(db: AsyncSession, order_id: uuid.UUID, status: str) -> None:
+    """Without another version: somebody who edits the order meanwhile has no conflict."""
+    statement = update(CustomerOrder).where(CustomerOrder.id == order_id).values(status=status)
+    await db.execute(statement.execution_options(synchronize_session=False))
+
+
+async def codes(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    found = select(CustomerOrder.id, CustomerOrder.code).where(CustomerOrder.id.in_(ids))
+    return {order_id: code for order_id, code in (await db.execute(found)).all()}
+
+
+async def goods_of_orders(
+    db: AsyncSession, order_ids: Collection[uuid.UUID]
+) -> Sequence[Row[uuid.UUID, uuid.UUID, Decimal]]:
+    """(order, line, quantity) of each line with an item that is kept in stock."""
+    statement = (
+        select(CustomerOrderLine.order_id, CustomerOrderLine.id, CustomerOrderLine.quantity)
+        .join(
+            Item,
+            (Item.tenant_id == CustomerOrderLine.tenant_id)
+            & (Item.id == CustomerOrderLine.item_id),
+        )
+        .where(CustomerOrderLine.order_id.in_(order_ids), Item.is_stocked)
+    )
+    return (await db.execute(statement)).all()
+
+
+async def lock(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> Sequence[CustomerOrder]:
+    """In one order for everybody."""
+    statement = (
+        select(CustomerOrder)
+        .where(CustomerOrder.id.in_(order_ids))
+        .order_by(CustomerOrder.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (await db.execute(statement)).scalars().all()
 
 
 def touch(order: CustomerOrder) -> None:

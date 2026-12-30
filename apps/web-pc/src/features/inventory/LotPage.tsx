@@ -2,6 +2,7 @@ import { call, type components } from "@mrp/api-client";
 import {
   ConfirmDialog,
   DecimalField,
+  ErrorAlert,
   Loading,
   PageHeader,
   QueryView,
@@ -10,9 +11,10 @@ import {
   useDecimal,
   useDialog,
   useSend,
+  useSubmit,
 } from "@mrp/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Descriptions, Form, Input, Space, Typography } from "antd";
+import { Button, Descriptions, Form, Input, Space, Table, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -64,6 +66,7 @@ function LotDetails({ lot }: { lot: Lot }) {
     ],
     [t("location"), lot.location_code],
     [t("lot.remaining"), amount(lot.remaining)],
+    [t("lot.free"), amount(lot.free)],
     [t("lot.quantity"), amount(lot.quantity)],
     ...(lot.unit_cost != null && lot.value != null
       ? [
@@ -102,7 +105,7 @@ function LotDetails({ lot }: { lot: Lot }) {
               {can("stock:update") && (
                 <Button onClick={() => open("correct")}>{t("lot.correct")}</Button>
               )}
-              {can("stock:delete") && !lot.split_from_id && lot.remaining === lot.quantity && (
+              {can("stock:delete") && !lot.split_from_id && lot.free === lot.quantity && (
                 <Button danger onClick={() => open("cancel")}>
                   {t("lot.cancel")}
                 </Button>
@@ -115,6 +118,7 @@ function LotDetails({ lot }: { lot: Lot }) {
         column={{ xs: 1, md: 2 }}
         items={fields.map(([label, children], n) => ({ key: n, label, children }))}
       />
+      {lot.booked !== "0" && <BookingsOfLot lot={lot} />}
       <section className="stock-section" aria-label={t("moves")}>
         <Typography.Title level={2}>{t("moves")}</Typography.Title>
         <MoveList lotId={lot.id} />
@@ -143,6 +147,76 @@ function LotDetails({ lot }: { lot: Lot }) {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+/** For whom its goods are kept. */
+function BookingsOfLot({ lot }: { lot: Lot }) {
+  const t = useT();
+  const { api, can, key, path } = useCompany();
+  const decimal = useDecimal();
+  const send = useSend(key(STOCK));
+  const release = useSubmit((order_id: string, booking_id: string) => {
+    const params = { path: { order_id } };
+    return send(
+      api.POST("/api/v1/customer-orders/{order_id}/release", { params, body: { booking_id } }),
+    );
+  });
+  const query = useQuery({
+    queryKey: key(STOCK, "lot", lot.id, "bookings"),
+    queryFn: () =>
+      call(api.GET("/api/v1/lots/{lot_id}/bookings", { params: { path: { lot_id: lot.id } } })),
+  });
+  const orders = can("customer_orders:read");
+  return (
+    <section className="stock-section" aria-label={t("stock.booked")}>
+      <Typography.Title level={2}>{t("stock.booked")}</Typography.Title>
+      <ErrorAlert error={release.error} />
+      <QueryView query={query}>
+        {(bookings) => (
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            dataSource={bookings}
+            columns={[
+              {
+                title: t("order"),
+                render: (_, { order_id, order_code }) =>
+                  orders ? (
+                    <Link to={path(`/customer-orders/${order_id}`)}>{order_code}</Link>
+                  ) : (
+                    order_code
+                  ),
+              },
+              {
+                title: t("stock.quantity"),
+                align: "right",
+                render: (_, one) => `${decimal(one.quantity)} ${lot.unit_name}`,
+              },
+              { title: t("order.deliverOn"), render: (_, one) => one.needed_on ?? "–" },
+              ...(orders && (can("stock:update") || can("customer_orders:update"))
+                ? [
+                    {
+                      title: t("actions"),
+                      render: (_: unknown, one: (typeof bookings)[number]) => (
+                        <Button
+                          size="small"
+                          disabled={release.pending}
+                          aria-label={`${t("order.release")}: ${one.order_code}`}
+                          onClick={() => void release.run(one.order_id, one.id)}
+                        >
+                          {t("order.release")}
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+      </QueryView>
+    </section>
   );
 }
 

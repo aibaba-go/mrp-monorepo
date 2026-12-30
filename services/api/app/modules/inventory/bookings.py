@@ -1,0 +1,303 @@
+"""Goods that are kept for somebody, and what somebody waits for (FR-INV-04, 05).
+
+A booking with a lot keeps goods of it; one without a lot is a gap. Whoever calls anything here
+that writes holds the locks of the items (`service.lock_items`), so nothing else changes their
+lots or bookings meanwhile.
+"""
+
+import uuid
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import ColumnElement, delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import utcnow
+from app.core.errors import AppError, wrong
+from app.core.fields import plain
+from app.modules.inventory.models import REMAINING, Booking, Location, Lot
+
+# Who needs goods is known by later modules, which `main.py` introduces (DES-001 §3.2).
+type Follow = Callable[[AsyncSession, Collection[uuid.UUID]], Awaitable[None]]
+type Names = Callable[[AsyncSession, Collection[uuid.UUID]], Awaitable[dict[uuid.UUID, str]]]
+_follow: list[Follow] = []
+_names: list[Names] = []
+
+
+def work_for(follow: Follow, names: Names) -> None:
+    """`follow` is told whose goods have changed, `names` tells the numbers of the orders."""
+    _follow[:], _names[:] = [follow], [names]
+
+
+async def tell(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> None:
+    for follow in _follow:
+        if order_ids:
+            await follow(db, order_ids)
+
+
+async def names_of(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return await _names[0](db, order_ids) if _names and order_ids else {}
+
+
+@dataclass(frozen=True)
+class Need:
+    order_id: uuid.UUID
+    line_id: uuid.UUID
+    item_id: uuid.UUID
+    needed_on: date | None
+
+
+@dataclass(frozen=True)
+class Kept:
+    booking: Booking
+    lot_code: str
+    location_code: str
+
+
+@dataclass(frozen=True)
+class Goods:
+    """Of one line of an order."""
+
+    kept: list[Kept] = field(default_factory=list)
+    missing: Decimal = Decimal(0)
+
+    @property
+    def booked(self) -> Decimal:
+        return sum((one.booking.quantity for one in self.kept), Decimal(0))
+
+
+NOTHING = Goods()
+
+
+# ---- reading
+
+# Who gets goods first (BR-INV-011, P-07).
+_URGENT = (Booking.needed_on.asc().nulls_last(), Booking.asked_at, Booking.id)
+
+
+async def _rows(db: AsyncSession, *conditions: ColumnElement[bool]) -> Sequence[Booking]:
+    statement = select(Booking).where(*conditions).order_by(*_URGENT)
+    fresh = statement.execution_options(populate_existing=True)
+    return (await db.execute(fresh)).scalars().all()
+
+
+async def of_lines(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Goods]:
+    if not line_ids:
+        return {}
+    statement = (
+        select(Booking, Lot.code, Location.code)
+        .outerjoin(Lot, (Lot.tenant_id == Booking.tenant_id) & (Lot.id == Booking.lot_id))
+        .outerjoin(
+            Location, (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id)
+        )
+        .where(Booking.line_id.in_(line_ids))
+        .order_by(Lot.received_at, Lot.id)
+        .execution_options(populate_existing=True)
+    )
+    kept: dict[uuid.UUID, list[Kept]] = {}
+    missing: dict[uuid.UUID, Decimal] = {}
+    for booking, lot_code, location_code in (await db.execute(statement)).all():
+        if booking.lot_id is None:
+            missing[booking.line_id] = booking.quantity
+        else:
+            kept.setdefault(booking.line_id, []).append(Kept(booking, lot_code, location_code))
+    return {
+        line_id: Goods(kept.get(line_id, []), missing.get(line_id, Decimal(0)))
+        for line_id in kept.keys() | missing.keys()
+    }
+
+
+async def of_lot(db: AsyncSession, lot_id: uuid.UUID) -> Sequence[Booking]:
+    return await _rows(db, Booking.lot_id == lot_id)
+
+
+async def booked_on(db: AsyncSession, lot_id: uuid.UUID) -> Decimal:
+    booked = func.coalesce(func.sum(Booking.quantity), 0)
+    return (await db.execute(select(booked).where(Booking.lot_id == lot_id))).scalar_one()
+
+
+async def on_lots(db: AsyncSession, lot_ids: Collection[uuid.UUID]) -> Sequence[Booking]:
+    """The least urgent first: those give way when goods are not there (BR-INV-016)."""
+    return list(reversed(await _rows(db, Booking.lot_id.in_(lot_ids))))
+
+
+async def waiting(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The orders with gaps for these items."""
+    gaps = (Booking.item_id.in_(item_ids), Booking.lot_id.is_(None))
+    return {one.order_id for one in await _rows(db, *gaps)}
+
+
+async def orders_for(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    """The numbers of the orders that have or want goods of an item."""
+    ids = {one.order_id for one in await _rows(db, Booking.item_id == item_id)}
+    return sorted((await names_of(db, ids)).values())
+
+
+async def _free(db: AsyncSession, item_id: uuid.UUID) -> list[tuple[uuid.UUID, Decimal]]:
+    """(lot, free quantity) in the order in which they are used (BR-INV-006)."""
+    booked = (
+        select(func.coalesce(func.sum(Booking.quantity), 0))
+        .where(Booking.tenant_id == Lot.tenant_id, Booking.lot_id == Lot.id)
+        .correlate(Lot)
+        .scalar_subquery()
+    )
+    free = REMAINING - booked
+    statement = (
+        select(Lot.id, free)
+        .where(Lot.item_id == item_id, free > 0)
+        .order_by(Lot.received_at, Lot.id)
+    )
+    return [(lot_id, left) for lot_id, left in (await db.execute(statement)).all()]
+
+
+# ---- writing
+
+
+async def _add(db: AsyncSession, need: Need, lot_id: uuid.UUID | None, quantity: Decimal) -> None:
+    """To what the line has of the lot already, or to its gap."""
+    same = Booking.lot_id.is_(None) if lot_id is None else Booking.lot_id == lot_id
+    if present := await _rows(db, Booking.line_id == need.line_id, same):
+        present[0].quantity += quantity
+    else:
+        db.add(
+            Booking(
+                item_id=need.item_id,
+                lot_id=lot_id,
+                order_id=need.order_id,
+                line_id=need.line_id,
+                needed_on=need.needed_on,
+                asked_at=utcnow(),
+                quantity=quantity,
+            )
+        )
+    await db.flush()
+
+
+async def _less(db: AsyncSession, booking: Booking, quantity: Decimal) -> None:
+    booking.quantity -= quantity
+    if booking.quantity <= 0:
+        await db.delete(booking)
+    await db.flush()
+
+
+async def _give(db: AsyncSession, need: Need, quantity: Decimal) -> Decimal:
+    """Free goods, the oldest first (BR-INV-010); what is missing then."""
+    for lot_id, free in await _free(db, need.item_id):
+        if quantity <= 0:
+            break
+        part = min(quantity, free)
+        await _add(db, need, lot_id, part)
+        quantity -= part
+    return quantity
+
+
+async def _set_gap(db: AsyncSession, need: Need, quantity: Decimal) -> None:
+    gap = await _rows(db, Booking.line_id == need.line_id, Booking.lot_id.is_(None))
+    if gap:
+        await _less(db, gap[0], gap[0].quantity - quantity)
+    elif quantity > 0:
+        await _add(db, need, None, quantity)
+
+
+async def want(db: AsyncSession, need: Need, quantity: Decimal) -> None:
+    """The line needs so many in all: keeps goods for it, and a gap for the rest."""
+    goods = (await of_lines(db, {need.line_id})).get(need.line_id, NOTHING)
+    over = goods.booked - quantity
+    for one in reversed(goods.kept):  # the newest goods go first
+        if over <= 0:
+            break
+        part = min(over, one.booking.quantity)
+        await _less(db, one.booking, part)
+        over -= part
+    rest = max(quantity - goods.booked, Decimal(0))
+    await _set_gap(db, need, await _give(db, need, rest))
+
+
+async def choose(
+    db: AsyncSession, need: Need, lot_id: uuid.UUID, quantity: Decimal, ordered: Decimal
+) -> None:
+    """So many of this lot (BR-INV-007), for a line of which `ordered` are ordered."""
+    found = select(Lot).where(Lot.id == lot_id, Lot.item_id == need.item_id)
+    lot = (await db.execute(found)).scalar_one_or_none()
+    if lot is None:
+        raise wrong("lot_id")
+    check_free(lot, await booked_on(db, lot_id), quantity)
+    goods = (await of_lines(db, {need.line_id})).get(need.line_id, NOTHING)
+    open_ = ordered - goods.booked
+    if quantity > open_:
+        details = {"open": plain(max(open_, Decimal(0)))}
+        raise AppError(409, "more_than_ordered", "error.more_than_ordered", ["quantity"], details)
+    await _add(db, need, lot_id, quantity)
+    await _set_gap(db, need, min(goods.missing, open_ - quantity))
+
+
+def check_free(lot: Lot, booked: Decimal, quantity: Decimal) -> None:
+    free = lot.remaining - booked
+    if quantity > free and booked and quantity <= lot.remaining:
+        raise AppError(409, "not_free", "error.not_free", ["quantity"], {"free": plain(free)})
+    if quantity > free:
+        details = {"left": plain(free)}
+        raise AppError(409, "insufficient_stock", "error.insufficient_stock", ["quantity"], details)
+
+
+async def release(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> None:
+    if line_ids:
+        await db.execute(delete(Booking).where(Booking.line_id.in_(line_ids)))
+
+
+async def release_one(db: AsyncSession, line_id: uuid.UUID, booking_id: uuid.UUID) -> bool:
+    found = await _rows(db, Booking.id == booking_id, Booking.line_id == line_id)
+    for booking in found:
+        await _less(db, booking, booking.quantity)
+    return bool(found)
+
+
+async def needed_on(db: AsyncSession, line_id: uuid.UUID, day: date | None) -> None:
+    await db.execute(update(Booking).where(Booking.line_id == line_id).values(needed_on=day))
+
+
+async def serve(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """Gives what is free to the gaps, the most urgent first (BR-INV-011). The orders that got
+    something."""
+    await db.flush()
+    served: set[uuid.UUID] = set()
+    for item_id in sorted(item_ids):
+        for gap in await _rows(db, Booking.item_id == item_id, Booking.lot_id.is_(None)):
+            need = Need(gap.order_id, gap.line_id, item_id, gap.needed_on)
+            missing = await _give(db, need, gap.quantity)
+            if missing == gap.quantity:
+                break  # nothing is free any more
+            await _less(db, gap, gap.quantity - missing)
+            served.add(need.order_id)
+    return served
+
+
+async def give_way(db: AsyncSession, booking: Booking, quantity: Decimal) -> None:
+    """Its goods are not there: this much of it becomes a gap."""
+    need = Need(booking.order_id, booking.line_id, booking.item_id, booking.needed_on)
+    await _less(db, booking, quantity)
+    await _add(db, need, None, quantity)
+
+
+async def move_along(db: AsyncSession, lot: Lot, part: Lot, quantity: Decimal) -> None:
+    """`quantity` of what is booked on the lot has become a part of its own; the most urgent
+    bookings go along."""
+    for booking in await of_lot(db, lot.id):
+        if quantity <= 0:
+            break
+        moved = min(quantity, booking.quantity)
+        db.add(
+            Booking(
+                item_id=booking.item_id,
+                lot_id=part.id,
+                order_id=booking.order_id,
+                line_id=booking.line_id,
+                needed_on=booking.needed_on,
+                asked_at=booking.asked_at,
+                quantity=moved,
+            )
+        )
+        await _less(db, booking, moved)
+        quantity -= moved

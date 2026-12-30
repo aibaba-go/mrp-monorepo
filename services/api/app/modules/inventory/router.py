@@ -76,6 +76,8 @@ def _shown[T: schemas.LotSummary](kind: type[T], view: service.LotView, reader: 
         item_name=view.item.name,
         unit_name=view.unit_name,
         location_code=view.location.code,
+        booked=view.booked,
+        free=view.free,
     )
 
 
@@ -110,6 +112,21 @@ async def create_lot(
 @router.get("/lots/{lot_id}", operation_id="getLot", response_model_exclude_unset=True)
 async def get_lot(lot_id: uuid.UUID, reader: Reader, db: Db) -> schemas.LotDetails:
     return _shown(schemas.LotDetails, await service.get_lot(db, lot_id), reader)
+
+
+@router.get("/lots/{lot_id}/bookings", operation_id="listBookingsOfLot")
+async def list_bookings(lot_id: uuid.UUID, reader: Reader, db: Db) -> list[schemas.LotBooking]:
+    """For whom its goods are kept, the most urgent first."""
+    return [
+        schemas.LotBooking(
+            id=one.id,
+            order_id=one.order_id,
+            order_code=code,
+            quantity=one.quantity,
+            needed_on=one.needed_on,
+        )
+        for one, code in await service.bookings_of_lot(db, lot_id)
+    ]
 
 
 @router.patch("/lots/{lot_id}", operation_id="updateLot", response_model_exclude_unset=True)
@@ -233,6 +250,8 @@ async def list_stock(
 
     def row(level: reports.Level) -> schemas.StockLevel:
         seen = {"value": level.value, "average_cost": level.average_cost} if costs else {}
+        if reports.is_present(wanted):
+            seen |= {name: getattr(level, name) for name in ("booked", "missing", "available")}
         return schemas.StockLevel(
             id=level.item.id,
             code=level.item.code,

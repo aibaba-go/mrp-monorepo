@@ -23,6 +23,7 @@ import {
   type OrderLineValues,
   type OrderValues,
 } from "./orderFields";
+import { OrderGoods } from "./OrderGoods";
 import { OrderLineFields } from "./OrderLines";
 import { readCustomer, useManagers } from "./queries";
 import { QuotationTotals } from "./QuotationContent";
@@ -52,6 +53,7 @@ export function OrderEditor(props: { order: Order }) {
     // whoever does not see the prices cannot change the order either
     locked: ({ status }) => status === "canceled" || !can("prices:read"),
     list: "customer-orders",
+    dependents: ["stock"],
     saved: t("order.saved"),
     requests: {
       read: (id) =>
@@ -68,6 +70,7 @@ export function OrderEditor(props: { order: Order }) {
   const { form, changed, editable } = editor;
   const base = editor.base!;
   const { status, lines } = base;
+  const isConfirmed = status === "confirmed" || status === "ready";
   const mayRemove = can("customer_orders:delete") && can("prices:read");
 
   const move = async (action: "confirm" | "reopen" | "cancel" | "current-boms") => {
@@ -129,7 +132,7 @@ export function OrderEditor(props: { order: Order }) {
                 {t("order.confirm")}
               </Button>
             )}
-            {editable && status === "confirmed" && (
+            {editable && isConfirmed && (
               <>
                 {oldBoms && (
                   <Button {...saveFirst} onClick={() => open("boms")}>
@@ -141,7 +144,7 @@ export function OrderEditor(props: { order: Order }) {
                 </Button>
               </>
             )}
-            {mayRemove && status === "confirmed" && (
+            {mayRemove && isConfirmed && (
               <Button danger {...saveFirst} onClick={() => open("cancel")}>
                 {t("order.cancel")}
               </Button>
@@ -189,6 +192,7 @@ export function OrderEditor(props: { order: Order }) {
           <OrderContent order={base} />
         )}
       </RecordPage>
+      {isConfirmed && <OrderGoods order={base} onChanged={(order) => editor.refreshed(order)} />}
       {dialog === "confirm" && (
         <ConfirmDialog
           title={t("order.confirm.title", { name: base.code })}

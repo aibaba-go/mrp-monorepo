@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Subquery, and_, func, or_, select
+from sqlalchemy import ColumnElement, Subquery, and_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import Access
@@ -15,7 +15,14 @@ from app.core.errors import wrong
 from app.core.lists import Column, ListQuery, read_page, search_condition
 from app.domain import inventory as rules
 from app.domain import search
-from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
+from app.modules.inventory.models import (
+    REMAINING,
+    Booking,
+    Location,
+    Lot,
+    StockMove,
+    WriteOff,
+)
 from app.modules.inventory.service import may_see_costs
 from app.modules.items import service as items
 
@@ -41,6 +48,13 @@ class Level:
     unit_name: str
     on_hand: Decimal
     value: Decimal
+    booked: Decimal
+    missing: Decimal
+
+    @property
+    def available(self) -> Decimal:
+        """BR-INV-003; below zero: more is promised than there is."""
+        return self.on_hand - self.booked - self.missing
 
     @property
     def average_cost(self) -> Decimal:
@@ -64,9 +78,28 @@ class Levels:
     value: Decimal  # of all that the filters find, not only of this page
 
 
+def is_present(wanted: LevelFilter) -> bool:
+    return wanted.on is None or wanted.on == local_today()
+
+
+def _bookings(wanted: LevelFilter) -> Subquery:
+    """(item, booked, missing) at present; what is missing has no place yet."""
+    here = Booking.lot_id.is_not(None)
+    statement = select(
+        Booking.item_id,
+        func.coalesce(func.sum(Booking.quantity).filter(here), 0).label("booked"),
+        func.coalesce(func.sum(Booking.quantity).filter(~here), 0).label("missing"),
+    )
+    if wanted.location_id is not None:
+        statement = statement.join(
+            Lot, (Lot.tenant_id == Booking.tenant_id) & (Lot.id == Booking.lot_id)
+        ).where(Lot.location_id == wanted.location_id)
+    return statement.group_by(Booking.item_id).subquery()
+
+
 def _stock(wanted: LevelFilter) -> Subquery:
     """(item, on hand, value), now from the lots, for an earlier day from the ledger."""
-    if wanted.on is None or wanted.on == local_today():
+    if is_present(wanted):
         now = select(
             Lot.item_id,
             func.sum(REMAINING).label("on_hand"),
@@ -75,6 +108,7 @@ def _stock(wanted: LevelFilter) -> Subquery:
         if wanted.location_id is not None:
             now = now.where(Lot.location_id == wanted.location_id)
         return now.group_by(Lot.item_id).subquery()
+    assert wanted.on is not None  # as it is not the present
     if wanted.on > local_today():
         raise wrong("on", "in_future")
     then = select(
@@ -93,10 +127,15 @@ async def stock_levels(
     item, group, unit = items.Item, items.ItemGroup, items.Unit
     stock = _stock(wanted)
     on_hand, value = func.coalesce(stock.c.on_hand, 0), func.coalesce(stock.c.value, 0)
-    conditions: list[ColumnElement[bool]] = [on_hand != 0]
+    booked, missing = literal(0), literal(0)
+    promised = _bookings(wanted) if is_present(wanted) else None
+    if promised is not None:
+        booked = func.coalesce(promised.c.booked, 0)
+        missing = func.coalesce(promised.c.missing, 0)
+    shown = [on_hand != 0, missing != 0]
     if wanted.also_empty:
-        usable = and_(item.is_stocked, item.state == "active", item.deleted_at.is_(None))
-        conditions = [or_(on_hand != 0, usable)]
+        shown.append(and_(item.is_stocked, item.state == "active", item.deleted_at.is_(None)))
+    conditions: list[ColumnElement[bool]] = [or_(*shown)]
     if wanted.group_id is not None:
         conditions.append(item.group_id == wanted.group_id)
     if wanted.item_id is not None:
@@ -105,17 +144,20 @@ async def stock_levels(
         "code": item.code,
         "name": func.lower(item.name),
         "on_hand": on_hand,
+        "available": on_hand - booked - missing,
     }
     if may_see_costs(reader):  # the order tells about the values as well
         sortable["value"] = value
     searched = [item.code, item.name, item.barcode]
     statement = (
-        select(item, group.name, unit.name, on_hand, value)
+        select(item, group.name, unit.name, on_hand, value, booked, missing)
         .join(group, (group.tenant_id == item.tenant_id) & (group.id == item.group_id))
         .join(unit, (unit.tenant_id == item.tenant_id) & (unit.id == item.unit_id))
         .outerjoin(stock, stock.c.item_id == item.id)
         .where(*conditions)
     )
+    if promised is not None:
+        statement = statement.outerjoin(promised, promised.c.item_id == item.id)
     node = search.parse((query.q or "").replace("\0", ""))
     found = statement if node is None else statement.where(search_condition(node, searched))
     async with database.begin() as db:
