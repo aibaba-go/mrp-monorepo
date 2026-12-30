@@ -165,6 +165,28 @@ async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.
     return {item.id: item for item in await repository.hold_items(db, ids)}
 
 
+async def items_called(db: AsyncSession, text: str) -> Sequence[Item]:
+    """Those that are not deleted with this number, or else with this name; at most two."""
+    present = Item.deleted_at.is_(None)
+    by_code = await repository.items_where(db, Item.code == text, present, limit=1)
+    return by_code or await repository.items_where(
+        db, func.lower(Item.name) == text.lower(), present, limit=2
+    )
+
+
+async def items_by_text(db: AsyncSession, texts: Collection[str]) -> dict[str, list[Item]]:
+    """`items_called` for many texts at once."""
+    wanted = {text for text in texts if text}
+    names = {text.lower() for text in wanted}
+    same = Item.code.in_(wanted) | func.lower(Item.name).in_(names)
+    found = await repository.items_where(db, same, Item.deleted_at.is_(None), limit=20_000)
+    by_code = {item.code: [item] for item in found}
+    by_name: dict[str, list[Item]] = {}
+    for item in found:
+        by_name.setdefault(item.name.lower(), []).append(item)
+    return {text: by_code.get(text) or by_name.get(text.lower(), []) for text in texts}
+
+
 async def names_of_units(
     db: AsyncSession, ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, list[str]]:

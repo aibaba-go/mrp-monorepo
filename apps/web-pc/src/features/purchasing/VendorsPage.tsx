@@ -1,16 +1,10 @@
 import { call, type components } from "@mrp/api-client";
-import {
-  DataList,
-  ListFilters,
-  PageHeader,
-  SearchField,
-  StatusTag,
-  useListState,
-} from "@mrp/ui";
+import { DataList, ListFilters, PageHeader, SearchField, StatusTag, useListState } from "@mrp/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, Select, Space } from "antd";
 import { Link, useNavigate } from "react-router";
 
+import { ImportButton } from "../../components/ImportButton";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 
@@ -41,15 +35,23 @@ export function VendorsPage() {
       <PageHeader
         title={t("vendors")}
         actions={
-          can("vendors:create") && (
-            <Button type="primary" onClick={() => void navigate(path("/vendors/new"))}>
-              {t("vendor.new")}
-            </Button>
-          )
+          <Space wrap>
+            <ImportButton kind="vendors" />
+            <ImportButton kind="purchase-terms" text="import.terms.short" />
+            {can("vendors:create") && (
+              <Button type="primary" onClick={() => void navigate(path("/vendors/new"))}>
+                {t("vendor.new")}
+              </Button>
+            )}
+          </Space>
         }
       />
       <ListFilters state={state}>
-        <SearchField label={t("vendors.search")} value={filters.q} onSearch={(q) => filter({ q })} />
+        <SearchField
+          label={t("vendors.search")}
+          value={filters.q}
+          onSearch={(q) => filter({ q })}
+        />
         <Select
           allowClear
           aria-label={t("item.state")}

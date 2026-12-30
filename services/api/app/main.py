@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.config import ApiSettings, load_api_settings
-from app.core import health
+from app.core import health, importing
 from app.core.access import Access, Authenticator, Principal
 from app.core.db import create_engine, create_sessionmaker, verify_account
 from app.core.errors import register_error_handlers
@@ -19,19 +19,24 @@ from app.core.request_context import RequestIdMiddleware
 from app.integrations.email import mailer_from
 from app.modules.costing.router import router as costing_router
 from app.modules.crm import service as crm
+from app.modules.crm.importing import CUSTOMERS
 from app.modules.crm.quotation_router import router as quotations_router
 from app.modules.crm.router import router as crm_router
 from app.modules.history.router import router as history_router
 from app.modules.identity import accounts
 from app.modules.identity.router import router as identity_router
+from app.modules.imports.router import router as imports_router
 from app.modules.items import service as items
+from app.modules.items.importing import ITEMS
 from app.modules.items.router import router as items_router
 from app.modules.platform import service as platform
 from app.modules.platform.router import router as platform_router
 from app.modules.platform.visit_router import router as visit_router
 from app.modules.purchasing import service as purchasing
+from app.modules.purchasing.importing import TERMS, VENDORS
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.recipes import service as recipes
+from app.modules.recipes.importing import BOMS
 from app.modules.recipes.router import router as recipes_router
 from app.modules.settings.router import company_router, rates_router
 from app.modules.settings.router import router as settings_router
@@ -93,6 +98,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.set_up_company = items.set_up_company
     items.ask_before_deleting("recipes", recipes.users_of_item)
     items.ask_before_deleting("purchasing", purchasing.users_of_item)
+    for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS):
+        importing.register(kind)
     items.ask_before_deleting("crm", crm.users_of_item, crm.users_of_unit)
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
@@ -109,6 +116,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(purchasing_router)
     app.include_router(costing_router)
     app.include_router(crm_router)
+    app.include_router(imports_router)
     app.include_router(quotations_router)
     return app
 

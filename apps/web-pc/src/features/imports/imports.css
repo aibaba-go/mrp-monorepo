@@ -1,0 +1,78 @@
+.import-title.ant-typography {
+  margin: 16px 0 8px;
+  font-size: 18px;
+}
+
+.import-file {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.import-table {
+  max-width: 100%;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.import-table table {
+  border-collapse: collapse;
+}
+
+.import-table th,
+.import-table td {
+  min-width: 170px;
+  max-width: 280px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgb(128 128 128 / 25%);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-table th .ant-select {
+  width: 100%;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.import-table + .ant-checkbox-wrapper,
+section > .ant-alert + .ant-btn {
+  margin-bottom: 12px;
+}
+
+section > .import-table ~ .ant-btn {
+  display: block;
+  margin-top: 12px;
+}
+
+.import-progress {
+  max-width: 480px;
+  margin-top: 16px;
+}
+
+.import-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0 0 8px;
+}
+
+.import-summary dt {
+  color: rgb(128 128 128);
+}
+
+.import-summary dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.import-actions {
+  margin-bottom: 16px;
+}
+
+.import-reason {
+  overflow-wrap: anywhere;
+}

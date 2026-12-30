@@ -14,6 +14,8 @@ export interface MenuEntry {
   path: string;
   label: string;
   icon: IconName;
+  /** Other pages that belong to it. */
+  also?: string[];
   /** Heading above this and the following entries of the same group. */
   group?: string;
 }
@@ -55,9 +57,9 @@ function useCollapsed() {
 /** The entry of the page at `pathname`: the longest path that leads to it. */
 export function currentEntry(menu: MenuEntry[], pathname: string): string | undefined {
   return menu
-    .map((entry) => entry.path)
-    .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
-    .sort((a, b) => b.length - a.length)[0];
+    .flatMap(({ path, also = [] }) => [path, ...also].map((page) => ({ path, page })))
+    .filter(({ page }) => pathname === page || pathname.startsWith(`${page}/`))
+    .sort((a, b) => b.page.length - a.page.length)[0]?.path;
 }
 
 /** The frame of both applications: menu on the left, top bar, page (PG-COM-02). */

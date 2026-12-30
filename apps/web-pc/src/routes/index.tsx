@@ -51,6 +51,7 @@ const identity = {
 const items = () => import("../features/items");
 const costing = () => import("../features/costing");
 const crm = () => import("../features/crm");
+const imports = () => import("../features/imports");
 const purchasing = () => import("../features/purchasing");
 const recipes = () => import("../features/recipes");
 
@@ -71,6 +72,8 @@ const companyPages: RouteObject[] = [
   guarded("inquiries/:inquiryId", "inquiries:read", async () => (await crm()).InquiryPage),
   guarded("quotations", "quotations:read", async () => (await crm()).QuotationsPage),
   guarded("quotations/:quotationId", "quotations:read", async () => (await crm()).QuotationPage),
+  { path: "import/:kind", lazy: async () => ({ Component: (await imports()).NewImportPage }) },
+  { path: "import/:kind/:jobId", lazy: async () => ({ Component: (await imports()).ImportPage }) },
   guarded("boms", "boms:read", async () => (await recipes()).BomsPage),
   guarded("boms/new", "boms:create", async () => (await recipes()).NewBomPage),
   guarded("boms/:recipeId", "boms:read", async () => (await recipes()).BomPage),

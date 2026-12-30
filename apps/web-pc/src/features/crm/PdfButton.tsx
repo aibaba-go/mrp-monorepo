@@ -2,6 +2,7 @@ import { call } from "@mrp/api-client";
 import { ErrorAlert, useSubmit } from "@mrp/ui";
 import { Button } from "antd";
 
+import { save } from "../../components/saveFile";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 
@@ -25,13 +26,7 @@ export function PdfButton(props: {
       return answer;
     });
     const file = (await call(request)) as Blob;
-    const address = URL.createObjectURL(file);
-    const link = document.createElement("a");
-    link.href = address;
-    link.download = name;
-    link.click();
-    // not at once: some browsers read it only after a moment
-    setTimeout(() => URL.revokeObjectURL(address), 60_000);
+    save(file, name);
   });
   return (
     <>
