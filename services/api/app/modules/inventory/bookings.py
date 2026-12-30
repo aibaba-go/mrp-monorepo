@@ -18,6 +18,7 @@ from app.core.clock import utcnow
 from app.core.errors import AppError, wrong
 from app.core.fields import plain
 from app.modules.inventory.models import LEFT, USED_FIRST, Booking, Location, Lot
+from app.modules.items.service import Item, Unit
 
 # Who needs goods is known by later modules, which `main.py` introduces (DES-001 §3.2).
 type Follow = Callable[[AsyncSession, Collection[uuid.UUID]], Awaitable[None]]
@@ -140,6 +141,28 @@ async def waiting(db: AsyncSession, item_ids: Collection[uuid.UUID]) -> set[uuid
     """The orders with gaps for these items."""
     gaps = (Booking.item_id.in_(item_ids), Booking.lot_id.is_(None))
     return {one.order_id for one in await _rows(db, *gaps)}
+
+
+async def gaps(
+    db: AsyncSession, item_ids: Collection[uuid.UUID] | None = None
+) -> list[tuple[Booking, Item, str]]:
+    """What orders wait for, with the item and its unit; the most urgent first. Of all items, or
+    of some."""
+    statement = (
+        select(Booking, Item, Unit.name)
+        .join(Item, (Item.tenant_id == Booking.tenant_id) & (Item.id == Booking.item_id))
+        .join(Unit, (Unit.tenant_id == Item.tenant_id) & (Unit.id == Item.unit_id))
+        .where(Booking.lot_id.is_(None))
+        .order_by(*_URGENT)
+        .execution_options(populate_existing=True)
+    )
+    if item_ids is not None:
+        statement = statement.where(Booking.item_id.in_(item_ids))
+    return [(gap, item, unit) for gap, item, unit in (await db.execute(statement)).all()]
+
+
+async def items_of_gaps(db: AsyncSession, ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    return {one.item_id for one in await _rows(db, Booking.id.in_(ids))}
 
 
 async def orders_for(db: AsyncSession, item_id: uuid.UUID) -> list[str]:

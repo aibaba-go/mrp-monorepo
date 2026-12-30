@@ -21,3 +21,11 @@
   justify-content: space-between;
   gap: 4px 24px;
 }
+
+.requirement-vendor {
+  min-width: 160px;
+}
+
+.requirement-quantity {
+  width: 130px;
+}

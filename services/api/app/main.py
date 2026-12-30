@@ -40,6 +40,7 @@ from app.modules.platform.visit_router import router as visit_router
 from app.modules.purchasing import service as purchasing
 from app.modules.purchasing.importing import TERMS, VENDORS
 from app.modules.purchasing.order_router import router as purchase_orders_router
+from app.modules.purchasing.requirements_router import router as requirements_router
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.recipes import service as recipes
 from app.modules.recipes.importing import BOMS
@@ -133,6 +134,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(recipes_router)
     app.include_router(purchasing_router)
     app.include_router(purchase_orders_router)
+    app.include_router(requirements_router)
     app.include_router(costing_router)
     app.include_router(inventory_router)
     app.include_router(crm_router)

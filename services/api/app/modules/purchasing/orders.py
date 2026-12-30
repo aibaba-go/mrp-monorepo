@@ -33,7 +33,7 @@ from app.modules.items import service as items
 from app.modules.items.service import Item
 from app.modules.purchasing import order_repository as own
 from app.modules.purchasing import repository
-from app.modules.purchasing.models import PurchaseOrder, PurchaseOrderLine, Vendor
+from app.modules.purchasing.models import PurchaseOrder, PurchaseOrderLine, PurchaseTerm, Vendor
 from app.modules.settings import service as settings
 
 type Database = async_sessionmaker[AsyncSession]
@@ -313,8 +313,13 @@ async def propose(
         if row is None:
             raise wrong("vendor_id")
         found = await repository.terms_of_item(db, item_id)
+    return proposal_of(row, [t for t, _, _, vendor in found if vendor.id == vendor_id], needed)
+
+
+def proposal_of(row: Vendor, own_terms: Sequence[PurchaseTerm], needed: Decimal | None) -> Proposal:
+    """`own_terms`: of this vendor for one item."""
     terms = sorted(
-        (term for term, _, _, vendor in found if vendor.id == vendor_id),
+        own_terms,
         key=lambda t: purchasing.rank(t.priority, t.price, t.conversion, Decimal(1), t.id),
     )
     least = needed or Decimal(0)
@@ -508,6 +513,46 @@ async def _check_manager(
         raise wrong("manager_id")
 
 
+async def hold_vendor(db: AsyncSession, vendor_id: uuid.UUID) -> Vendor:
+    """Nobody deletes it until the end of the transaction."""
+    vendor = await repository.vendor_by_id(db, vendor_id, lock=True)
+    if vendor is None:
+        raise wrong("vendor_id")
+    if vendor.deleted_at is not None:
+        raise uses_deleted([f"{vendor.code} {vendor.name}"])
+    return vendor
+
+
+async def begin(
+    db: AsyncSession,
+    code: str,
+    vendor: Vendor,
+    manager_id: uuid.UUID | None,
+    lines: Sequence[Line],
+) -> OrderView:
+    """A new order with what the vendor says; the vendor and the items of the lines are held."""
+    defaults = await settings.company_settings(db)
+    order = PurchaseOrder(
+        code=code,
+        vendor_id=vendor.id,
+        status="new",
+        manager_id=manager_id,
+        currency=vendor.currency,
+        exchange_rate=(await settings.rates(db)).get(vendor.currency),
+        tax_rate=defaults.tax_rate if vendor.country == "TH" else Decimal(0),
+        discount=Decimal(0),
+        fees=Decimal(0),
+    )
+    db.add(order)
+    await db.flush()
+    await own.save_lines(db, order.id, lines)
+    view = await _summed(db, order.id)
+    content = {k: (None, v) for k, v in _in_words(view).items() if v is not None}
+    label = _label(order, vendor)
+    await record(db, "create", "purchase_order", order.id, label, _hidden(content))
+    return view
+
+
 async def create(
     database: Database, sent: Submission, vendor_id: uuid.UUID, manager_id: uuid.UUID | None
 ) -> OrderView:
@@ -517,33 +562,12 @@ async def create(
         async with database.begin() as db:
             if (earlier := await earlier_result(db, sent)) is not None:
                 return await _view(db, earlier)
-            vendor = await repository.vendor_by_id(db, vendor_id, lock=True)
-            if vendor is None:
-                raise wrong("vendor_id")
-            if vendor.deleted_at is not None:
-                raise uses_deleted([f"{vendor.code} {vendor.name}"])
-            defaults = await settings.company_settings(db)
-            order = PurchaseOrder(
-                code=code,
-                vendor_id=vendor.id,
-                status="new",
-                manager_id=manager_id,
-                currency=vendor.currency,
-                exchange_rate=(await settings.rates(db)).get(vendor.currency),
-                tax_rate=defaults.tax_rate if vendor.country == "TH" else Decimal(0),
-                discount=Decimal(0),
-                fees=Decimal(0),
-            )
-            db.add(order)
-            await db.flush()
-            await remember(db, sent, order.id)
-            view = await _view(db, order.id)
-            content = {k: (None, v) for k, v in _in_words(view).items() if v is not None}
-            label = _label(order, vendor)
-            await record(db, "create", "purchase_order", order.id, label, _hidden(content))
+            vendor = await hold_vendor(db, vendor_id)
+            view = await begin(db, code, vendor, manager_id, [])
+            await remember(db, sent, view.order.id)
             return view
     except IntegrityError as error:
-        raise _refusal(error) from None
+        raise refusal(error) from None
 
 
 async def update(
@@ -593,7 +617,7 @@ async def update(
                 await expected.settle(db, used | _items_of(view), losers)
             return await _saved(db, view, before)
     except IntegrityError as error:
-        raise _refusal(error) from None
+        raise refusal(error) from None
 
 
 async def place(database: Database, order_id: uuid.UUID, version: int) -> OrderView:
@@ -611,7 +635,7 @@ async def place(database: Database, order_id: uuid.UUID, version: int) -> OrderV
             await expected.settle(db, _items_of(view), ())
             return await _saved(db, view, before)
     except IntegrityError as error:
-        raise _refusal(error) from None
+        raise refusal(error) from None
 
 
 async def _forget_all(db: AsyncSession, view: OrderView) -> None:
@@ -704,7 +728,7 @@ async def receive(
     try:
         return await _receive(database, order_id, version, arrivals, received_on)
     except IntegrityError as error:
-        raise _refusal(error) from None
+        raise refusal(error) from None
 
 
 async def _receive(
@@ -825,7 +849,7 @@ async def close_line(
         return await _saved(db, view, before)
 
 
-def _refusal(error: IntegrityError) -> Exception:
+def refusal(error: IntegrityError) -> Exception:
     match broken_constraint(error):
         case "uq_purchase_order_tenant_id_code":
             return AppError(409, "number_taken", "error.number_taken", ["code"])

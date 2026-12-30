@@ -1965,6 +1965,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requirements */
+        get: operations["listRequirements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order
+         * @description One new purchase order for each vendor; none, when one of the rows has changed.
+         */
+        post: operations["orderRequirements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -4224,6 +4261,16 @@ export interface components {
              */
             value?: string | null;
         };
+        /** MadePurchaseOrder */
+        MadePurchaseOrder: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** Manager */
         Manager: {
             /**
@@ -6408,6 +6455,68 @@ export interface components {
         };
         /** @enum {string} */
         RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "customer_order" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_order" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
+        /** ReorderRow */
+        ReorderRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * In Orders
+             * @description Of it in purchase orders that were not sent yet
+             * @example 12.5
+             */
+            in_orders: string;
+            /**
+             * Is Made
+             * @description It is not bought, so it cannot be ordered here
+             */
+            is_made: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Missing
+             * @description What orders wait for
+             * @example 12.5
+             */
+            missing: string;
+            /**
+             * Offers
+             * @description The best vendor first
+             */
+            offers: components["schemas"]["RequirementOffer"][];
+            /**
+             * Projected
+             * @example -12.5
+             */
+            projected: string;
+            /**
+             * Reorder Point
+             * @example 12.5
+             */
+            reorder_point: string;
+            /**
+             * Seen
+             * @description Of the item in all of those; send it back when ordering
+             * @example 12.5
+             */
+            seen: string;
+            /**
+             * Suggested
+             * @example 12.5
+             */
+            suggested: string;
+            /** Unit Name */
+            unit_name: string;
+        };
         /** Replaced */
         Replaced: {
             /**
@@ -6415,6 +6524,164 @@ export interface components {
              * @description How many BOMs had the part
              */
             boms: number;
+        };
+        /** RequirementLists */
+        RequirementLists: {
+            /**
+             * More
+             * @description There are more than these
+             */
+            more: boolean;
+            /** Reorders */
+            reorders: components["schemas"]["ReorderRow"][];
+            /**
+             * Requirements
+             * @description The most urgent first
+             */
+            requirements: components["schemas"]["RequirementRow"][];
+        };
+        /**
+         * RequirementOffer
+         * @description What a vendor asks for the item.
+         */
+        RequirementOffer: {
+            /**
+             * Conversion
+             * @example 12.5
+             */
+            conversion: string;
+            /** Currency */
+            currency?: ("THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD") | null;
+            /** Lead Time Days */
+            lead_time_days: number | null;
+            /**
+             * Price
+             * @description Only for those who may see costs
+             */
+            price?: string | null;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Unit */
+            vendor_unit: string | null;
+        };
+        /** RequirementRow */
+        RequirementRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * In Orders
+             * @description Of it in purchase orders that were not sent yet
+             * @example 12.5
+             */
+            in_orders: string;
+            /** Is Late */
+            is_late: boolean;
+            /**
+             * Is Made
+             * @description It is not bought, so it cannot be ordered here
+             */
+            is_made: boolean;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Missing
+             * @description What orders wait for
+             * @example 12.5
+             */
+            missing: string;
+            /**
+             * Needed On
+             * Format: date
+             */
+            needed_on: string;
+            /**
+             * Offers
+             * @description The best vendor first
+             */
+            offers: components["schemas"]["RequirementOffer"][];
+            /**
+             * Order By
+             * Format: date
+             * @description The last day on which it comes in time
+             */
+            order_by: string;
+            /** Order Code */
+            order_code: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Seen
+             * @description Of the item in all of those; send it back when ordering
+             * @example 12.5
+             */
+            seen: string;
+            /**
+             * Suggested
+             * @example 12.5
+             */
+            suggested: string;
+            /** Unit Name */
+            unit_name: string;
+        };
+        /** RequirementToOrder */
+        RequirementToOrder: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Reorder
+             * @description Of the reorder list
+             * @default false
+             */
+            is_reorder: boolean;
+            /**
+             * Quantity
+             * @description In the unit of the item
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Seen
+             * @description As the list has shown it; refused when it has changed
+             * @example 12.5
+             */
+            seen: string;
+            /**
+             * Suggested
+             * @description The same
+             * @example 12.5
+             */
+            suggested: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RequirementsToOrder */
+        RequirementsToOrder: {
+            /** Lines */
+            lines: components["schemas"]["RequirementToOrder"][];
         };
         /** ResetLink */
         ResetLink: {
@@ -12203,6 +12470,75 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRequirements: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementLists"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    orderRequirements: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementsToOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadePurchaseOrder"][];
                 };
             };
             /** @description Validation Error */

@@ -77,6 +77,13 @@ export function useMenu(): MenuEntry[] {
         needs: `${resource}:read`,
       })),
     {
+      path: path("/requirements"),
+      label: t("requirements"),
+      icon: "need",
+      group: t("purchasing"),
+      needs: "purchase_orders:read",
+    },
+    {
       path: path("/purchase-orders"),
       label: t("purchases"),
       icon: "purchase",

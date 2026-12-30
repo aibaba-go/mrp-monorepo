@@ -3,9 +3,10 @@
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Date, Row, delete, exists, func, insert, literal, select
+from sqlalchemy import ColumnElement, Date, Row, and_, delete, exists, func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -154,6 +155,29 @@ async def save_lines(
     ]
     if new:
         await db.execute(insert(PurchaseOrderLine), new)
+
+
+async def orders_by_id(db: AsyncSession, ids: Collection[uuid.UUID]) -> list[PurchaseOrder]:
+    found = select(PurchaseOrder).where(PurchaseOrder.id.in_(ids)).order_by(PurchaseOrder.code)
+    return list((await db.execute(found)).scalars())
+
+
+async def in_new_orders(
+    db: AsyncSession, item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, Decimal]:
+    """By item, in stock units: what is in orders that were not sent yet."""
+    line = PurchaseOrderLine
+    statement = (
+        select(line.item_id, func.sum(func.round(line.quantity * line.conversion, 4)))
+        .join(PurchaseOrder, and_(*_LINE_OF))
+        .where(
+            line.item_id.in_(item_ids),
+            PurchaseOrder.status == "new",
+            PurchaseOrder.deleted_at.is_(None),
+        )
+        .group_by(line.item_id)
+    )
+    return {item_id: total for item_id, total in (await db.execute(statement)).all() if item_id}
 
 
 def touch(order: PurchaseOrder) -> None:

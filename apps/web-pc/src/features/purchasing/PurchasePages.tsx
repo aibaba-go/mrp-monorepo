@@ -26,6 +26,7 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { PURCHASE_STATUSES, type PurchaseInList } from "./orderFields";
 import { PurchaseEditor, PurchaseStatusTag } from "./PurchaseEditor";
+import { useFindVendors } from "./useFindVendors";
 import { usePurchaseManagers } from "./usePurchaseManagers";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -56,14 +57,6 @@ function useBegin(close?: () => void) {
     void queryClient.invalidateQueries({ queryKey: key("purchase-orders", "list") });
     close?.();
     setMade(id);
-  };
-}
-
-function useFindVendors() {
-  const { api } = useCompany();
-  return async (q?: string) => {
-    const query = { q, sort: "name", page_size: 50 };
-    return (await call(api.GET("/api/v1/vendors", { params: { query } }))).items;
   };
 }
 

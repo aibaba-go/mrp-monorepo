@@ -5286,6 +5286,25 @@
         "title": "LotSummary",
         "type": "object"
       },
+      "MadePurchaseOrder": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "MadePurchaseOrder",
+        "type": "object"
+      },
       "Manager": {
         "properties": {
           "active": {
@@ -11320,6 +11339,113 @@
         ],
         "type": "string"
       },
+      "ReorderRow": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_orders": {
+            "description": "Of it in purchase orders that were not sent yet",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "In Orders",
+            "type": "string"
+          },
+          "is_made": {
+            "description": "It is not bought, so it cannot be ordered here",
+            "title": "Is Made",
+            "type": "boolean"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "missing": {
+            "description": "What orders wait for",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Missing",
+            "type": "string"
+          },
+          "offers": {
+            "description": "The best vendor first",
+            "items": {
+              "$ref": "#/components/schemas/RequirementOffer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "projected": {
+            "examples": [
+              "-12.5"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "title": "Projected",
+            "type": "string"
+          },
+          "reorder_point": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Reorder Point",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Of the item in all of those; send it back when ordering",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Seen",
+            "type": "string"
+          },
+          "suggested": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Suggested",
+            "type": "string"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "item_code",
+          "item_name",
+          "unit_name",
+          "is_made",
+          "missing",
+          "in_orders",
+          "seen",
+          "suggested",
+          "offers",
+          "projected",
+          "reorder_point"
+        ],
+        "title": "ReorderRow",
+        "type": "object"
+      },
       "Replaced": {
         "properties": {
           "boms": {
@@ -11332,6 +11458,321 @@
           "boms"
         ],
         "title": "Replaced",
+        "type": "object"
+      },
+      "RequirementLists": {
+        "properties": {
+          "more": {
+            "description": "There are more than these",
+            "title": "More",
+            "type": "boolean"
+          },
+          "reorders": {
+            "items": {
+              "$ref": "#/components/schemas/ReorderRow"
+            },
+            "title": "Reorders",
+            "type": "array"
+          },
+          "requirements": {
+            "description": "The most urgent first",
+            "items": {
+              "$ref": "#/components/schemas/RequirementRow"
+            },
+            "title": "Requirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "requirements",
+          "reorders",
+          "more"
+        ],
+        "title": "RequirementLists",
+        "type": "object"
+      },
+      "RequirementOffer": {
+        "description": "What a vendor asks for the item.",
+        "properties": {
+          "conversion": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Conversion",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "THB",
+                  "USD",
+                  "EUR",
+                  "CNY",
+                  "JPY",
+                  "SGD",
+                  "MYR",
+                  "HKD",
+                  "GBP",
+                  "AUD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for those who may see costs",
+            "title": "Price"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          },
+          "vendor_name": {
+            "title": "Vendor Name",
+            "type": "string"
+          },
+          "vendor_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Unit"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "vendor_name",
+          "vendor_unit",
+          "conversion",
+          "lead_time_days"
+        ],
+        "title": "RequirementOffer",
+        "type": "object"
+      },
+      "RequirementRow": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_orders": {
+            "description": "Of it in purchase orders that were not sent yet",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "In Orders",
+            "type": "string"
+          },
+          "is_late": {
+            "title": "Is Late",
+            "type": "boolean"
+          },
+          "is_made": {
+            "description": "It is not bought, so it cannot be ordered here",
+            "title": "Is Made",
+            "type": "boolean"
+          },
+          "item_code": {
+            "title": "Item Code",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "missing": {
+            "description": "What orders wait for",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Missing",
+            "type": "string"
+          },
+          "needed_on": {
+            "format": "date",
+            "title": "Needed On",
+            "type": "string"
+          },
+          "offers": {
+            "description": "The best vendor first",
+            "items": {
+              "$ref": "#/components/schemas/RequirementOffer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "order_by": {
+            "description": "The last day on which it comes in time",
+            "format": "date",
+            "title": "Order By",
+            "type": "string"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Of the item in all of those; send it back when ordering",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Seen",
+            "type": "string"
+          },
+          "suggested": {
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Suggested",
+            "type": "string"
+          },
+          "unit_name": {
+            "title": "Unit Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "item_code",
+          "item_name",
+          "unit_name",
+          "is_made",
+          "missing",
+          "in_orders",
+          "seen",
+          "suggested",
+          "offers",
+          "order_id",
+          "order_code",
+          "needed_on",
+          "order_by",
+          "is_late"
+        ],
+        "title": "RequirementRow",
+        "type": "object"
+      },
+      "RequirementToOrder": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_reorder": {
+            "default": false,
+            "description": "Of the reorder list",
+            "title": "Is Reorder",
+            "type": "boolean"
+          },
+          "quantity": {
+            "description": "In the unit of the item",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "seen": {
+            "description": "As the list has shown it; refused when it has changed",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Seen",
+            "type": "string"
+          },
+          "suggested": {
+            "description": "The same",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "title": "Suggested",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "vendor_id",
+          "seen",
+          "suggested"
+        ],
+        "title": "RequirementToOrder",
+        "type": "object"
+      },
+      "RequirementsToOrder": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementToOrder"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "RequirementsToOrder",
         "type": "object"
       },
       "ResetLink": {
@@ -24236,6 +24677,153 @@
         ]
       }
     },
+    "/api/v1/requirements": {
+      "get": {
+        "operationId": "listRequirements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequirementLists"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requirements",
+        "tags": [
+          "requirements"
+        ]
+      }
+    },
+    "/api/v1/requirements/order": {
+      "post": {
+        "description": "One new purchase order for each vendor; none, when one of the rows has changed.",
+        "operationId": "orderRequirements",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequirementsToOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MadePurchaseOrder"
+                  },
+                  "title": "Response Orderrequirements",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order",
+        "tags": [
+          "requirements"
+        ]
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "operationId": "listRoles",
@@ -27230,6 +27818,7 @@
     "error.internal",
     "error.invalid_credentials",
     "error.item_is_draft",
+    "error.item_is_made",
     "error.item_not_draft",
     "error.item_not_sellable",
     "error.item_not_stocked",
@@ -27254,6 +27843,7 @@
     "error.number_taken",
     "error.number_used",
     "error.one_default",
+    "error.ordered_meanwhile",
     "error.other_account",
     "error.other_product",
     "error.other_unit",
@@ -27269,6 +27859,7 @@
     "error.rate_missing",
     "error.reason_required",
     "error.record_deleted",
+    "error.requirements_changed",
     "error.role_in_use",
     "error.same_location",
     "error.same_name",

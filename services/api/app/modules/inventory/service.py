@@ -6,7 +6,7 @@ else may change `quantity`, `quantity_consumed`, `remaining_value` or `location_
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -255,6 +255,24 @@ async def goods_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     """What keeps an item in stock: its lots, and the orders that wait for it."""
     lots = await lots_of_item(db, item_id)
     return lots or await bookings.orders_for(db, item_id)
+
+
+@dataclass(frozen=True)
+class Low:
+    item: items.Item
+    unit_name: str
+    projected: Decimal
+    reorder_point: Decimal
+
+
+async def below_reorder_point(
+    db: AsyncSession, item_ids: Collection[uuid.UUID] | None = None
+) -> list[Low]:
+    """Items that have to be ordered again (BR-INV-014); equal is enough."""
+    return [
+        Low(item, unit_name, projected, item.reorder_point or Decimal(0))
+        for item, unit_name, projected in await repository.below_reorder_point(db, item_ids)
+    ]
 
 
 async def _more(db: AsyncSession, item_id: uuid.UUID) -> None:
