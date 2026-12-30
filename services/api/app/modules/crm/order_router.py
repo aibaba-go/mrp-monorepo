@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.access import Access, database, requires
@@ -60,6 +60,7 @@ async def _may_book(actor: Reader) -> Access:
 
 
 Booker = Annotated[Access, Depends(_may_book)]
+PriceReader = Annotated[Access, Depends(_with_prices("read"))]
 Creator = Annotated[Access, Depends(_with_prices("create"))]
 Editor = Annotated[Access, Depends(_with_prices("update"))]
 Remover = Annotated[Access, Depends(_with_prices("delete"))]
@@ -384,6 +385,19 @@ async def calculate(body: OrderToCalculate, actor: Editor) -> OrderCalculation:
 @router.get("/{order_id}", operation_id="getCustomerOrder", response_model_exclude_unset=True)
 async def get_order(order_id: uuid.UUID, reader: Reader, db: Db) -> CustomerOrderDetails:
     return _shown(await service.get(db, order_id), reader)
+
+
+@router.get(
+    "/{order_id}/document",
+    operation_id="getCustomerOrderDocument",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF"}},
+)
+async def get_document(order_id: uuid.UUID, reader: PriceReader, db: Db) -> Response:
+    """The confirmation for the customer, in the language of the order."""
+    name, content = await service.document(db, order_id)
+    headers = {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"}
+    return Response(content, media_type="application/pdf", headers=headers)
 
 
 @router.patch("/{order_id}", operation_id="updateCustomerOrder", response_model_exclude_unset=True)

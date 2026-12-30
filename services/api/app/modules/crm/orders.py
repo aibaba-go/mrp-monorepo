@@ -8,7 +8,7 @@ are booked in the inventory (`bookings`), and the status of a confirmed order fo
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date
 from decimal import Decimal
 from typing import Any
 
@@ -16,9 +16,10 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import paper
 from app.core.access import not_found
 from app.core.action_log import Changes, changed, record
-from app.core.clock import local_today, utcnow
+from app.core.clock import ZONE, local_today, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, uses_deleted, wrong
 from app.core.fields import plain
@@ -27,6 +28,7 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import sales
+from app.integrations import pdf
 from app.modules.crm import inquiries, quotations, repository
 from app.modules.crm import order_repository as own
 from app.modules.crm.managers import check_manager
@@ -794,6 +796,7 @@ async def confirm(database: Database, order_id: uuid.UUID, version: int) -> Orde
         await quotations.hold_items(db, [one.line.item_id for one in view.lines])
         await _fix_boms(db, view)
         view.order.status, view.order.confirmed_at = "confirmed", utcnow()
+        view.order.document = await _sides(db, view)
         return await _saved(db, view, before)
 
 
@@ -806,6 +809,7 @@ async def reopen(database: Database, order_id: uuid.UUID, version: int) -> Order
         for one in view.lines:
             one.line.bom_id = one.line.bom_revision = None
         view.order.status, view.order.confirmed_at = "draft", None
+        view.order.document = None
         view.order.goods_booked = view.order.goods_ready = False
         return await _saved(db, view, before)
 
@@ -871,6 +875,68 @@ def _refusal(error: IntegrityError) -> Exception:
             return wrong("lines", "unknown_unit")
         case _:
             return error
+
+
+# ---- on paper
+
+
+async def _sides(db: AsyncSession, view: OrderView) -> dict[str, Any]:
+    return {
+        "seller": await settings.letterhead(db),
+        "buyer": await quotations.printed_customer(db, view.customer),
+    }
+
+
+async def document(database: Database, order_id: uuid.UUID) -> tuple[str, bytes]:
+    """(name of the file, PDF) of the confirmation, or of its draft (FR-DOC-09)."""
+    async with database.begin() as db:
+        view = await _view(db, order_id)
+        sides = view.order.document or await _sides(db, view)
+        logo = await settings.logo_of(db, sides["seller"])
+    order = view.order
+    made_at = order.confirmed_at or utcnow()
+    several = any(one.line.deliver_on not in (None, order.deliver_on) for one in view.lines)
+    content = paper.Content(
+        kind="confirmation",
+        number=None,
+        is_draft=order.status == "draft",
+        is_canceled=order.status == "canceled",
+        language=order.language,
+        currency=order.currency,
+        tax_rate=order.tax_rate,
+        discount=order.discount,
+        dated=made_at.astimezone(ZONE).date(),
+        valid_until=None,
+        quotation=view.quotation_code,
+        reference=order.customer_reference,
+        deliver_on=None if several else order.deliver_on,
+        payment_days=order.payment_days,
+        payment_from=order.payment_from,
+        contact_name=order.contact_name,
+        ship_to=order.shipping_address,
+        delivery=order.delivery_terms,
+        notes=order.notes,
+        lines=[
+            paper.Line(
+                one.line.description,
+                one.unit_name,
+                one.line.discount,
+                [paper.Offer(one.line.quantity, one.line.price, view.amount(one.line))],
+                day=one.needed_on if several else None,
+            )
+            for one in view.lines
+        ],
+        sums=view.sums,
+    )
+    made = await pdf.pdf(
+        paper.body(content, {**sides, "code": order.code, "manager": view.manager_name}, logo),
+        style=paper.STYLE,
+        language=order.language,
+        title=f"{order.code} {sides['buyer']['name']}",
+        made_at=made_at.astimezone(UTC),
+        identifier=order.id.hex,
+    )
+    return f"{paper.file_name(order.code, 'order')}.pdf", made
 
 
 # ---- sums of what is being typed

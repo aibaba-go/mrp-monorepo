@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from app.core.access import Access, database, requires
@@ -49,6 +49,7 @@ def _also(resource: str, action: str, permission: str) -> Any:
     return check
 
 
+CostReader = Annotated[Access, Depends(_also("purchase_orders", "read", "costs:read"))]
 Creator = Annotated[Access, Depends(_also("purchase_orders", "create", "costs:read"))]
 Editor = Annotated[Access, Depends(_also("purchase_orders", "update", "costs:read"))]
 Remover = Annotated[Access, Depends(_also("purchase_orders", "delete", "costs:read"))]
@@ -387,6 +388,26 @@ async def calculate(body: PurchaseOrderToCalculate, actor: Editor) -> PurchaseCa
 @router.get("/{order_id}", operation_id="getPurchaseOrder", response_model_exclude_unset=True)
 async def get_order(order_id: uuid.UUID, reader: Reader, db: Db) -> PurchaseOrderDetails:
     return _shown(await service.get(db, order_id), reader)
+
+
+@router.get(
+    "/{order_id}/document",
+    operation_id="getPurchaseOrderDocument",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The PDF"}},
+)
+async def get_document(
+    order_id: uuid.UUID,
+    reader: CostReader,
+    db: Db,
+    language: Annotated[
+        Literal["th", "en"] | None, Query(description="Else that of the country of the vendor")
+    ] = None,
+) -> Response:
+    """For the vendor."""
+    name, content = await service.document(db, order_id, language)
+    headers = {"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "no-store"}
+    return Response(content, media_type="application/pdf", headers=headers)
 
 
 @router.patch("/{order_id}", operation_id="updatePurchaseOrder", response_model_exclude_unset=True)

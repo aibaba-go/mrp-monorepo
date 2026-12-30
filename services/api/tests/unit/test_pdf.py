@@ -10,10 +10,10 @@ from io import BytesIO
 import pytest
 from pypdf import PdfReader
 
+from app.core import paper
 from app.core.errors import AppError
 from app.domain.sales import document, line_sum
 from app.integrations import pdf
-from app.modules.crm import quotation_document as paper
 
 AT = datetime(2026, 12, 29, 3, 15, tzinfo=UTC)
 SELLER = {
@@ -115,6 +115,64 @@ def test_ac_doc_11_in_thai():
         "จำนวนเงินรวมทั้งสิ้น 108.00 THB",
     ):
         assert text in said, text
+
+
+def order(kind: str, **more) -> paper.Content:
+    line = paper.Line(
+        "Oak top", "box", D(0), [paper.Offer(D(2), D(50), D(100))], **more.pop("line", {})
+    )
+    plain = {"valid_until": None, "contact_name": None, "delivery": None}
+    return content(line, kind=kind, number=None, **{**plain, **more})
+
+
+SIDES = {name: KEPT[name] for name in ("manager", "seller", "buyer")}
+
+
+def test_ac_doc_17_a_confirmation():
+    more = {"quotation": "QT00007", "reference": "PO-9", "ship_to": "Gate 2\nPhuket"}
+    shown = order("confirmation", deliver_on=date(2027, 1, 5), **more)
+    html = paper.body(shown, {**SIDES, "code": "CO00001"}, None)
+    said = words(html)
+    for text in (
+        "Order confirmation Number CO00001 Date 29 December 2026 Quotation QT00007",
+        "Your reference PO-9 Delivery date 5 January 2027",
+        "Customer Furniture World",
+        "Total 108.00 THB",
+        "Deliver to Gate 2 Phuket",
+        "Confirmed by Ann",
+        "Accepted by the customer",
+    ):
+        assert text in said, text
+    assert "Version" not in said and "Subject" not in said and "DRAFT" not in said
+    assert "CANCELED" in paper.body(order("confirmation", is_canceled=True), KEPT, None)
+    thai = words(paper.body(order("confirmation", language="th"), KEPT, None))
+    assert "ใบยืนยันคำสั่งซื้อ" in thai
+
+
+def test_ac_doc_18_a_purchase_order():
+    line = {"part_no": "W-1", "day": date(2027, 1, 5)}
+    kept = {**SIDES, "code": "PO00001"}
+    said = words(paper.body(order("purchase", fees=D("12.50"), line=line), kept, None))
+    for text in (
+        "Purchase order Number PO00001",
+        "Vendor Furniture World",
+        "1 Oak top Part no. W-1 5 Jan 2027 2 box 50.00 100.00",
+        "VAT 20% 18.00 Freight and other costs 12.50 Total 120.50 THB",
+        "Ordered by Ann",
+        "Accepted by the vendor",
+    ):
+        assert text in said, text
+    said = words(paper.body(order("purchase", line=line, language="th"), kept, None))
+    for text in ("ใบสั่งซื้อ", "ผู้ขาย", "รหัสสินค้า W-1 05/01/2570"):
+        assert text in said, text
+    evil = "<b>x</b>"
+    shown = order("purchase", line={"part_no": evil}, reference=evil, ship_to=evil, quotation=evil)
+    assert evil not in paper.body(shown, kept, None)
+
+
+def test_names_of_files():
+    assert paper.file_name("Q/1 ก", "x") == "Q-1"
+    assert paper.file_name("ใบ", "x") == "x"
 
 
 def test_both_languages_have_the_same_texts():
@@ -220,6 +278,14 @@ async def test_ac_doc_10_ac_doc_11_figures_can_be_read_back(engine):
     for text in ("108.00THB", "2569", "18.00", "1/1"):
         assert text in thai, text
     assert len(await made(content(language="th"))) < 200_000
+
+
+async def test_ac_doc_17_ac_doc_18_as_files(engine):
+    line = {"part_no": "W-1", "day": date(2027, 1, 5)}
+    for kind, title in (("confirmation", "Orderconfirmation"), ("purchase", "Purchaseorder")):
+        [page] = pages(await made(order(kind, line=line, is_canceled=True)))
+        for text in (title, "QT00001Page1/1", "5Jan2027", "108.00THB", "CANCELED"):
+            assert text in page, text
 
 
 async def test_ac_doc_12_many_lines(engine):

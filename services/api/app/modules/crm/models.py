@@ -389,6 +389,8 @@ class CustomerOrder(VersionMixin, TenantMixin, Base):
     internal_notes: Mapped[str | None] = mapped_column(Text)
     gross: Mapped[Decimal | None] = mapped_column(Numeric)  # for the list
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What both sides were called at that moment, for the paper (FR-DOC-07).
+    document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Follows the bookings while it is confirmed (BR-SAL-008); here so that lists can ask for it.
     goods_ready: Mapped[bool] = mapped_column(server_default=false())
     goods_booked: Mapped[bool] = mapped_column(server_default=false())  # perhaps still coming

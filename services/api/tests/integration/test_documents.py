@@ -10,9 +10,10 @@ from PIL import Image
 from tests.integration.conftest import code_of
 from tests.integration.test_crm import CUSTOMERS
 from tests.integration.test_items import FORBIDDEN
+from tests.integration.test_purchase_orders import PURCHASES, Buyer, buyer, soon
 from tests.integration.test_quotations import QUOTATIONS, Offers, offers, prices
 
-__all__ = ["offers"]  # a fixture
+__all__ = ["buyer", "offers"]  # fixtures
 
 
 def picture(kind: str, size=(1200, 200)) -> str:
@@ -21,7 +22,7 @@ def picture(kind: str, size=(1200, 200)) -> str:
     return f"data:image/{kind.lower()};base64,{b64encode(made.getvalue()).decode()}"
 
 
-async def company(offers: Offers, **body) -> dict:
+async def company(offers: Offers | Buyer, **body) -> dict:
     version = (await offers.get("/company-settings"))["version"]
     etag = f'"{version}"'
     response = await offers.send("PATCH", "/company-settings", body, If_Match=etag)
@@ -162,4 +163,97 @@ async def test_ac_inq_28_no_document_without_the_right(offers, printed):
     assert code_of(await offers.send("GET", path, person=engineer)) == FORBIDDEN
     other, bob = await offers.api.company("B", "bob@example.com")
     assert (await bob.inside(other, "GET", path)).status_code == 404
+    assert printed == []
+
+
+# ---- orders
+
+
+async def test_ac_doc_17_the_confirmation_of_an_order(buyer, printed):
+    await company(buyer, **ABOUT, logo=picture("PNG"))
+    table = await buyer.add("Table")
+    order = await buyer.confirmed(
+        buyer.want(table, "5"),
+        language="en",
+        customer_reference="PO-9",
+        shipping_address="Gate 2",
+        deliver_on=soon(9),
+        internal_notes="a secret",
+    )
+    path = f"/customer-orders/{order['id']}/document"
+    response = await buyer.send("GET", path)
+    assert response.status_code == 200 and response.content == b"%PDF-"
+    assert response.headers["content-disposition"] == 'inline; filename="CO00001.pdf"'
+    for text in ("Order confirmation", "Example Ltd.", "PO-9", "Gate 2", "Delivery date"):
+        assert text in printed[0]["body"], text
+    for text in ("a secret", table["code"], "DRAFT"):
+        assert text not in printed[0]["body"], text
+    # who both are stays as it was
+    await company(buyer, name_en="Other Ltd.", logo=None)
+    customer = await buyer.get(f"{CUSTOMERS}/{order['customer_id']}")
+    renamed = await buyer.change(customer, {"name": "Renamed"}, path=CUSTOMERS)
+    assert renamed.status_code == 200
+    await buyer.send("GET", path)
+    assert printed[0] == printed[1]
+    # but not when it is confirmed again
+    reopened = await buyer.acted(order, "reopen")
+    await buyer.send("GET", path)
+    for text in ("DRAFT", "Other Ltd.", "Renamed"):
+        assert text in printed[2]["body"], text
+    canceled = await buyer.acted(await buyer.acted(reopened, "confirm"), "cancel")
+    assert canceled["status"] == "canceled"
+    await buyer.send("GET", path)
+    assert "CANCELED" in printed[3]["body"]
+
+
+async def test_ac_doc_18_a_purchase_order_for_the_vendor(buyer, printed):
+    await company(buyer, **ABOUT)
+    address = {"address_line1": "1 Raffles Place", "postcode": "048616", "payment_days": 30}
+    lion = await buyer.vendor("Lion", country="SG", **address)
+    top, leg = await buyer.part(), await buyer.part("Leg")
+    lines = [
+        buyer.buy(top, "2", vendor_part_no="W-1", vendor_unit="box", conversion="40"),
+        buyer.buy(leg, "10", expected_on=soon(20)),
+    ]
+    more = {"fees": "12.5", "internal_notes": "a secret", "notes": "Ring twice"}
+    order = await buyer.ordered(*lines, vendor=lion, **more)
+    path = f"{PURCHASES}/{order['id']}/document"
+    response = await buyer.send("GET", path)
+    assert response.headers["content-disposition"] == 'inline; filename="PO00001.pdf"'
+    paper = printed[0]
+    assert paper["language"] == "en"
+    for text in ("Purchase order", "1 Raffles Place\n048616\nSG", "Part no. W-1", "box", "72.50"):
+        assert text in paper["body"], text
+    assert "Within 30 days" in paper["body"] and "Ring twice" in paper["body"]
+    for text in ("a secret", top["code"], "DRAFT", "exchange"):
+        assert text not in paper["body"], text
+    assert (
+        await buyer.change(lion, {"name": "Tiger", "country": "TH"}, path="/vendors")
+    ).status_code == 200
+    await buyer.send("GET", path)
+    assert printed[1] == paper
+    await buyer.send("GET", f"{path}?language=th")
+    assert (printed[2]["language"], "ใบสั่งซื้อ" in printed[2]["body"]) == ("th", True)
+    await buyer.did(order, "reopen")
+    await buyer.send("GET", path)
+    assert "ฉบับร่าง" in printed[3]["body"] and "Tiger" in printed[3]["body"]  # and in Thai now
+
+
+async def test_in_the_language_of_the_country(buyer, printed):
+    begun = await buyer.begin_purchase(await buyer.vendor("Wood Inc."))  # of Thailand
+    path = f"{PURCHASES}/{begun['id']}/document"
+    assert (await buyer.send("GET", path)).status_code == 200  # also without lines
+    assert printed[0]["language"] == "th" and "ฉบับร่าง" in printed[0]["body"]
+    assert (await buyer.send("GET", f"{path}?language=de")).status_code == 422
+
+
+async def test_ac_doc_19_orders_only_for_those_who_see_prices(buyer, printed):
+    table = await buyer.add("Table")
+    sold = f"/customer-orders/{(await buyer.confirmed(buyer.want(table, '1')))['id']}/document"
+    bought = f"{PURCHASES}/{(await buyer.purchase(buyer.buy(quantity='1')))['id']}/document"
+    warehouse = await buyer.member("warehouse")
+    other, bob = await buyer.api.company("B", "bob@example.com")
+    for path in (sold, bought):
+        assert code_of(await buyer.send("GET", path, person=warehouse)) == FORBIDDEN
+        assert (await bob.inside(other, "GET", path)).status_code == 404
     assert printed == []

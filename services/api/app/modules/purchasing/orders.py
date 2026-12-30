@@ -10,12 +10,13 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import ColumnElement
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import paper
 from app.core.access import not_found
 from app.core.action_log import Changes, changed, record
 from app.core.clock import ZONE, local_today, utcnow
@@ -27,6 +28,7 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import exact, purchasing, sales
+from app.integrations import pdf
 from app.modules.identity import service as identity
 from app.modules.inventory import service as inventory
 from app.modules.items import service as items
@@ -113,7 +115,7 @@ class OrderView:
         amounts = [amount for amount in found if amount is not None]
         if not found or len(amounts) < len(found):
             return None
-        return document(self.order.currency, amounts, self.order.discount, self.order.tax_rate)
+        return sums_of(self.order.currency, amounts, self.order.discount, self.order.tax_rate)
 
     @property
     def gross(self) -> Decimal | None:
@@ -141,7 +143,7 @@ class OrderView:
         return _is_late(self.order, min(days, default=None))
 
 
-def document(
+def sums_of(
     currency: str, amounts: Sequence[Decimal], discount: Decimal, tax_rate: Decimal
 ) -> sales.Sums:
     return sales.document(amounts, discount, tax_rate, sales.decimals_of(currency))
@@ -631,6 +633,7 @@ async def place(database: Database, order_id: uuid.UUID, version: int) -> OrderV
             _check_complete(view)
             await _held(db, _items_of(view))
             view.order.status, view.order.ordered_on = "ordered", local_today()
+            view.order.document = await _sides(db, view.vendor)
             await _follow_lines(db, view, codes)
             await expected.settle(db, _items_of(view), ())
             return await _saved(db, view, before)
@@ -658,6 +661,7 @@ async def reopen(database: Database, order_id: uuid.UUID, version: int) -> Order
         before = _in_words(view)
         await _forget_all(db, view)
         view.order.status, view.order.ordered_on = "new", None
+        view.order.document = None
         return await _saved(db, view, before)
 
 
@@ -694,6 +698,85 @@ async def restore(database: Database, order_id: uuid.UUID, version: int) -> Orde
         view.order.deleted_at = None
         await record(db, "restore", "purchase_order", order_id, _label(view.order, vendor))
         return view
+
+
+# ---- on paper
+
+
+async def _sides(db: AsyncSession, vendor: Vendor) -> dict[str, Any]:
+    places = (vendor.district, " ".join(filter(None, [vendor.province, vendor.postcode])))
+    country = vendor.country if vendor.country != "TH" else None
+    lines = [vendor.address_line1, vendor.address_line2, ", ".join(filter(None, places)), country]
+    # a country alone is no address
+    address = "\n".join(filter(None, lines)) if any(lines[:3]) else None
+    return {
+        "seller": await settings.letterhead(db),
+        "buyer": {
+            "name": vendor.name,
+            "other_name": vendor.other_name,
+            "tax_id": vendor.tax_id,
+            "branch_code": vendor.branch_code,
+            "address": address,
+        },
+        "language": "th" if vendor.country == "TH" else "en",
+        "payment": [vendor.payment_days, vendor.payment_from],
+    }
+
+
+async def document(
+    database: Database, order_id: uuid.UUID, language: Literal["th", "en"] | None
+) -> tuple[str, bytes]:
+    """(name of the file, PDF) for the vendor (FR-DOC-10). `language`: else that of its country."""
+    async with database.begin() as db:
+        view = await _view(db, order_id)
+        sides = view.order.document or await _sides(db, view.vendor)
+        logo = await settings.logo_of(db, sides["seller"])
+    order = view.order
+    spoken: str = language or sides["language"]
+    dated = order.ordered_on or local_today()
+    days, start = sides["payment"]
+    several = any(one.line.expected_on not in (None, order.expected_on) for one in view.lines)
+    content = paper.Content(
+        kind="purchase",
+        number=None,
+        is_draft=order.status == "new",
+        is_canceled=order.status == "canceled",
+        language=spoken,
+        currency=order.currency,
+        tax_rate=order.tax_rate,
+        discount=order.discount,
+        dated=dated,
+        valid_until=None,
+        reference=order.vendor_reference,
+        deliver_on=None if several else order.expected_on,
+        payment_days=days,
+        payment_from=start,
+        contact_name=None,
+        delivery=None,
+        notes=order.notes,
+        lines=[
+            paper.Line(
+                one.line.description,
+                one.line.vendor_unit or one.unit_name,
+                Decimal(0),
+                [paper.Offer(one.line.quantity, one.line.price, view.amount(one.line))],
+                part_no=one.line.vendor_part_no,
+                day=view.day(one.line) if several else None,
+            )
+            for one in view.lines
+        ],
+        sums=view.sums,
+        fees=order.fees,
+    )
+    made = await pdf.pdf(
+        paper.body(content, {**sides, "code": order.code, "manager": view.manager_name}, logo),
+        style=paper.STYLE,
+        language=spoken,
+        title=f"{order.code} {sides['buyer']['name']}",
+        made_at=datetime.combine(dated, time(), ZONE).astimezone(UTC),
+        identifier=order.id.hex + spoken,
+    )
+    return f"{paper.file_name(order.code, 'purchase-order')}.pdf", made
 
 
 # ---- receiving
@@ -885,5 +968,5 @@ def calculate(
     known = [amount for amount in amounts if amount is not None]
     if not amounts or len(known) < len(amounts):
         return amounts, None, None
-    sums = document(currency, known, discount, tax_rate)
+    sums = sums_of(currency, known, discount, tax_rate)
     return amounts, sums, sums.gross + fees

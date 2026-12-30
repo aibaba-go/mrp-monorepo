@@ -26,6 +26,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { DocumentTotals } from "../../components/DocumentTotals";
+import { PdfButton } from "../../components/PdfButton";
 import { PercentField } from "../../components/fields";
 import { CurrencyField, PaymentFields } from "../../components/party";
 import { RecordPage } from "../../components/RecordPage";
@@ -37,7 +38,6 @@ import "./crm.css";
 import { itemsOf, type LineItem } from "./InquiryLines";
 import { OrdersOf } from "./OrderPages";
 import { readCustomer, useManagers } from "./queries";
-import { PdfButton } from "./PdfButton";
 import { QuotationContent, QuotationStatusTag } from "./QuotationContent";
 import {
   cleanQuotation,
@@ -144,7 +144,7 @@ export function QuotationEditor(props: { quotation: Quotation }) {
         }
         actions={
           <>
-            <PdfButton quotation={base} number={base.number} unsaved={changed} />
+            <QuotationPdf quotation={base} number={base.number} unsaved={changed} />
             {mayChange && (
               <>
                 {status === "draft" && base.versions.length > 1 && (
@@ -521,7 +521,7 @@ function OldVersion(props: { quotation: Quotation; number: number; onClose: () =
       onCancel={onClose}
       footer={
         <Space>
-          <PdfButton quotation={quotation} number={number} />
+          <QuotationPdf quotation={quotation} number={number} />
           <Button onClick={onClose}>{t("close")}</Button>
         </Space>
       }
@@ -555,5 +555,23 @@ function Offers(props: {
         );
       })}
     </ol>
+  );
+}
+
+/** The paper of a version (FR-DOC-01). */
+function QuotationPdf(props: { quotation: { id: string }; number: number; unsaved?: boolean }) {
+  const { quotation, number, unsaved } = props;
+  const { api } = useCompany();
+  const path = { quotation_id: quotation.id, number };
+  return (
+    <PdfButton
+      unsaved={unsaved}
+      request={() =>
+        api.GET("/api/v1/quotations/{quotation_id}/versions/{number}/document", {
+          params: { path },
+          parseAs: "blob",
+        })
+      }
+    />
   );
 }
