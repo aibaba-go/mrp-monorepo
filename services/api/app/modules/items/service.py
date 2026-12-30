@@ -55,6 +55,14 @@ def ask_before_not_stocking(goods_of: UsersOf) -> None:
     _goods_of[:] = [goods_of]
 
 
+# Of the module that expects goods: names what is still to come, which would not fit any more.
+_coming: list[UsersOf] = []
+
+
+def ask_before_stocking_or_not(coming_for: UsersOf) -> None:
+    _coming[:] = [coming_for]
+
+
 # Told when an item begins or ends to be kept in stock.
 type Told = Callable[[AsyncSession, uuid.UUID], Awaitable[None]]
 _stocking: list[Told] = []
@@ -280,6 +288,9 @@ async def update_item(
             item, before = view.item, _state(view)
             if not may_become(item.state, values.get("state", item.state)):
                 raise AppError(409, "item_not_draft", "error.item_not_draft", ["state"])
+            if values.get("is_stocked", item.is_stocked) != item.is_stocked:
+                if coming := [name for of in _coming for name in await of(db, item_id)]:
+                    raise in_use(coming)
             if item.is_stocked and values.get("is_stocked") is False:
                 # The row is locked: nothing comes into stock meanwhile.
                 if goods := [name for of in _goods_of for name in await of(db, item_id)]:

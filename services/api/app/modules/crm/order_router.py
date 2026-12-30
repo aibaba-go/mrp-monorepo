@@ -64,8 +64,8 @@ Creator = Annotated[Access, Depends(_with_prices("create"))]
 Editor = Annotated[Access, Depends(_with_prices("update"))]
 Remover = Annotated[Access, Depends(_with_prices("delete"))]
 
-Status = Literal["draft", "confirmed", "ready", "canceled"]
-LineGoods = Literal["not_booked", "missing", "ready"]
+Status = Literal["draft", "confirmed", "preparing", "ready", "canceled"]
+LineGoods = Literal["not_booked", "missing", "delayed", "possibly_delayed", "expected", "ready"]
 
 
 # ---- what is sent
@@ -151,6 +151,7 @@ class KeptGoods(BaseModel):
     lot_id: uuid.UUID
     lot_code: str
     location_code: str
+    expected_on: date | None = Field(description="Empty: it is there")
     quantity: Positive
 
 
@@ -190,7 +191,8 @@ class CustomerOrderInList(BaseModel):
     deliver_on: date | None
     is_overdue: bool
     stocked_lines: int = Field(description="Of a confirmed order: lines that need goods")
-    ready_lines: int = Field(description="Those of them that have all their goods")
+    booked_lines: int = Field(description="Those of them whose goods are all booked")
+    ready_lines: int = Field(description="Those of them whose goods are all there")
     currency: Currency
     gross: Amount | None = Field(default=None, description="Only for those who may see prices")
     manager_id: uuid.UUID | None
@@ -276,6 +278,7 @@ def _line(view: service.OrderView, one: service.LineView, *, prices: bool) -> Cu
                 lot_id=kept.booking.lot_id,
                 lot_code=kept.lot_code,
                 location_code=kept.location_code,
+                expected_on=kept.expected_on,
                 quantity=kept.booking.quantity,
             )
             for kept in one.goods.kept
@@ -320,6 +323,7 @@ def _row(row: service.ListedOrder, reader: Access) -> CustomerOrderInList:
         deliver_on=order.deliver_on,
         is_overdue=service.is_overdue(order),
         stocked_lines=row.stocked_lines,
+        booked_lines=row.booked_lines,
         ready_lines=row.ready_lines,
         currency=_any(order.currency),
         manager_id=order.manager_id,

@@ -21,7 +21,16 @@ export function RecordPage<
 >(props: {
   editor: RecordEditor<R, V>;
   /** The beginning of its texts: "item.new", "item.save" … */
-  texts: "item" | "customer" | "inquiry" | "quotation" | "order" | "vendor" | "bom" | "routing";
+  texts:
+    | "item"
+    | "customer"
+    | "inquiry"
+    | "quotation"
+    | "order"
+    | "purchase"
+    | "vendor"
+    | "bom"
+    | "routing";
   /** Where it may have no name of its own. */
   nameOf?: (record: R) => string;
   tag?: ReactNode;

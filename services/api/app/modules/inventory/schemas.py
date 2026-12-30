@@ -25,12 +25,14 @@ Amount = Annotated[Decimal, *DECIMAL_TEXT]
 Signed = Annotated[Decimal, *SIGNED_TEXT]
 UnitCost = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=6), *DECIMAL_TEXT]
 
-LotState = Literal["there", "used_up", "canceled"]
-LotStatus = Literal["received", "canceled"]
-LotSource = Literal["manual", "count"]
+LotState = Literal["there", "used_up", "canceled", "expected", "bookable"]
+LotStatus = Literal["received", "canceled", "expected"]
+LotSource = Literal["manual", "count", "purchase"]
 WriteOffStatus = Literal["valid", "canceled"]
 WriteOffKind = Literal["damaged", "lost", "sample", "internal", "count", "other"]
-MoveReason = Literal["manual", "count", "cancel", "write_off", "undo", "relocation", "revaluation"]
+MoveReason = Literal[
+    "manual", "count", "cancel", "write_off", "undo", "relocation", "revaluation", "purchase"
+]
 
 _COSTS = "Left out for people who may not see costs"
 
@@ -71,9 +73,11 @@ class LotSummary(BaseModel):
     status: LotStatus
     source: LotSource
     remaining: Amount
-    booked: Amount = Field(description="Of what is left, for orders")
+    booked: Amount = Field(description="Of what is left or coming, for orders")
     free: Amount
     received_at: datetime
+    expected_quantity: Amount | None = Field(description="What is coming; nothing is there yet")
+    expected_on: date | None
     unit_cost: Amount | None = Field(default=None, description=_COSTS)
     value: Amount | None = Field(default=None, description=_COSTS)
 
@@ -172,6 +176,10 @@ class StockLevel(BaseModel):
     booked: Amount | None = Field(default=None, description="For orders; only at present")
     missing: Amount | None = Field(default=None, description="What orders still wait for")
     available: Signed | None = Field(default=None, description="On hand − booked − missing")
+    expected: Amount | None = Field(default=None, description="Ordered, and not there yet")
+    projected: Signed | None = Field(
+        default=None, description="Available when all that is expected has come"
+    )
     value: Signed | None = Field(default=None, description=_COSTS)
     average_cost: Signed | None = Field(default=None, description=_COSTS)
 
@@ -194,7 +202,9 @@ class StockMoveDetails(BaseModel):
     location_code: str
     quantity: Signed
     reason: MoveReason
-    document_code: str | None = Field(description="Of the write-off")
+    document_kind: str | None
+    document_id: uuid.UUID | None
+    document_code: str | None = Field(description="Of the write-off or the purchase order")
     actor_kind: ActorKind
     actor_name: str | None
     balance: Signed | None = Field(description="After it; only for one item or lot")

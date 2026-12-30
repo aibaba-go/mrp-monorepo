@@ -50,7 +50,13 @@ export function MoveList(props: { lotId?: string; since?: string; until?: string
     {
       title: t("move.reason"),
       render: (_, move) =>
-        t(REASONS[move.reason]) + (move.document_code ? ` (${move.document_code})` : ""),
+        move.document_kind === "purchase_order" && can("purchase_orders:read") ? (
+          <Link to={path(`/purchase-orders/${move.document_id}`)}>
+            {t(REASONS[move.reason])} ({move.document_code})
+          </Link>
+        ) : (
+          t(REASONS[move.reason]) + (move.document_code ? ` (${move.document_code})` : "")
+        ),
     },
     { title: t("location"), dataIndex: "location_code" },
     {

@@ -6,7 +6,7 @@ else may change `quantity`, `quantity_consumed`, `remaining_value` or `location_
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import Access, not_found
 from app.core.action_log import Changes, changed, record
-from app.core.actor import actor_var
 from app.core.clock import ZONE, local_today, utcnow
 from app.core.db import broken_constraint
 from app.core.errors import AppError, in_use, uses_deleted, wrong
@@ -28,11 +27,18 @@ from app.core.numbers import take_number
 from app.core.once import Submission, earlier_result, remember
 from app.core.versions import check_version
 from app.domain import inventory as rules
-from app.modules.inventory import bookings, repository
-from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
+from app.modules.inventory import bookings, expected, repository
+from app.modules.inventory.ledger import (
+    Reason,
+    hold_place,
+    lock_items,
+    name_documents,
+    note,
+)
+from app.modules.inventory.models import LEFT, REMAINING, Location, Lot, WriteOff
 from app.modules.items import service as items
 
-__all__ = ["bookings"]  # other modules reach them from here
+__all__ = ["bookings", "expected", "lock_items", "name_documents"]  # for other modules
 type Database = async_sessionmaker[AsyncSession]
 
 FIRST_LOCATION = "MAIN"
@@ -114,16 +120,6 @@ async def _location(db: AsyncSession, location_id: uuid.UUID, *, lock: bool = Fa
     return found
 
 
-async def _place(db: AsyncSession, location_id: uuid.UUID) -> Location:
-    """Where goods are put: nobody deletes it until the end of the transaction."""
-    found = await repository.location_by_id(db, location_id)
-    if found is None:
-        raise wrong("location_id")
-    if found.deleted_at is not None:
-        raise uses_deleted([found.code])
-    return found
-
-
 async def _place_again(db: AsyncSession, lot: Lot) -> None:
     """Goods come back into a lot that was empty: the place may have been deleted since. Then it is
     there again, or the one that has its number now takes them."""
@@ -176,60 +172,18 @@ async def locations_called(db: AsyncSession, code: str) -> list[Location]:
 # ---- the ledger
 
 
-async def lock_items(db: AsyncSession, ids: Collection[uuid.UUID]) -> None:
-    """Until the end of the transaction nobody else changes the stock of these items. All of them
-    at once, as the order keeps two transactions from waiting for each other (A-01)."""
-    for item_id in sorted(ids):
-        key = func.hashtextextended(str(item_id), 0)
-        await db.execute(select(func.pg_advisory_xact_lock(key)))
-
-
-@dataclass(frozen=True)
-class Reason:
-    name: str
-    document: tuple[str, uuid.UUID] | None = None
-
-
-def _note(
-    db: AsyncSession,
-    lot: Lot,
-    quantity: Decimal,
-    value: Decimal,
-    reason: Reason,
-    *,
-    at: datetime | None = None,
-) -> None:
-    kind, document_id = reason.document or (None, None)
-    actor = actor_var.get()
-    db.add(
-        StockMove(
-            lot_id=lot.id,
-            item_id=lot.item_id,
-            location_id=lot.location_id,
-            moved_at=at or utcnow(),
-            quantity=quantity,
-            value=value,
-            reason=reason.name,
-            document_kind=kind,
-            document_id=document_id,
-            actor_kind=actor.kind,
-            actor_name=actor.name,
-        )
-    )
-
-
 def _consume(db: AsyncSession, lot: Lot, quantity: Decimal, value: Decimal, reason: Reason) -> None:
     """Out of the lot, which has that much; below 0: back into it."""
     lot.quantity_consumed += quantity
     lot.remaining_value -= value
-    _note(db, lot, -quantity, -value, reason)
+    note(db, lot, -quantity, -value, reason)
 
 
 async def _new_lot(db: AsyncSession, reason: Reason, **values: Any) -> Lot:
     lot = Lot(status="received", quantity_consumed=Decimal(0), **values)
     db.add(lot)
     await db.flush()
-    _note(db, lot, lot.quantity, lot.remaining_value, reason, at=lot.received_at)
+    note(db, lot, lot.quantity, lot.remaining_value, reason, at=lot.received_at)
     return lot
 
 
@@ -247,15 +201,14 @@ class LotView:
 
     @property
     def free(self) -> Decimal:
-        return self.lot.remaining - self.booked
+        return self.lot.left - self.booked
 
 
 @dataclass(frozen=True)
 class LotFilter:
-    state: str = "there"  # or "used_up", "canceled"
+    state: str = "there"  # or "used_up", "canceled", "expected", "bookable"
     item_id: uuid.UUID | None = None
     location_id: uuid.UUID | None = None
-    free: bool = False  # only those of which something is
 
 
 async def list_lots(
@@ -263,16 +216,16 @@ async def list_lots(
 ) -> tuple[list[LotView], int, bool]:
     states: dict[str, list[ColumnElement[bool]]] = {
         "there": [REMAINING > 0],
-        "used_up": [REMAINING == 0, Lot.status == "received"],
+        "used_up": [LEFT == 0, Lot.status == "received"],
+        "expected": [Lot.expected_quantity.is_not(None)],
+        "bookable": [LEFT > repository.BOOKED],
         "canceled": [Lot.status == "canceled"],
     }
     conditions = states[wanted.state]
     if wanted.item_id is not None:
         conditions.append(Lot.item_id == wanted.item_id)
     if wanted.location_id is not None:
-        conditions.append(Lot.location_id == wanted.location_id)
-    if wanted.free:
-        conditions.append(repository.BOOKED < REMAINING)
+        conditions += [Lot.location_id == wanted.location_id, Lot.expected_quantity.is_(None)]
     async with database.begin() as db:
         rows, total, more = await repository.list_lots(
             db, conditions, query, costs=may_see_costs(actor)
@@ -283,6 +236,10 @@ async def list_lots(
 async def get_lot(database: Database, lot_id: uuid.UUID) -> LotView:
     async with database.begin() as db:
         return await _view(db, lot_id)
+
+
+async def lot_has_code(db: AsyncSession, code: str) -> bool:
+    return await repository.lot_has_code(db, code)
 
 
 async def lot_called(db: AsyncSession, code: str) -> Lot | None:
@@ -396,7 +353,7 @@ async def create_lot(
                 return await _view(db, earlier)
             await lock_items(db, {values["item_id"]})
             item = await _stockable(db, values["item_id"])
-            location = await _place(db, values["location_id"])
+            location = await hold_place(db, values["location_id"])
             quantity, unit_cost = values["quantity"], values.get("unit_cost")
             if unit_cost is None:
                 unit_cost = await _usual_cost(db, item.id, quantity)
@@ -433,7 +390,7 @@ async def update_lot(
     _check_costs(actor, values.get("unit_cost"))
     async with database.begin() as db:
         lot = (await _to_change(db, lot_id)).lot
-        if lot.status == "canceled":
+        if lot.state != "received":  # what is coming costs what its order says
             raise _wrong_status()
         await check_version(db, "lot", lot, version)
         before = {name: getattr(lot, name) for name in values}
@@ -445,7 +402,7 @@ async def update_lot(
             value = rules.value_of(lot.remaining, lot.unit_cost)
             if more := value - lot.remaining_value:
                 lot.remaining_value = value
-                _note(db, lot, Decimal(0), more, Reason("revaluation"))
+                note(db, lot, Decimal(0), more, Reason("revaluation"))
         if differences:
             await record(db, "update", "lot", lot_id, lot.code, differences)
         return await _view(db, lot_id)
@@ -456,14 +413,14 @@ async def cancel_lot(database: Database, lot_id: uuid.UUID, version: int) -> Lot
     itself was never entered; goods leave it by a write-off."""
     async with database.begin() as db:
         lot = (await _to_change(db, lot_id)).lot
-        if lot.status == "canceled":
+        if lot.state != "received" or lot.source == "purchase":  # that is undone in its order
             raise _wrong_status()
         await check_version(db, "lot", lot, version)
         part = lot.split_from_id is not None
         used = lot.quantity_consumed or await bookings.booked_on(db, lot_id)
         if part or used or await repository.was_split(db, lot_id):
             raise AppError(409, "lot_in_use", "error.lot_in_use")
-        _note(db, lot, -lot.quantity, -lot.remaining_value, Reason("cancel"))
+        note(db, lot, -lot.quantity, -lot.remaining_value, Reason("cancel"))
         lot.status, lot.remaining_value = "canceled", Decimal(0)
         await record(db, "status", "lot", lot_id, lot.code, {"status": ("received", "canceled")})
         return await _view(db, lot_id)
@@ -500,15 +457,15 @@ async def _move_lot(
         view = await _to_change(db, lot_id)
         lot, before = view.lot, view.location
         bookings.check_left(lot, quantity)
-        place = await _place(db, location_id)
+        place = await hold_place(db, location_id)
         if place.id == before.id:
             raise wrong("location_id", "same_location")
         reason = Reason("relocation")
         name = f"{lot.code} {view.item.name}"
         if quantity == lot.remaining:
-            _note(db, lot, -quantity, -lot.remaining_value, reason)
+            note(db, lot, -quantity, -lot.remaining_value, reason)
             lot.location_id = place.id
-            _note(db, lot, quantity, lot.remaining_value, reason)
+            note(db, lot, quantity, lot.remaining_value, reason)
             await remember(db, sent, lot_id)
             differences = {"location": (before.code, place.code)}
             await record(db, "update", "lot", lot_id, name, differences)
@@ -520,7 +477,7 @@ async def _move_lot(
         along = quantity - view.free  # free goods go first (BR-INV-009)
         lot.quantity -= quantity
         lot.remaining_value -= value
-        _note(db, lot, -quantity, -value, reason)
+        note(db, lot, -quantity, -value, reason)
         part = Lot(
             status="received",
             quantity_consumed=Decimal(0),
@@ -538,7 +495,7 @@ async def _move_lot(
         )
         db.add(part)
         await db.flush()
-        _note(db, part, quantity, value, reason)
+        note(db, part, quantity, value, reason)
         await bookings.move_along(db, lot, part, along)
         await remember(db, sent, part.id)
         shown = {"quantity": (plain(had), plain(lot.quantity)), "split_into": (None, code)}
@@ -624,6 +581,7 @@ async def create_write_off(
             return await _write_off(db, earlier)
         view = await _to_change(db, lot_id)
         lot = view.lot
+        bookings.check_left(lot, quantity)
         bookings.check_free(lot, view.booked, quantity)
         made = await _add_write_off(db, lot, code, quantity, kind, note)
         await remember(db, sent, made.id)
@@ -731,7 +689,7 @@ async def _settle(
 ) -> None:
     await lock_items(db, {count.item_id})
     item = await _stockable(db, count.item_id)
-    place = await _place(db, count.location_id)
+    place = await hold_place(db, count.location_id)
     here = (Lot.item_id == item.id, Lot.location_id == place.id, REMAINING > 0)
     lots = await repository.lots_to_change(db, *here)
     on_hand = sum((lot.remaining for lot in lots), Decimal(0))

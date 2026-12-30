@@ -1,7 +1,8 @@
 import { StatusTag, useDecimal } from "@mrp/ui";
-import { Descriptions, Table, Typography } from "antd";
+import { Descriptions, Table } from "antd";
 
 import { useT } from "../../i18n";
+import { DocumentTotals } from "../../components/DocumentTotals";
 import { itemsOf, ItemLinks } from "./InquiryLines";
 import {
   QUOTATION_STATUSES,
@@ -30,50 +31,6 @@ export function QuotationStatusTag(props: Pick<QuotationInList, "status" | "is_e
         </>
       )}
     </>
-  );
-}
-
-type Totals = NonNullable<Content["totals"]>;
-
-export function QuotationTotals(props: {
-  totals?: Totals | null;
-  currency: string;
-  discount?: string;
-  taxRate?: string;
-  /** Why there may be none. */
-  without: string;
-}) {
-  const { totals, currency, discount, taxRate, without } = props;
-  const t = useT();
-  const decimal = useDecimal();
-  if (!totals) return <Typography.Paragraph type="secondary">{without}</Typography.Paragraph>;
-  const rows: [string, string][] = [
-    [t("quotation.linesTotal"), decimal(totals.lines_total, 2)],
-    ...(Number(totals.discount)
-      ? [
-          [
-            t("quotation.discountOf", { percent: discount ?? "" }),
-            `−${decimal(totals.discount, 2)}`,
-          ] as [string, string],
-        ]
-      : []),
-    [t("quotation.taxOf", { percent: taxRate ?? "" }), decimal(totals.tax, 2)],
-  ];
-  return (
-    <dl className="quotation-totals">
-      {rows.map(([name, value]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-      <div className="quotation-totals__gross">
-        <dt>{t("quotation.gross")}</dt>
-        <dd>
-          {decimal(totals.gross, 2)} {currency}
-        </dd>
-      </div>
-    </dl>
   );
 }
 
@@ -185,7 +142,7 @@ export function QuotationContent({ content }: { content: Content }) {
             : []),
         ]}
       />
-      <QuotationTotals
+      <DocumentTotals
         totals={content.totals}
         currency={currency}
         discount={content.discount}

@@ -37,6 +37,7 @@ export function DataList<T extends { id: string }>(props: {
         <Table<T>
           rowKey="id"
           dataSource={items}
+          scroll={{ x: true }} // a wide list scrolls, not the page
           columns={columns.map((column) =>
             column.sorter ? { ...column, sortOrder: orderOf(String(column.key), state.sort) } : column,
           )}

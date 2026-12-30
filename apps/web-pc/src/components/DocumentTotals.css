@@ -1,0 +1,21 @@
+.document-totals {
+  max-width: 360px;
+  margin: 16px 0 16px auto;
+}
+
+.document-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 2px 0;
+}
+
+.document-totals dt,
+.document-totals dd {
+  margin: 0;
+}
+
+.document-totals__gross {
+  border-top: 1px solid rgb(128 128 128 / 35%);
+  font-weight: 600;
+}

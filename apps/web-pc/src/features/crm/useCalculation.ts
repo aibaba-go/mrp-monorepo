@@ -1,7 +1,6 @@
 import { call, type components } from "@mrp/api-client";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 
+import { useAnswer } from "../../components/useAnswer";
 import { useCompany } from "../../layout/company";
 import { isDecimal, isPercent, plainNumber } from "../../components/quantities";
 import type { OrderValues } from "./orderFields";
@@ -53,30 +52,6 @@ function questionOfOrder({ currency, discount, tax_rate, lines }: TypedOrder) {
     isPercent(question.tax_rate) &&
     question.lines.every(({ quantity }) => isQuantity(quantity));
   return fine ? question : undefined;
-}
-
-/** What the server answers to what is being typed, a moment after the last key. */
-function useAnswer<Q, A>(list: string, question: Q | undefined, ask: (question: Q) => Promise<A>) {
-  const { key } = useCompany();
-  const text = JSON.stringify(question ?? null);
-  const [asked, setAsked] = useState(text);
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked(text), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const { data, error, isFetching } = useQuery({
-    queryKey: key(list, "calculation", asked),
-    queryFn: () => ask(JSON.parse(asked) as Q),
-    enabled: asked !== "null",
-    placeholderData: keepPreviousData,
-    staleTime: 0,
-  });
-  return {
-    data: text === "null" ? undefined : data,
-    error,
-    /** It answers what is in the form now. */
-    current: asked === text && !isFetching,
-  };
 }
 
 /** Sums, and for those who may see them costs, of what is being typed (FR-INQ-10, 11). The

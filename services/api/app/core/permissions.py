@@ -19,6 +19,7 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "routings": _ALL,
     "work_centers": _ALL,
     "vendors": _ALL,  # also purchase terms
+    "purchase_orders": _ALL,  # changing them needs costs:read as well
     "costs": (READ, UPDATE),  # what we pay
     "stock": _ALL,  # lots, locations, write-offs and the ledger
     "settings": (READ, UPDATE),
@@ -46,6 +47,7 @@ type RecordKind = Literal[
     "lot",
     "member",
     "number_series",
+    "purchase_order",
     "purchase_term",
     "quotation",
     "role",
@@ -73,6 +75,7 @@ RECORD_KINDS: dict[RecordKind, str] = {
     "lot": "stock",
     "member": "members",
     "number_series": "settings",
+    "purchase_order": "purchase_orders",
     "purchase_term": "vendors",
     "role": "roles",
     "routing": "routings",

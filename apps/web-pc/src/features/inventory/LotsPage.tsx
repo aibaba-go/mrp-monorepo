@@ -39,8 +39,8 @@ function useColumns(ofOneItem = false): NonNullable<TableProps<LotRow>["columns"
       render: (_, lot) => (
         <Space size={8}>
           <Link to={path(`/lots/${lot.id}`)}>{lot.code}</Link>
-          {lot.status === "canceled" && (
-            <StatusTag tone="neutral">{t(LOT_STATES.canceled)}</StatusTag>
+          {lot.status !== "received" && (
+            <StatusTag tone="neutral">{t(LOT_STATES[lot.status])}</StatusTag>
           )}
         </Space>
       ),
@@ -59,13 +59,18 @@ function useColumns(ofOneItem = false): NonNullable<TableProps<LotRow>["columns"
             ),
           },
         ]),
-    { key: "location", title: t("location"), sorter: !ofOneItem, dataIndex: "location_code" },
+    {
+      key: "location",
+      title: t("location"),
+      sorter: !ofOneItem,
+      render: (_, lot) => (lot.expected_on ? "–" : lot.location_code),
+    },
     {
       key: "remaining",
       title: t("lot.remaining"),
       align: "right",
       sorter: !ofOneItem,
-      render: (_, lot) => `${decimal(lot.remaining)} ${lot.unit_name}`,
+      render: (_, lot) => `${decimal(lot.expected_quantity ?? lot.remaining)} ${lot.unit_name}`,
     },
     {
       title: t("lot.free"),
@@ -93,7 +98,8 @@ function useColumns(ofOneItem = false): NonNullable<TableProps<LotRow>["columns"
       key: "received_at",
       title: t("lot.received"),
       sorter: !ofOneItem,
-      render: (_, { received_at }) => day(received_at),
+      render: (_, { received_at, expected_on }) =>
+        expected_on ? t("lot.expectedOn", { day: expected_on }) : day(received_at),
     },
   ];
 }
@@ -199,6 +205,11 @@ export function StockOfItem(props: {
           {t("stock")}
           {level.data !== undefined && `: ${decimal(onHand)} ${item.unit_name}`}
         </Typography.Title>
+        {level.data?.expected != null && level.data.expected !== "0" && (
+          <span>
+            {t("stock.expected")}: {decimal(level.data.expected)} {item.unit_name}
+          </span>
+        )}
         {level.data?.available != null && level.data.available !== onHand && (
           <span>
             {t("stock.available")}: {decimal(level.data.available)} {item.unit_name}

@@ -86,7 +86,10 @@ const pageOf = (items: unknown[]) => ({
   more: false,
 });
 
-function setUp(path: string, options: { permissions?: string[]; terms?: Term[]; item?: Body } = {}) {
+function setUp(
+  path: string,
+  options: { permissions?: string[]; terms?: Term[]; item?: Body } = {},
+) {
   const { permissions = ALL, terms = [BOX] } = options;
   let vendor = WOOD;
   const sent: [string, Body | undefined, string | null][] = [];
@@ -128,8 +131,7 @@ function setUp(path: string, options: { permissions?: string[]; terms?: Term[]; 
   return { asked, backend, sent };
 }
 
-const press = async (name: string) =>
-  userEvent.click(await screen.findByRole("button", { name }));
+const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 const type = async (field: string, text: string) => {
   const input = await screen.findByLabelText(field);
   await userEvent.clear(input);
@@ -205,7 +207,9 @@ it("somebody else has saved the vendor meanwhile: both values, then mine", async
   const contacts = [{ name: "Mali", job_title: null, phone: null, email: null }];
   backend.handlers["GET /vendors/wood"] = () => ({ ...WOOD, contacts, version: 9 });
   await press("Save vendor");
-  expect(await screen.findByRole("row", { name: "Contacts Mali Not changed by you" })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("row", { name: "Contacts Mali Not changed by you" }),
+  ).toBeInTheDocument();
   expect(screen.getByRole("row", { name: "Lead time 3 5" })).toBeInTheDocument();
   await press("Keep mine and save");
   await waitFor(() => expect(sent).toEqual([["change", { lead_time_days: 5 }, '"9"']]));

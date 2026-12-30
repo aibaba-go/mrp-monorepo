@@ -2,15 +2,17 @@
 
 import uuid
 from collections.abc import Collection, Sequence
+from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Row, Select, func, insert, select
+from sqlalchemy import ColumnElement, Date, Row, Select, func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.lists import Column, ListQuery, read_page
 from app.modules.inventory.models import (
     REMAINING,
+    USED_FIRST,
     Booking,
     Location,
     Lot,
@@ -85,6 +87,7 @@ async def list_lots(
         "location": Location.code,
         "remaining": REMAINING,
         "received_at": Lot.received_at,
+        "expected_on": func.coalesce(Lot.expected_on, literal(date.max, Date)),
     }
     if costs:  # the order tells about the values as well
         sortable["value"] = Lot.remaining_value
@@ -105,7 +108,7 @@ async def lot_by_id(db: AsyncSession, lot_id: uuid.UUID) -> LotRow | None:
 
 async def lots_to_change(db: AsyncSession, *conditions: ColumnElement[bool]) -> Sequence[Lot]:
     """Locked, as they are after waiting, in the order in which they are used (BR-INV-006)."""
-    statement = select(Lot).where(*conditions).order_by(Lot.received_at, Lot.id).with_for_update()
+    statement = select(Lot).where(*conditions).order_by(*USED_FIRST).with_for_update()
     fresh = statement.execution_options(populate_existing=True)
     return (await db.execute(fresh)).scalars().all()
 
@@ -125,7 +128,7 @@ async def lot_has_code(db: AsyncSession, code: str) -> bool:
 async def newest_lot(db: AsyncSession, item_id: uuid.UUID) -> Lot | None:
     statement = (
         select(Lot)
-        .where(Lot.item_id == item_id, Lot.status == "received")
+        .where(Lot.item_id == item_id, Lot.status == "received", Lot.expected_quantity.is_(None))
         .order_by(Lot.received_at.desc(), Lot.id.desc())
         .limit(1)
     )

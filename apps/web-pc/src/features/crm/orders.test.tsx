@@ -22,7 +22,16 @@ const MOULD: OrderLine = {
 };
 const KEPT = {
   ...{ goods: "missing" as const, booked: "3", unbooked: "2", missing: "2" },
-  bookings: [{ id: "b", lot_id: "lot", lot_code: "L00001", location_code: "MAIN", quantity: "3" }],
+  bookings: [
+    {
+      id: "b",
+      lot_id: "lot",
+      lot_code: "L00001",
+      location_code: "MAIN",
+      quantity: "3",
+      expected_on: null,
+    },
+  ],
 };
 const ORDER: Order = {
   ...{ id: "o", code: "CO00001", customer_id: "world", customer_code: "CU00001" },
@@ -69,7 +78,7 @@ function setUp(
   const backend = new Backend({
     "GET /customer-orders": ({ query }) => {
       asked.push(Object.fromEntries(query));
-      const row = { ...order, gross: "909.5", stocked_lines: 2, ready_lines: 1 };
+      const row = { ...order, gross: "909.5", stocked_lines: 2, booked_lines: 2, ready_lines: 1 };
       return pageOf((options.listed ?? [{}]).map((one) => ({ ...row, ...one })));
     },
     "GET /customer-orders/o": () => order,
@@ -238,7 +247,7 @@ it("AC-SAL-02 AC-SAL-03 goods are booked, and what is typed meanwhile stays", as
   await press("Choose lot: Table");
   const form = await dialog();
   await userEvent.click(await form.findByRole("combobox", { name: "Lot" }));
-  expect(asked.at(-1)).toMatchObject({ item_id: "table", free: "true" });
+  expect(asked.at(-1)).toMatchObject({ item_id: "table", state: "bookable" });
   await userEvent.click(await screen.findByTitle(/^L00002/));
   expect(form.getByLabelText("Quantity")).toHaveValue("1.5");
   await userEvent.click(form.getByRole("combobox", { name: "Lot" }));
@@ -263,6 +272,17 @@ it("AC-INV-45 the warehouse books without seeing prices", async () => {
   setUp("/customer-orders/o", { permissions: [...READ, "stock:update"], order: WAITING });
   expect(await screen.findByRole("button", { name: "Book goods" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Release: Table" })).toBeInTheDocument();
+});
+
+it("AC-PUR-20 shows when the goods come, and whether that is in time", async () => {
+  const later = { ...KEPT.bookings[0]!, expected_on: "2027-01-05" };
+  const line = { ...LINE, ...KEPT, goods: "delayed" as const, missing: "0", bookings: [later] };
+  setUp("/customer-orders/o", { order: { status: "preparing", lines: [line] } });
+  const row = await screen.findByRole("row", { name: /L00001/ });
+  expect(row).toHaveTextContent("expected on 2027-01-05");
+  expect(row).toHaveTextContent("Delayed");
+  expect(screen.getByText("Preparing")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Book goods" })).toBeNull();
 });
 
 it("AC-INV-45 who only looks cannot book", async () => {

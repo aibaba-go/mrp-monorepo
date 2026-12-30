@@ -1,0 +1,23 @@
+.purchase-links {
+  margin-bottom: 16px;
+}
+
+.purchase-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.purchase-costs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.purchase-line__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+}

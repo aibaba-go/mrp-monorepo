@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utcnow
 from app.core.errors import AppError, wrong
 from app.core.fields import plain
-from app.modules.inventory.models import REMAINING, Booking, Location, Lot
+from app.modules.inventory.models import LEFT, USED_FIRST, Booking, Location, Lot
 
 # Who needs goods is known by later modules, which `main.py` introduces (DES-001 §3.2).
 type Follow = Callable[[AsyncSession, Collection[uuid.UUID]], Awaitable[None]]
@@ -55,6 +55,7 @@ class Kept:
     booking: Booking
     lot_code: str
     location_code: str
+    expected_on: date | None  # None: it is there
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,17 @@ class Goods:
     @property
     def booked(self) -> Decimal:
         return sum((one.booking.quantity for one in self.kept), Decimal(0))
+
+    @property
+    def there(self) -> Decimal:
+        """Of what is booked."""
+        here = (one.booking.quantity for one in self.kept if one.expected_on is None)
+        return sum(here, Decimal(0))
+
+    @property
+    def last_on(self) -> date | None:
+        """When the last of what is still coming is expected."""
+        return max((one.expected_on for one in self.kept if one.expected_on), default=None)
 
 
 NOTHING = Goods()
@@ -88,22 +100,22 @@ async def of_lines(db: AsyncSession, line_ids: Collection[uuid.UUID]) -> dict[uu
     if not line_ids:
         return {}
     statement = (
-        select(Booking, Lot.code, Location.code)
+        select(Booking, Lot.code, Location.code, Lot.expected_on)
         .outerjoin(Lot, (Lot.tenant_id == Booking.tenant_id) & (Lot.id == Booking.lot_id))
         .outerjoin(
             Location, (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id)
         )
         .where(Booking.line_id.in_(line_ids))
-        .order_by(Lot.received_at, Lot.id)
+        .order_by(*USED_FIRST)
         .execution_options(populate_existing=True)
     )
     kept: dict[uuid.UUID, list[Kept]] = {}
     missing: dict[uuid.UUID, Decimal] = {}
-    for booking, lot_code, location_code in (await db.execute(statement)).all():
+    for booking, lot_code, place, expected_on in (await db.execute(statement)).all():
         if booking.lot_id is None:
             missing[booking.line_id] = booking.quantity
         else:
-            kept.setdefault(booking.line_id, []).append(Kept(booking, lot_code, location_code))
+            kept.setdefault(booking.line_id, []).append(Kept(booking, lot_code, place, expected_on))
     return {
         line_id: Goods(kept.get(line_id, []), missing.get(line_id, Decimal(0)))
         for line_id in kept.keys() | missing.keys()
@@ -144,12 +156,8 @@ async def _free(db: AsyncSession, item_id: uuid.UUID) -> list[tuple[uuid.UUID, D
         .correlate(Lot)
         .scalar_subquery()
     )
-    free = REMAINING - booked
-    statement = (
-        select(Lot.id, free)
-        .where(Lot.item_id == item_id, free > 0)
-        .order_by(Lot.received_at, Lot.id)
-    )
+    free = LEFT - booked
+    statement = select(Lot.id, free).where(Lot.item_id == item_id, free > 0).order_by(*USED_FIRST)
     return [(lot_id, left) for lot_id, left in (await db.execute(statement)).all()]
 
 
@@ -245,9 +253,11 @@ def check_left(lot: Lot, quantity: Decimal) -> None:
 
 
 def check_free(lot: Lot, booked: Decimal, quantity: Decimal) -> None:
-    check_left(lot, quantity)
-    if quantity > lot.remaining - booked:
-        details = {"free": plain(lot.remaining - booked)}
+    """To take out of the lot, or to book."""
+    if lot.expected_quantity is None:
+        check_left(lot, quantity)
+    if quantity > lot.left - booked:
+        details = {"free": plain(lot.left - booked)}
         raise AppError(409, "not_free", "error.not_free", ["quantity"], details)
 
 

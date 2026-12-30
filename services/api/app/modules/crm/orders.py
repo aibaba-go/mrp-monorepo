@@ -8,6 +8,7 @@ are booked in the inventory (`bookings`), and the status of a confirmed order fo
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -83,6 +84,7 @@ _LINE_FIELDS = (
     "deliver_on",
 )
 MOST_LINES = 100
+_GOODS = ("preparing", "ready")  # states of a confirmed order that follow its goods
 
 
 @dataclass(frozen=True)
@@ -92,6 +94,7 @@ class LineView:
     unit_name: str
     bom: recipes.BomInUse | None = None
     goods: inventory.bookings.Goods = inventory.bookings.NOTHING
+    needed_on: date | None = None
 
     @property
     def is_stocked(self) -> bool:
@@ -102,9 +105,21 @@ class LineView:
         """BR-SAL-007; None: nothing is booked for it."""
         if not self.is_stocked:
             return None
-        if self.goods.booked >= self.line.quantity:
+        if self.goods.there >= self.line.quantity:
             return "ready"
-        return "missing" if self.goods.missing else "not_booked"
+        if self.goods.booked < self.line.quantity:
+            return "missing" if self.goods.missing else "not_booked"
+        return self._in_time()
+
+    def _in_time(self) -> str:
+        """Of goods that are still coming; what is late may come today."""
+        today, last = local_today(), self.goods.last_on
+        if self.needed_on is None or last is None:
+            return "expected"
+        coming = max(last, today)
+        if coming > self.needed_on:
+            return "delayed"
+        return "possibly_delayed" if coming == self.needed_on else "expected"
 
 
 @dataclass(frozen=True)
@@ -139,6 +154,7 @@ class ListedOrder:
     customer: Customer
     manager_name: str | None
     stocked_lines: int
+    booked_lines: int
     ready_lines: int
 
 
@@ -194,12 +210,13 @@ async def list_page(
         CustomerOrder.deleted_at.is_not(None)
         if wanted.deleted
         else CustomerOrder.deleted_at.is_(None),
-        CustomerOrder.status == ("confirmed" if wanted.status == "ready" else wanted.status)
+        CustomerOrder.status == ("confirmed" if wanted.status in _GOODS else wanted.status)
         if wanted.status
         else CustomerOrder.status != "canceled",
     ]
-    if wanted.status in ("confirmed", "ready"):
+    if wanted.status in ("confirmed", *_GOODS):
         conditions.append(CustomerOrder.goods_ready.is_(wanted.status == "ready"))
+        conditions.append(CustomerOrder.goods_booked.is_(wanted.status != "confirmed"))
     for column, value in (
         (CustomerOrder.manager_id, wanted.manager_id),
         (CustomerOrder.customer_id, wanted.customer_id),
@@ -210,9 +227,9 @@ async def list_page(
     async with database.begin() as db:
         rows, total, more = await own.list_orders(db, conditions, query)
         names = {member.id: member.name for member in await identity.member_names(db)}
-        counts = await _ready_lines(db, {o.id for o, _ in rows if o.status == "confirmed"})
+        counts = await _counts(db, {o.id for o, _ in rows if o.status == "confirmed"})
     listed = [
-        ListedOrder(o, c, names.get(o.manager_id or o.id), *counts.get(o.id, (0, 0)))
+        ListedOrder(o, c, names.get(o.manager_id or o.id), *counts.get(o.id, (0, 0, 0)))
         for o, c in rows
     ]
     return listed, total, more
@@ -239,6 +256,7 @@ async def _view(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) ->
             unit,
             boms.get(line.bom_id) if line.bom_id else None,
             goods.get(line.id, bookings.NOTHING),
+            line.deliver_on or order.deliver_on,
         )
         for line, item, unit in rows
     ]
@@ -358,37 +376,47 @@ async def _fix_boms(db: AsyncSession, view: OrderView, *, renew: bool = False) -
 # ---- goods
 
 
-async def _ready_lines(
+async def _counts(
     db: AsyncSession, order_ids: Collection[uuid.UUID]
-) -> dict[uuid.UUID, tuple[int, int]]:
-    """(lines that need goods, those that have all of them) of each order."""
+) -> dict[uuid.UUID, tuple[int, int, int]]:
+    """Of each order: lines that need goods, those that have them booked, and those whose goods
+    are there."""
     if not order_ids:
         return {}
     lines = await own.goods_of_orders(db, order_ids)
     goods = await bookings.of_lines(db, {line_id for _, line_id, _ in lines})
-    counts: dict[uuid.UUID, tuple[int, int]] = {}
+    counts: dict[uuid.UUID, tuple[int, int, int]] = {}
     for order_id, line_id, quantity in lines:
-        stocked, ready = counts.get(order_id, (0, 0))
-        has_all = goods.get(line_id, bookings.NOTHING).booked >= quantity
-        counts[order_id] = (stocked + 1, ready + has_all)
+        stocked, booked, ready = counts.get(order_id, (0, 0, 0))
+        has = goods.get(line_id, bookings.NOTHING)
+        counts[order_id] = (
+            stocked + 1,
+            booked + (has.booked >= quantity),
+            ready + (has.there >= quantity),
+        )
     return counts
 
 
-async def _have_all(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-    """The orders whose goods are all there (BR-SAL-008). Nobody says when services are ready."""
-    counts = await _ready_lines(db, order_ids)
-    return {order_id for order_id, (stocked, ready) in counts.items() if stocked == ready}
+async def _by_goods(
+    db: AsyncSession, order_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[bool, bool]]:
+    """(all booked, all there) of orders that need goods (BR-SAL-008). Nobody says when services
+    are ready."""
+    counts = await _counts(db, order_ids)
+    return {one: (all_ == booked, all_ == ready) for one, (all_, booked, ready) in counts.items()}
 
 
 async def follow_goods(db: AsyncSession, order_ids: Collection[uuid.UUID]) -> None:
     """The goods of these orders have changed."""
     await db.flush()
-    ready = await _have_all(db, order_ids)
+    found = await _by_goods(db, order_ids)
     for order in await own.lock(db, order_ids):
-        if order.status != "confirmed" or order.goods_ready == (order.id in ready):
+        booked, ready = found.get(order.id, (False, False))
+        same = (order.goods_booked, order.goods_ready) == (booked, ready)
+        if order.status != "confirmed" or same:
             continue
         before = order.state
-        await own.set_ready(db, order.id, order.id in ready)
+        await own.set_goods(db, order.id, booked=booked, ready=ready)
         await db.refresh(order)
         customer = await repository.customer_by_id(db, order.customer_id)
         assert customer is not None  # rows of customers stay
@@ -547,7 +575,8 @@ async def _adjust_goods(
             await bookings.want(db, _need(order, line.line), target)
     served = await bookings.serve(db, freed)
     await follow_goods(db, served - {order.id})
-    order.goods_ready = order.id in await _have_all(db, {order.id})
+    found = await _by_goods(db, {order.id})
+    order.goods_booked, order.goods_ready = found.get(order.id, (False, False))
 
 
 # ---- writing
@@ -777,7 +806,7 @@ async def reopen(database: Database, order_id: uuid.UUID, version: int) -> Order
         for one in view.lines:
             one.line.bom_id = one.line.bom_revision = None
         view.order.status, view.order.confirmed_at = "draft", None
-        view.order.goods_ready = False
+        view.order.goods_booked = view.order.goods_ready = False
         return await _saved(db, view, before)
 
 
@@ -795,7 +824,8 @@ async def cancel(database: Database, order_id: uuid.UUID, version: int) -> Order
         view = await _open(db, order_id, version, "confirmed", goods=True)
         before = _in_words(view)
         await _give_back(db, view)
-        view.order.status, view.order.goods_ready = "canceled", False
+        view.order.status = "canceled"
+        view.order.goods_booked = view.order.goods_ready = False
         return await _saved(db, view, before)
 
 

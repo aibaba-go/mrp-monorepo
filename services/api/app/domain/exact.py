@@ -24,6 +24,11 @@ def rounded(value: Decimal, decimals: int) -> Decimal:
     return value.quantize(Decimal(1).scaleb(-decimals), context=_ROOM)
 
 
+def rounded_up(value: Decimal, decimals: int) -> Decimal:
+    factor = Decimal(1).scaleb(decimals)
+    return rounded(divide(whole_up(multiply(value, factor)), factor), decimals)
+
+
 def whole_up(value: Decimal) -> Decimal:
     """The next whole number. 2 that was made of 3 × 0.666…7 is 2, not 3."""
     return rounded(value, 20).to_integral_value(ROUND_CEILING, _ROOM)
