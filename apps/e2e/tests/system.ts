@@ -36,12 +36,9 @@ export const test = base.extend<{ windows: void }>({
       for (const page of pages.filter((one) => !one.isClosed())) {
         const shown = await page.locator("body").ariaSnapshot({ timeout: 2000 }).catch(String);
         const log = await page
-          .evaluate(() => (window as unknown as { log: string[] }).log.slice(-14).join("
-"))
+          .evaluate(() => (window as unknown as { log: string[] }).log.slice(-14).join("\n"))
           .catch(String);
-        console.log(`EVENTS ${page.url()}
-${log}
-EVENTS-END`);
+        console.log(`EVENTS ${page.url()}\n${log}\nEVENTS-END`);
         console.log(`---- ${page.url().replace(/#.*/, "")}
 ${shown}`);
       }
