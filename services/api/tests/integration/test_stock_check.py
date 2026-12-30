@@ -2,10 +2,13 @@
 the fixtures of the other tests (AC-INV-11); here is what it finds when something is wrong."""
 
 import logging
+import uuid
+from datetime import timedelta
 
 import pytest
 
 from app import cli
+from app.core.clock import utcnow
 from app.core.jobs import service
 from app.core.tenancy import current_tenant
 from app.workers import stock_check
@@ -15,7 +18,7 @@ from tests.conftest import process_env
 from tests.integration.conftest import UNKNOWN_ID, code_of
 from tests.integration.test_inventory import PLACES
 from tests.integration.test_items import ANN, BOB, FORBIDDEN
-from tests.integration.test_purchase_orders import Buyer
+from tests.integration.test_purchase_orders import Buyer, soon
 
 CHECK = "/stock-check"
 
@@ -61,7 +64,7 @@ async def test_ac_inv_50_no_differences(shop):
         ),
         (
             "booking SET quantity = 91",
-            ["lot_booked L00001 90 91", "order_booked CO00001 30 91"],
+            ["lot_booked L00001 90 91", "order_booked CO00001 – Table top 30 91"],
         ),
         (
             "booking SET item_id = (SELECT id FROM mrp.item WHERE name = 'Leg')",
@@ -79,19 +82,34 @@ async def test_ac_inv_50_no_differences(shop):
             "customer_order SET status = 'canceled' WHERE code = 'CO00001'",
             ["order_released CO00001 None None"],
         ),
-        ("lot SET expected_quantity = 39 WHERE code = 'L00002'", ["purchase_goods PO00001 40 39"]),
         (
-            "purchase_order SET expected_on = expected_on + 1",
-            ["purchase_goods PO00001 40 40"],
+            "lot SET expected_quantity = 39 WHERE code = 'L00002'",
+            ["purchase_goods PO00001 – Table top 40 39"],
+        ),
+        (
+            f"booking SET order_id = '{UNKNOWN_ID}'",
+            [f"order_item {UNKNOWN_ID} None None"],
+        ),
+        (
+            "purchase_order_line SET received_at = now()",
+            [
+                "purchase_received PO00001 – Table top None None",
+                "purchase_status PO00001 None None",
+                "purchase_lot L00002 0 40",
+            ],
+        ),
+        (
+            "purchase_order SET expected_on = '2099-01-05'",
+            [f"purchase_day PO00001 – Table top 2099-01-05 {soon(7)}"],
         ),
         (
             "purchase_order SET status = 'canceled'",
-            ["purchase_goods PO00001 40 40"],
+            ["purchase_goods PO00001 – Table top 0 40"],
         ),
         ("purchase_order SET status = 'received'", ["purchase_status PO00001 None None"]),
         (
             "purchase_order_line SET lot_id = NULL",
-            ["purchase_lot L00002 0 40", "purchase_goods PO00001 40 None"],
+            ["purchase_goods PO00001 – Table top 40 None", "purchase_lot L00002 0 40"],
         ),
     ],
 )
@@ -103,6 +121,17 @@ async def test_ac_inv_51_what_is_wrong(shop, damage, found, caplog):
     assert entry.levelno == logging.ERROR
     assert found[0].split()[0] in entry.getMessage() and "00001" not in entry.getMessage()
     assert await shop.api.stock_differences(other) == []
+
+
+async def test_a_canceled_order_whose_goods_have_come(shop):
+    [order] = (await shop.get("/purchase-orders"))["items"]
+    await shop.receive(await shop.bought_order(order), "40")
+    assert await shop.api.stock_differences(shop.company) == []
+    await shop.api.sql("UPDATE mrp.purchase_order SET status = 'canceled'")
+    assert await shop.api.stock_differences(shop.company) == [
+        "purchase_goods PO00001 – Table top 0 40",
+        "purchase_status PO00001 None None",
+    ]
 
 
 async def test_ac_inv_52_each_company_by_itself(shop, db, queue):
@@ -123,12 +152,21 @@ async def test_ac_inv_52_each_company_by_itself(shop, db, queue):
     worker = Worker(queue, db, registry, WorkerOptions(retry_base_seconds=600))
     await worker.schedule()
     await worker.schedule()  # another worker does the same
+    waits = await shop.api.sql("SELECT max(run_at) - now() < interval '30 minutes' FROM mrp.job")
+    assert waits[0][0]
+    old = "INSERT INTO mrp.job (tenant_id, kind, status, finished_at) VALUES (:id, :kind, :s, :at)"
+    long_ago = utcnow() - timedelta(days=31)
+    for kind, status in (("old", "done"), ("old", "failed")):
+        await shop.api.sql(old, id=uuid.UUID(second.id), kind=kind, s=status, at=long_ago)
+    await shop.api.sql("UPDATE mrp.job SET run_at = now() WHERE kind = 'stock.check'")
     while await worker.run_once():
         pass
     jobs = await shop.api.sql(
         "SELECT tenant_id::text, status FROM mrp.job WHERE kind = 'stock.check' ORDER BY status"
     )
     assert [tuple(one) for one in jobs] == [(second.id, "done"), (first.id, "queued")]
+    kept = await shop.api.sql("SELECT status FROM mrp.job WHERE kind = 'old'")
+    assert [one[0] for one in kept] == ["failed"]
     checked = await shop.api.sql("SELECT tenant_id::text FROM mrp.stock_check")
     assert [one[0] for one in checked] == [second.id]
     assert third.id not in {one[0] for one in jobs}
@@ -174,10 +212,10 @@ async def test_from_the_command_line(shop, migrated, monkeypatch, capsys):
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    company = cli.uuid.UUID(shop.company.id)
+    company = uuid.UUID(shop.company.id)
     assert await cli._check_stock(company) == 0
     await shop.api.sql("UPDATE mrp.lot SET quantity = 95 WHERE code = 'L00001'")
     assert await cli._check_stock(company) == 1
     said = capsys.readouterr().out
     assert "0 differences" in said and "lot_quantity L00001: expected 90, found 85" in said
-    assert await cli._check_stock(cli.uuid.UUID(UNKNOWN_ID)) == 2
+    assert await cli._check_stock(uuid.UUID(UNKNOWN_ID)) == 2

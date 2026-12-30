@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import time, timedelta
 
 from app.core.clock import ZONE
 from app.core.events import EVENTS
@@ -11,5 +11,7 @@ def build_registry() -> JobRegistry:
     registry = JobRegistry()
     EVENTS.register_jobs(registry)
     registry.register(stock_check.KIND, stock_check.run)
-    registry.schedule_daily(stock_check.KIND, time(2), ZONE, every_company=True)
+    registry.schedule_daily(
+        stock_check.KIND, time(2), ZONE, every_company=True, spread=timedelta(minutes=30)
+    )
     return registry

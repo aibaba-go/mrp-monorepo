@@ -411,6 +411,10 @@ it("AC-INV-53 an administrator sees what the check of last night has found", asy
     differences: [
       { ...lot, expected: "1100", found: "90" },
       { ...order, name: "CO00001", expected: null, found: null },
+      {
+        ...{ check: "purchase_day", record_kind: "purchase_order", record_id: "p" },
+        ...{ name: "PO00001 – Table top", expected: "2027-01-05", found: "2027-01-06" },
+      },
     ],
   });
   const notice = await screen.findByRole("alert");
@@ -418,6 +422,7 @@ it("AC-INV-53 an administrator sees what the check of last night has found", asy
   expect(notice).toHaveTextContent(
     "L00001: Quantity, against its movements (should be 1,100, is 90)",
   );
+  expect(notice).toHaveTextContent("(should be 2027-01-05, is 2027-01-06)");
   expect(within(notice).getByRole("link", { name: "CO00001" })).toHaveAttribute(
     "href",
     "/c/a/customer-orders/o",

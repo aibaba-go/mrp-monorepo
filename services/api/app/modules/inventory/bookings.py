@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, delete, func, select, update
+from sqlalchemy import ColumnElement, Subquery, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utcnow
@@ -346,3 +346,27 @@ async def move_along(db: AsyncSession, lot: Lot, part: Lot, quantity: Decimal) -
         )
         await _less(db, booking, moved)
         quantity -= moved
+
+
+def held() -> Subquery:
+    """For the nightly check, to be joined: what is booked for each line, with its gap (`wanted`),
+    without it (`booked`), and of goods that are there already (`there`)."""
+    of_lot = Booking.lot_id.is_not(None)
+    there = of_lot & Lot.expected_quantity.is_(None)
+
+    def total(*conditions: ColumnElement[bool]) -> ColumnElement[Decimal]:
+        return func.coalesce(func.sum(Booking.quantity).filter(*conditions), 0)
+
+    return (
+        select(
+            Booking.order_id,
+            Booking.line_id,
+            Booking.item_id,
+            func.sum(Booking.quantity).label("wanted"),
+            total(of_lot).label("booked"),
+            total(there).label("there"),
+        )
+        .outerjoin(Lot, Lot.id == Booking.lot_id)
+        .group_by(Booking.order_id, Booking.line_id, Booking.item_id)
+        .subquery("held")
+    )

@@ -4,15 +4,17 @@ for its own tables; `workers/stock_check.py` puts them together."""
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DateTime, UniqueConstraint, func, select, text
+from sqlalchemy import DateTime, Executable, UniqueConstraint, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
+from app.core.fields import plain
 from app.core.tenant_tables import TenantMixin
 
 MOST_SHOWN = 100
@@ -20,7 +22,7 @@ MOST_SHOWN = 100
 
 @dataclass(frozen=True)
 class Difference:
-    """Two things in a record that should agree. Quantities are texts, as in all JSON."""
+    """Two things in a record that should agree. `expected` and `found` are quantities or days."""
 
     check: str
     record_kind: str
@@ -42,10 +44,19 @@ class StockCheck(TenantMixin, Base):
     differences: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
-async def differences(db: AsyncSession, statement: str) -> list[Difference]:
-    """`statement` has the columns of a Difference, in this order."""
-    rows = (await db.execute(text(statement))).all()
-    return [Difference(row[0], row[1], str(row[2]), *row[3:]) for row in rows]
+async def differences(db: AsyncSession, *statements: Executable) -> list[Difference]:
+    """Each statement has the columns of a Difference, in this order, and sees one moment."""
+    found: list[Difference] = []
+    for statement in statements:
+        for check, kind, record_id, name, *values in (await db.execute(statement)).all():
+            found.append(Difference(check, kind, str(record_id), name, *map(_in_words, values)))
+    return found
+
+
+def _in_words(value: Decimal | date | None) -> str | None:
+    if isinstance(value, date):
+        return value.isoformat()
+    return None if value is None else plain(value)
 
 
 def counts(found: Sequence[Difference]) -> dict[str, int]:

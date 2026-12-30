@@ -1,7 +1,12 @@
 """What has to agree for lots, their ledger and their bookings (INV-02 to 05, 07). One statement
 sees one moment, so nobody has to wait for it."""
 
-LOTS = """
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import checks
+
+_LOTS = text("""
 WITH moved AS (
   SELECT lot_id, sum(quantity) AS quantity, sum(value) AS value FROM mrp.stock_move GROUP BY 1
 ), gone AS (
@@ -35,6 +40,9 @@ WITH moved AS (
   SELECT DISTINCT 'lot_item', lot.id, lot.code, NULL::numeric, NULL::numeric
     FROM mrp.booking b JOIN mrp.lot ON lot.id = b.lot_id WHERE lot.item_id <> b.item_id
 )
-SELECT "check", 'lot', id, code, trim_scale(expected)::text, trim_scale(found)::text
-FROM wrong ORDER BY code, "check"
-"""
+SELECT "check", 'lot', id, code, expected, found FROM wrong ORDER BY code, "check"
+""")
+
+
+async def differences(db: AsyncSession) -> list[checks.Difference]:
+    return await checks.differences(db, _LOTS)

@@ -2655,10 +2655,10 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_lot" | "purchase_status";
+            check: "lot_quantity" | "lot_value" | "lot_consumed" | "lot_booked" | "lot_item" | "order_booked" | "order_item" | "order_status" | "order_released" | "purchase_goods" | "purchase_day" | "purchase_received" | "purchase_lot" | "purchase_status";
             /**
              * Expected
-             * @description Empty where there are no two quantities
+             * @description A quantity; a day for `purchase_day`; or empty
              */
             expected: string | null;
             /** Found */

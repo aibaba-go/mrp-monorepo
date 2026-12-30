@@ -229,13 +229,15 @@ class CheckDifference(BaseModel):
         "order_status",
         "order_released",
         "purchase_goods",
+        "purchase_day",
+        "purchase_received",
         "purchase_lot",
         "purchase_status",
     ]
     record_kind: Literal["lot", "customer_order", "purchase_order"]
     record_id: uuid.UUID
     name: str
-    expected: str | None = Field(description="Empty where there are no two quantities")
+    expected: str | None = Field(description="A quantity; a day for `purchase_day`; or empty")
     found: str | None
 
 

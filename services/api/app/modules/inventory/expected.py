@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import Subquery, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -176,3 +176,9 @@ async def settle(
     kept = {one.order_id for one in await bookings.on_lots(db, set((await db.scalars(lots)).all()))}
     served = await bookings.serve(db, item_ids)
     await bookings.tell(db, served | set(orders) | kept)
+
+
+def lots() -> Subquery:
+    """For the nightly check, to be joined: what each lot says about goods that are coming."""
+    columns = (Lot.id, Lot.code, Lot.status, Lot.expected_quantity, Lot.expected_on)
+    return select(*columns).subquery("lots")

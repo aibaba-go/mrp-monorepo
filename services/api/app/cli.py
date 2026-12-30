@@ -82,7 +82,9 @@ async def _operator(action: str, username: str) -> int:
 
 async def _check_stock(company_id: uuid.UUID) -> int:
     """1 when there are differences, for scripts."""
-    engine = create_engine(load_worker_settings())
+    settings = load_worker_settings()
+    configure_logging()
+    engine = create_engine(settings)
     try:
         await verify_account(engine)
         with company_scope(company_id):

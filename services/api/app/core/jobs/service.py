@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,11 @@ async def enqueue(
     )
 
 
+async def forget_done(db: AsyncSession) -> None:
+    """Jobs of the current company that are done since a month. Those that have failed stay."""
+    await repository.delete_done(db, timedelta(days=30))
+
+
 async def enqueue_scheduled(
     db: AsyncSession, schedules: Iterable[DailySchedule], now: datetime
 ) -> int:
@@ -44,7 +49,8 @@ async def enqueue_scheduled(
             created += await repository.insert_for_companies(
                 db,
                 schedule.kind,
-                run_at=planned,
+                planned=planned,
+                spread=schedule.spread,
                 max_retries=DEFAULT_MAX_RETRIES,
                 dedupe_key=key,
             )

@@ -37,15 +37,15 @@ export function StockCheckNotice() {
         <>
           {t("stockCheck.text")}
           <ul>
-            {data.differences.map((one) => (
-              <li key={`${one.check} ${one.record_id} ${one.found}`}>
+            {data.differences.map((one, index) => (
+              <li key={index}>
                 <Link to={path(`/${PAGES[one.record_kind]}/${one.record_id}`)}>{one.name}</Link>:{" "}
                 {t(`stockCheck.${one.check}` as TextKey)}
                 {one.expected != null &&
                   one.found != null &&
                   ` (${t("stockCheck.values", {
-                    expected: decimal(one.expected),
-                    found: decimal(one.found),
+                    expected: one.check === "purchase_day" ? one.expected : decimal(one.expected),
+                    found: one.check === "purchase_day" ? one.found : decimal(one.found),
                   })})`}
               </li>
             ))}

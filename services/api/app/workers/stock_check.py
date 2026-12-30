@@ -6,10 +6,11 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import checks
+from app.core.jobs import service as jobs
 from app.core.jobs.registry import JobContext
-from app.modules.crm.checks import ORDERS
-from app.modules.inventory.checks import LOTS
-from app.modules.purchasing.checks import EXPECTED
+from app.modules.crm import checks as orders
+from app.modules.inventory import checks as stock
+from app.modules.purchasing import checks as purchases
 
 logger = logging.getLogger("app.stock_check")
 KIND = "stock.check"
@@ -18,9 +19,11 @@ KIND = "stock.check"
 async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> list[checks.Difference]:
     """Of the current company; keeps the result."""
     async with sessionmaker.begin() as db:
-        found: list[checks.Difference] = []
-        for statement in (LOTS, ORDERS, EXPECTED):
-            found += await checks.differences(db, statement)
+        found = [
+            *await stock.differences(db),
+            *await orders.differences(db),
+            *await purchases.differences(db),
+        ]
         await checks.save(db, found)
     if found:
         # numbers only: names of records do not belong into the log
@@ -30,3 +33,5 @@ async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> list[checks.D
 
 async def run(context: JobContext) -> None:
     await check(context.sessionmaker)
+    async with context.sessionmaker.begin() as db:
+        await jobs.forget_done(db)  # otherwise each night would leave a row for ever
