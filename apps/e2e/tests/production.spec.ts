@@ -31,23 +31,12 @@ test("AC-MFG-01, 02, 03, 07, 15 an order is made, with a part that is made too",
   await menu(page, "Items");
   await load(
     "items",
-    "Name,Group,Unit,Source
-Lamp,Lamps,pcs,made
-Module,Lamps,pcs,made
-Board,Lamps,pcs,purchased
-",
+    "Name,Group,Unit,Source\nLamp,Lamps,pcs,made\nModule,Lamps,pcs,made\nBoard,Lamps,pcs,purchased\n",
     /Create groups/,
   );
-  await load("boms", "Product,Part,Quantity
-Lamp,Module,1
-Module,Board,1
-");
-  await load("stock", "Item,Quantity,Unit cost
-Board,20,3
-");
-  await load("customers", "Name
-Furniture World
-");
+  await load("boms", "Product,Part,Quantity\nLamp,Module,1\nModule,Board,1\n");
+  await load("stock", "Item,Quantity,Unit cost\nBoard,20,3\n");
+  await load("customers", "Name\nFurniture World\n");
 
   // somebody orders 5 lamps
   await menu(page, "Customers");
