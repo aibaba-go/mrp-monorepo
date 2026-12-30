@@ -8,3 +8,16 @@ body {
   color: var(--text);
   font-family: var(--font-stack);
 }
+
+/* When an answer comes at once, the "loading" icon of a button goes before it has grown: its width
+ * goes from 0 to 0, so no transition ends, and antd would keep it for ever. Nobody would see it, but
+ * the button would be read out as "loading …". An animation always ends. */
+@keyframes motion-ends {
+  to {
+    --motion-ends: 1;
+  }
+}
+
+.ant-btn-loading-icon-motion-leave-active {
+  animation: motion-ends 0.35s;
+}

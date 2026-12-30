@@ -22,7 +22,15 @@ import { RecordDialog } from "../../components/RecordDialog";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { MoveDialog, WriteOffDialog } from "./dialogs";
-import { CURRENCY, LOT_SOURCES, LOT_STATES, STOCK, type Lot } from "./fields";
+import {
+  CURRENCY,
+  LOT_SOURCES,
+  LOT_STATES,
+  ORDER_PAGES,
+  STOCK,
+  type Lot,
+  type LotBooking,
+} from "./fields";
 import "./inventory.css";
 import { MoveList } from "./MoveList";
 
@@ -194,12 +202,11 @@ function BookingsOfLot({ lot }: { lot: Lot }) {
             columns={[
               {
                 title: t("order"),
-                render: (_, { order_id, order_code }) =>
-                  orders ? (
-                    <Link to={path(`/customer-orders/${order_id}`)}>{order_code}</Link>
-                  ) : (
-                    order_code
-                  ),
+                render: (_, { order_kind, order_id, order_code }) => {
+                  const { page, needs } = ORDER_PAGES[order_kind];
+                  if (!can(needs)) return order_code;
+                  return <Link to={path(`/${page}/${order_id}`)}>{order_code}</Link>;
+                },
               },
               {
                 title: t("stock.quantity"),
@@ -211,16 +218,18 @@ function BookingsOfLot({ lot }: { lot: Lot }) {
                 ? [
                     {
                       title: t("actions"),
-                      render: (_: unknown, one: (typeof bookings)[number]) => (
-                        <Button
-                          size="small"
-                          disabled={release.pending}
-                          aria-label={`${t("order.release")}: ${one.order_code}`}
-                          onClick={() => void release.run(one.order_id, one.id)}
-                        >
-                          {t("order.release")}
-                        </Button>
-                      ),
+                      // parts of a manufacturing order are released there
+                      render: (_: unknown, one: LotBooking) =>
+                        one.order_kind === "customer_order" && (
+                          <Button
+                            size="small"
+                            disabled={release.pending}
+                            aria-label={`${t("order.release")}: ${one.order_code}`}
+                            onClick={() => void release.run(one.order_id, one.id)}
+                          >
+                            {t("order.release")}
+                          </Button>
+                        ),
                     },
                   ]
                 : []),

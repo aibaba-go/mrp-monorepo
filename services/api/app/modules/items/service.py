@@ -59,8 +59,8 @@ def ask_before_not_stocking(goods_of: UsersOf) -> None:
 _coming: list[UsersOf] = []
 
 
-def ask_before_stocking_or_not(coming_for: UsersOf) -> None:
-    _coming[:] = [coming_for]
+def ask_before_stocking_or_not(*coming_for: UsersOf) -> None:
+    _coming[:] = coming_for
 
 
 # Told when an item begins or ends to be kept in stock.

@@ -4,7 +4,7 @@ who may not see costs, as the answer has `response_model_exclude_unset`."""
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -47,6 +47,7 @@ class _Row(BaseModel):
 
 
 class RequirementRow(_Row):
+    order_kind: Literal["customer_order", "manufacturing_order"]
     order_id: uuid.UUID
     order_code: str
     needed_on: date
@@ -129,6 +130,7 @@ async def list_requirements(
                 **_known(row, reader),
                 missing=row.missing,
                 order_id=row.order_id,
+                order_kind=row.order_kind,  # type: ignore[arg-type]
                 order_code=row.order_code,
                 needed_on=row.needed_on,
                 order_by=row.order_by,

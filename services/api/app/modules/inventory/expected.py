@@ -9,14 +9,18 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from sqlalchemy import Subquery, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.domain import inventory as rules
 from app.modules.inventory import bookings, repository
 from app.modules.inventory.ledger import Reason, hold_place, note
 from app.modules.inventory.models import Lot
+
+type Source = Literal["purchase", "production"]  # also the reason in the ledger
 
 
 @dataclass(frozen=True)
@@ -47,6 +51,7 @@ async def expect(
     unit_id: uuid.UUID,
     coming: Coming,
     now: datetime,
+    source: Source = "purchase",
 ) -> uuid.UUID:
     places = await repository.list_locations(db)
     if not places:  # somebody has deleted the last one
@@ -62,7 +67,7 @@ async def expect(
         quantity_consumed=Decimal(0),
         unit_cost=coming.unit_cost,
         remaining_value=Decimal(0),
-        source="purchase",
+        source=source,
         received_at=now,
         expected_quantity=coming.quantity,
         expected_on=coming.expected_on,
@@ -144,7 +149,7 @@ async def arrive(
         await bookings.move_along(db, lot, there, min(arrival.quantity, booked))
         lot.expected_quantity -= arrival.quantity
     await db.flush()
-    reason = Reason("purchase", document)
+    reason = Reason(lot.source, document)
     note(db, there, there.quantity, there.remaining_value, reason, at=there.received_at)
     return there.id
 
@@ -156,9 +161,24 @@ async def take_back(
     lot = await _lot(db, lot_id)
     if lot.quantity_consumed or await repository.was_split(db, lot_id):
         raise AppError(409, "lot_in_use", "error.lot_in_use")
-    note(db, lot, -lot.quantity, -lot.remaining_value, Reason("purchase", document))
+    note(db, lot, -lot.quantity, -lot.remaining_value, Reason(lot.source, document))
     lot.expected_quantity, lot.expected_on = lot.quantity, expected_on
     lot.quantity = lot.remaining_value = Decimal(0)
+    await db.flush()
+
+
+async def revalue(db: AsyncSession, lot_id: uuid.UUID, unit_cost: Decimal) -> None:
+    """It has cost something else than was thought: counts for what is still there, also for parts
+    that were moved elsewhere, unless somebody has given them another cost."""
+    before = (await _lot(db, lot_id)).unit_cost
+    for lot in await repository.lot_with_parts(db, lot_id):
+        if lot.unit_cost != before:
+            continue
+        lot.unit_cost = unit_cost
+        value = rules.value_of(lot.remaining, unit_cost)
+        if more := value - lot.remaining_value:
+            lot.remaining_value = value
+            note(db, lot, Decimal(0), more, Reason("revaluation"))
     await db.flush()
 
 
@@ -180,5 +200,8 @@ async def settle(
 
 def lots() -> Subquery:
     """For the nightly check, to be joined: what each lot says about goods that are coming."""
-    columns = (Lot.id, Lot.code, Lot.status, Lot.expected_quantity, Lot.expected_on)
+    columns = (
+        *(Lot.id, Lot.code, Lot.status, Lot.source),
+        *(Lot.expected_quantity, Lot.expected_on),
+    )
     return select(*columns).subquery("lots")

@@ -8,6 +8,7 @@ type Schemas = components["schemas"];
 export type Lot = Schemas["LotDetails"];
 export type LotRow = Schemas["LotSummary"];
 export type Location = Schemas["LocationDetails"];
+export type LotBooking = components["schemas"]["LotBooking"];
 export type Move = Schemas["StockMoveDetails"];
 export type WriteOff = Schemas["WriteOffDetails"];
 
@@ -23,6 +24,7 @@ export const LOT_SOURCES = {
   manual: "lot.source.manual",
   count: "lot.source.count",
   purchase: "lot.source.purchase",
+  production: "lot.source.production",
 } as const satisfies Record<LotRow["source"], TextKey>;
 export const OFF_KINDS = {
   damaged: "off.kind.damaged",
@@ -45,7 +47,15 @@ export const REASONS = {
   relocation: "move.reason.relocation",
   revaluation: "move.reason.revaluation",
   purchase: "move.reason.purchase",
+  production: "move.reason.production",
+  consumption: "move.reason.consumption",
 } as const satisfies Record<Move["reason"], TextKey>;
+
+/** Where the orders that book goods are, and who may see them. */
+export const ORDER_PAGES = {
+  customer_order: { page: "customer-orders", needs: "customer_orders:read" },
+  manufacturing_order: { page: "manufacturing-orders", needs: "manufacturing_orders:read" },
+} as const satisfies Record<LotBooking["order_kind"], { page: string; needs: string }>;
 
 /** For the action log. */
 export const STOCK_LOG_FIELDS: Record<string, TextKey> = {

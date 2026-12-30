@@ -28,6 +28,7 @@ export function RecordPage<
     | "quotation"
     | "order"
     | "purchase"
+    | "production"
     | "vendor"
     | "bom"
     | "routing";

@@ -1,0 +1,89 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { createAccount, fits, newPage, openCompany, operator, person, unique } from "./system";
+
+const menu = (page: Page, name: string) =>
+  page.getByRole("menuitem", { name, exact: true }).getByRole("link").click();
+const inDialog = (page: Page, name: string) =>
+  page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+const closed = (page: Page) => expect(page.getByRole("dialog")).toHaveCount(0);
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).click();
+
+test("AC-MFG-01, 02, 03, 07, 15 an order is made, with a part that is made too", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const ann = person("Ann");
+  const ops = await operator(browser);
+  const page = await newPage(browser, { viewport: { width: 1280, height: 800 } });
+  await createAccount(page, await openCompany(ops, unique("Company"), ann.email), ann);
+
+  const load = async (kind: string, table: string, missing?: RegExp) => {
+    await page.goto(page.url().replace(/(\/c\/[^/]+).*/, `$1/import/${kind}`));
+    const file = { name: `${kind}.csv`, mimeType: "text/csv", buffer: Buffer.from(table) };
+    await page.getByLabel("Choose a file").setInputFiles(file);
+    if (missing) await page.getByRole("checkbox", { name: missing }).check();
+    await button(page, "Check");
+    await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
+    await expect(page.getByRole("link", { name: "To the list" })).toBeVisible();
+  };
+  await menu(page, "Items");
+  await load(
+    "items",
+    "Name,Group,Unit,Source\nLamp,Lamps,pcs,made\nModule,Lamps,pcs,made\nBoard,Lamps,pcs,purchased\n",
+    /Create groups/,
+  );
+  await load("boms", "Product,Part,Quantity\nLamp,Module,1\nModule,Board,1\n");
+  await load("stock", "Item,Quantity,Unit cost\nBoard,20,3\n");
+  await load("customers", "Name\nFurniture World\n");
+
+  // somebody orders 5 lamps
+  await menu(page, "Customers");
+  await page.getByRole("link", { name: "Furniture World" }).click();
+  await button(page, "New order");
+  await button(page, "Add a product");
+  await page.getByRole("combobox", { name: "Item" }).click();
+  await page.getByTitle(/Lamp$/).last().click();
+  await page.getByLabel("Quantity", { exact: true }).fill("5");
+  await page.getByLabel("Price", { exact: true }).fill("90");
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
+  await button(page, "Save order");
+  expect((await saved).status()).toBe(200);
+  await button(page, "Confirm order");
+  await inDialog(page, "Confirm order");
+  await closed(page);
+  await button(page, "Book goods");
+  await expect(page.getByRole("region", { name: "Goods" })).toContainText("Missing");
+
+  await menu(page, "Requirements");
+  await button(page, "Make: Lamp");
+  await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("5");
+  await expect(page.getByRole("region", { name: /Module/ })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await button(page, "Create 2 manufacturing orders");
+  await expect(page.getByRole("heading", { name: /^MO00001 Lamp/ })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await menu(page, "Customer orders");
+  await expect(page.getByRole("row", { name: /CO00001.*Preparing/ })).toBeVisible();
+
+  // first the modules, then the lamps
+  for (const [code, state] of [
+    ["MO00002", "Ready"],
+    ["MO00001", "Ready"],
+  ] as const) {
+    await menu(page, "Manufacturing orders");
+    await expect(page.getByRole("row", { name: new RegExp(`${code}.*${state}`) })).toBeVisible();
+    await page.getByRole("link", { name: code }).click();
+    await button(page, "Finish");
+    await inDialog(page, "Finish");
+    await closed(page);
+    await expect(page.getByText("Done", { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText(/Cost: 15.00 THB/)).toBeVisible();
+  await menu(page, "Customer orders");
+  await expect(page.getByRole("row", { name: /CO00001.*Ready to ship/ })).toBeVisible();
+  await menu(page, "Stock");
+  await expect(page.getByRole("row", { name: /Board.*15 pcs/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Lamp.*5 pcs/ })).toBeVisible();
+});

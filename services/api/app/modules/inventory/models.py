@@ -69,7 +69,7 @@ class Lot(VersionMixin, TenantMixin, Base):
         Index("ix_lot_location_id", "tenant_id", "location_id"),
         Index("ix_lot_split_from_id", "tenant_id", "split_from_id"),
         CheckConstraint("status IN ('received', 'canceled')", name="status"),
-        CheckConstraint("source IN ('manual', 'count', 'purchase')", name="source"),
+        CheckConstraint("source IN ('manual', 'count', 'purchase', 'production')", name="source"),
         CheckConstraint("quantity >= 0", name="quantity"),
         CheckConstraint("quantity_consumed BETWEEN 0 AND quantity", name="consumed"),  # INV-02
         CheckConstraint("unit_cost >= 0", name="unit_cost"),
@@ -152,6 +152,29 @@ class WriteOff(TenantMixin, Base):
     written_off_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class LotUse(TenantMixin, Base):
+    """What a line of an order has taken out of a lot. It goes when the goods come back; the
+    ledger tells both."""
+
+    __tablename__ = "lot_use"
+    __table_args__ = (
+        _part_of("lot_id", "lot"),
+        Index("ix_lot_use_lot_id", "tenant_id", "lot_id"),
+        Index("ix_lot_use_line_id", "tenant_id", "line_id"),
+        CheckConstraint("quantity > 0", name="quantity"),
+        CheckConstraint("value >= 0", name="value"),
+    )
+    needs_record = False  # the order tells what it has used
+
+    lot_id: Mapped[uuid.UUID]
+    order_kind: Mapped[str] = mapped_column(Text)
+    order_id: Mapped[uuid.UUID]
+    line_id: Mapped[uuid.UUID]
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    unit_cost: Mapped[Decimal] = mapped_column(UNIT_COST)  # of the lot at that time
+    value: Mapped[Decimal] = mapped_column(VALUE)
+
+
 class StockMove(TenantMixin, Base):
     """The stock ledger (BR-INV-017). Rows are only added: the backend has no right to change or
     delete them."""
@@ -167,7 +190,7 @@ class StockMove(TenantMixin, Base):
         Index("ix_stock_move_moved_at", "tenant_id", "moved_at"),
         CheckConstraint(
             "reason IN ('manual', 'count', 'cancel', 'write_off', 'undo', 'relocation', "
-            "'revaluation', 'purchase')",
+            "'revaluation', 'purchase', 'production', 'consumption')",
             name="reason",
         ),
         CheckConstraint("(document_kind IS NULL) = (document_id IS NULL)", name="document"),
@@ -205,7 +228,8 @@ class Booking(TenantMixin, Base):
 
     item_id: Mapped[uuid.UUID]
     lot_id: Mapped[uuid.UUID | None]
-    # Of a later module, so without foreign keys; `crm` releases them with the lines.
+    # Of a later module, so without foreign keys; it releases them with the lines.
+    order_kind: Mapped[str] = mapped_column(Text, server_default="customer_order")
     order_id: Mapped[uuid.UUID]
     line_id: Mapped[uuid.UUID]
     needed_on: Mapped[date | None]  # A-03

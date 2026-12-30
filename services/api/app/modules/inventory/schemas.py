@@ -27,11 +27,21 @@ UnitCost = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=6), *DEC
 
 LotState = Literal["there", "used_up", "canceled", "expected", "bookable"]
 LotStatus = Literal["received", "canceled", "expected"]
-LotSource = Literal["manual", "count", "purchase"]
+LotSource = Literal["manual", "count", "purchase", "production"]
+OrderKind = Literal["customer_order", "manufacturing_order"]  # who books goods
 WriteOffStatus = Literal["valid", "canceled"]
 WriteOffKind = Literal["damaged", "lost", "sample", "internal", "count", "other"]
 MoveReason = Literal[
-    "manual", "count", "cancel", "write_off", "undo", "relocation", "revaluation", "purchase"
+    "manual",
+    "count",
+    "cancel",
+    "write_off",
+    "undo",
+    "relocation",
+    "revaluation",
+    "purchase",
+    "production",
+    "consumption",
 ]
 
 _COSTS = "Left out for people who may not see costs"
@@ -112,6 +122,7 @@ class LotMove(BaseModel):
 
 class LotBooking(BaseModel):
     id: uuid.UUID
+    order_kind: OrderKind
     order_id: uuid.UUID
     order_code: str
     quantity: Amount
@@ -233,8 +244,13 @@ class CheckDifference(BaseModel):
         "purchase_received",
         "purchase_lot",
         "purchase_status",
+        "production_goods",
+        "production_status",
+        "production_parts",
+        "production_item",
+        "production_lot",
     ]
-    record_kind: Literal["lot", "customer_order", "purchase_order"]
+    record_kind: Literal["lot", "customer_order", "purchase_order", "manufacturing_order"]
     record_id: uuid.UUID
     name: str
     expected: str | None = Field(description="A quantity; a day for `purchase_day`; or empty")

@@ -14,11 +14,16 @@ const TOP = {
   ...{ id: "gap-1", item_id: "top", item_code: "A00001", item_name: "Table top" },
   ...{ unit_name: "pcs", is_made: false, missing: "10", in_orders: "0", seen: "0" },
   ...{ suggested: "10", offers: [offer("wood", "Wood Inc.", "5"), offer("oak", "Oak Ltd.", "6")] },
+  order_kind: "customer_order",
   ...{ order_id: "o", order_code: "CO00001", needed_on: "2026-12-29", order_by: "2026-12-26" },
   is_late: true,
 };
 const LEG = { ...TOP, id: "gap-2", item_id: "leg", item_code: "A00002", item_name: "Leg" };
-const MADE = { ...TOP, id: "gap-3", item_name: "Table", is_made: true, offers: [] };
+const TABLE = "019b6a00-0000-7000-8000-000000000001";
+const MADE = {
+  ...{ ...TOP, id: "gap-3", item_id: TABLE, item_name: "Table" },
+  ...{ is_made: true, offers: [] },
+};
 const LOW = {
   ...{ id: "varnish", item_id: "varnish", item_code: "A00003", item_name: "Varnish" },
   ...{ unit_name: "l", is_made: false, missing: "0", in_orders: "0", seen: "0", suggested: "8" },
@@ -135,4 +140,23 @@ it("AC-PUR-33 who may not order only looks", async () => {
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Make purchase/ })).toBeNull();
   expect(screen.queryByText(/THB/)).toBeNull();
+});
+
+it("AC-MFG-15 what is made is planned with what is missing", async () => {
+  const { backend } = setUp();
+  const planned: Record<string, unknown>[] = [];
+  backend.handlers[`GET /items/${TABLE}`] = () => ({
+    id: TABLE,
+    code: "A00001",
+    name: "Table top",
+  });
+  backend.handlers["POST /manufacturing-orders/plan"] = ({ body }) => {
+    planned.push(body as Record<string, unknown>);
+    return [];
+  };
+  await press("Make: Table");
+  expect(await screen.findByLabelText("Quantity")).toHaveValue("10");
+  await waitFor(() =>
+    expect(planned).toEqual([{ item_id: TABLE, quantity: "10", with_parts: true }]),
+  );
 });

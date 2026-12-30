@@ -123,6 +123,7 @@ async def list_bookings(lot_id: uuid.UUID, reader: Reader, db: Db) -> list[schem
         schemas.LotBooking(
             id=one.id,
             order_id=one.order_id,
+            order_kind=one.order_kind,  # type: ignore[arg-type]
             order_code=code,
             quantity=one.quantity,
             needed_on=one.needed_on,

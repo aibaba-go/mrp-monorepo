@@ -86,6 +86,7 @@ async def test_ac_iam_27_my_companies(api):
         "inquiries:read",
         "inquiries:update",
         "items:read",
+        "manufacturing_orders:read",
         "prices:read",
         "prices:update",
         "purchase_orders:read",

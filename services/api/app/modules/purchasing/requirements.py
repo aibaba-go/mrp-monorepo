@@ -56,6 +56,7 @@ class Row:
 @dataclass(frozen=True)
 class Requirement(Row):
     missing: Decimal
+    order_kind: str
     order_id: uuid.UUID
     order_code: str
     needed_on: date
@@ -135,6 +136,7 @@ async def _lists(db: AsyncSession, item_ids: Collection[uuid.UUID] | None = None
                 seen=seen.get(item.id, _NOTHING),
                 suggested=suggested,
                 missing=gap.quantity,
+                order_kind=gap.order_kind,
                 order_id=gap.order_id,
                 order_code=names.get(gap.order_id, ""),
                 needed_on=gap.needed_on or today,

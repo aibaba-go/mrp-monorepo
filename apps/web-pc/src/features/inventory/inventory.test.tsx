@@ -99,7 +99,10 @@ function setUp(
     },
     "GET /lots/lot-1": () => lot,
     "GET /lots/lot-1/bookings": () => [
-      { id: "b", order_id: "o", order_code: "CO00001", quantity: "30", needed_on: "2027-01-10" },
+      {
+        ...{ id: "b", order_kind: "customer_order", order_id: "o", order_code: "CO00001" },
+        ...{ quantity: "30", needed_on: "2027-01-10" },
+      },
     ],
     "POST /customer-orders/o/release": note("release", { booked: "0", free: "100" }),
     "GET /lots/lot-2": () => ({ ...lot, id: "lot-2", code: "L00002", split_from_id: "lot-1" }),

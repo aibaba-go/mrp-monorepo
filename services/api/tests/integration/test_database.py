@@ -91,6 +91,7 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "inquiries:read",
                     "inquiries:update",
                     "items:read",
+                    "manufacturing_orders:read",
                     "prices:read",
                     "prices:update",
                     "purchase_orders:read",
@@ -100,7 +101,7 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "quotations:update",
                     "stock:read",
                 ],
-                9,
+                10,
             ),
             (
                 "viewer",
@@ -110,6 +111,7 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "customers:read",
                     "inquiries:read",
                     "items:read",
+                    "manufacturing_orders:read",
                     "members:read",
                     "purchase_orders:read",
                     "roles:read",
@@ -118,7 +120,7 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "vendors:read",
                     "work_centers:read",
                 ],
-                9,
+                10,
             ),
         ]
 
@@ -156,6 +158,7 @@ def migration(name: str):
         ("0015_inventory", ("stock",)),
         ("0016_customer_orders", ("customer_orders",)),
         ("0018_purchase_orders", ("purchase_orders",)),
+        ("0021_manufacturing_orders", ("manufacturing_orders",)),
     ],
 )
 def test_ac_crm_21_ac_inq_12_ac_inq_29_ac_sal_34_ac_pur_28_old_companies(name, resources):

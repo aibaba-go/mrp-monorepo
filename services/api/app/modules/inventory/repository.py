@@ -137,6 +137,13 @@ async def newest_lot(db: AsyncSession, item_id: uuid.UUID) -> Lot | None:
     return (await db.execute(statement)).scalar_one_or_none()
 
 
+async def lot_with_parts(db: AsyncSession, lot_id: uuid.UUID) -> Sequence[Lot]:
+    """The lot, what was moved out of it, and what was moved out of that; locked."""
+    family = select(Lot.id).where(Lot.id == lot_id).cte("family", recursive=True)
+    family = family.union(select(Lot.id).join(family, Lot.split_from_id == family.c.id))
+    return await lots_to_change(db, Lot.id.in_(select(family.c.id)))
+
+
 async def was_split(db: AsyncSession, lot_id: uuid.UUID) -> bool:
     return (await db.execute(select(Lot.id).where(Lot.split_from_id == lot_id))).first() is not None
 
