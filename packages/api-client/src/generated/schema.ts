@@ -1042,6 +1042,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Locations */
+        get: operations["listLocations"];
+        put?: never;
+        /** Create Location */
+        post: operations["createLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Location */
+        delete: operations["deleteLocation"];
+        options?: never;
+        head?: never;
+        /** Update Location */
+        patch: operations["updateLocation"];
+        trace?: never;
+    };
+    "/api/v1/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lots */
+        get: operations["listLots"];
+        put?: never;
+        /** Create Lot */
+        post: operations["createLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lots/{lot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lot */
+        get: operations["getLot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Lot */
+        patch: operations["updateLot"];
+        trace?: never;
+    };
+    "/api/v1/lots/{lot_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Lot */
+        post: operations["cancelLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lots/{lot_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Lot
+         * @description The lot that is at the new place then: the same one, or a new one with a part of it.
+         */
+        post: operations["moveLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1547,6 +1656,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stock */
+        get: operations["listStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Counted Quantity */
+        post: operations["setCountedQuantity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Movement */
+        get: operations["getStockMovement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Moves */
+        get: operations["listStockMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -1688,6 +1865,41 @@ export interface paths {
         head?: never;
         /** Update Work Center */
         patch: operations["updateWorkCenter"];
+        trace?: never;
+    };
+    "/api/v1/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Write Offs */
+        get: operations["listWriteOffs"];
+        put?: never;
+        /** Create Write Off */
+        post: operations["createWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/write-offs/{write_off_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Write Off */
+        post: operations["undoWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -2041,6 +2253,14 @@ export interface components {
              * @example 12.5
              */
             quantity: string;
+        };
+        /** Counted */
+        Counted: {
+            /**
+             * On Hand
+             * @example 12.5
+             */
+            on_hand: string;
         };
         /** CreateCompanyRequest */
         CreateCompanyRequest: {
@@ -2929,6 +3149,32 @@ export interface components {
              */
             status: "ok";
         };
+        /** LocationChange */
+        LocationChange: {
+            /** Code */
+            code?: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** LocationDetails */
+        LocationDetails: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lots
+             * @description So many lots with goods are there
+             */
+            lots: number;
+            /** Notes */
+            notes: string | null;
+            /** Version */
+            version: number;
+        };
         /** LogEntry */
         LogEntry: {
             action: components["schemas"]["Action"];
@@ -2972,6 +3218,159 @@ export interface components {
              * @description preset:<code> for a preset role that has no own name
              */
             record_name: string;
+        };
+        /** LotChange */
+        LotChange: {
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Unit Cost
+             * @example 12.5
+             */
+            unit_cost?: string;
+        };
+        /** LotDetails */
+        LotDetails: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Location Code */
+            location_code: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Quantity
+             * @description What came in, without what was split off
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Remaining
+             * @example 12.5
+             */
+            remaining: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "count";
+            /** Split From Code */
+            split_from_code: string | null;
+            /** Split From Id */
+            split_from_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "canceled";
+            /**
+             * Unit Cost
+             * @description Left out for people who may not see costs
+             */
+            unit_cost?: string | null;
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Value
+             * @description Left out for people who may not see costs
+             */
+            value?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** LotMove */
+        LotMove: {
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        /** LotSummary */
+        LotSummary: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Location Code */
+            location_code: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Remaining
+             * @example 12.5
+             */
+            remaining: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "count";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "canceled";
+            /**
+             * Unit Cost
+             * @description Left out for people who may not see costs
+             */
+            unit_cost?: string | null;
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Value
+             * @description Left out for people who may not see costs
+             */
+            value?: string | null;
         };
         /** Manager */
         Manager: {
@@ -3030,6 +3429,42 @@ export interface components {
              */
             status: "active" | "inactive";
         };
+        /**
+         * Movement
+         * @description Value at the start + in − out = value at the end. Without what only changed its place.
+         */
+        Movement: {
+            /**
+             * End
+             * @example -12.5
+             */
+            end: string;
+            /** Rows */
+            rows: components["schemas"]["MovementRow"][];
+            /**
+             * Start
+             * @example -12.5
+             */
+            start: string;
+        };
+        /** MovementRow */
+        MovementRow: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation";
+            /**
+             * Value In
+             * @example 12.5
+             */
+            value_in: string;
+            /**
+             * Value Out
+             * @example 12.5
+             */
+            value_out: string;
+        };
         /** MyCompany */
         MyCompany: {
             /**
@@ -3067,6 +3502,40 @@ export interface components {
              * @default []
              */
             routing_ids: string[];
+        };
+        /**
+         * NewCount
+         * @description The counted quantity of an item at one place.
+         */
+        NewCount: {
+            /**
+             * Counted
+             * @example 12.5
+             */
+            counted: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * On Hand
+             * @description As it was shown; refused when it has changed since
+             * @example 12.5
+             */
+            on_hand: string;
+            /**
+             * Unit Cost
+             * @description Of what was found
+             */
+            unit_cost?: string | null;
         };
         /** NewCustomer */
         NewCustomer: {
@@ -3298,6 +3767,48 @@ export interface components {
              */
             unit_id: string;
         };
+        /** NewLocation */
+        NewLocation: {
+            /** Code */
+            code: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** NewLot */
+        NewLot: {
+            /**
+             * Code
+             * @description Empty: the next number
+             */
+            code?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Received On
+             * @description Empty: now
+             */
+            received_on?: string | null;
+            /**
+             * Unit Cost
+             * @description Empty: the usual one
+             */
+            unit_cost?: string | null;
+        };
         /**
          * NewQuotation
          * @description For an inquiry, or for a customer; all else comes from them and can be changed then.
@@ -3467,6 +3978,29 @@ export interface components {
             kind: "work" | "wait";
             /** Name */
             name: string;
+        };
+        /** NewWriteOff */
+        NewWriteOff: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "damaged" | "lost" | "sample" | "internal" | "other";
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Note
+             * @description Needed for `other`
+             */
+            note?: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
         };
         /** NumberSeries */
         NumberSeries: {
@@ -3744,6 +4278,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[LotSummary] */
+        Page_LotSummary_: {
+            /** Items */
+            items: components["schemas"]["LotSummary"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[QuotationInList] */
         Page_QuotationInList_: {
             /** Items */
@@ -3770,6 +4317,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[StockMoveDetails] */
+        Page_StockMoveDetails_: {
+            /** Items */
+            items: components["schemas"]["StockMoveDetails"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[Term] */
         Page_Term_: {
             /** Items */
@@ -3787,6 +4347,19 @@ export interface components {
         Page_VendorSummary_: {
             /** Items */
             items: components["schemas"]["VendorSummary"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[WriteOffDetails] */
+        Page_WriteOffDetails_: {
+            /** Items */
+            items: components["schemas"]["WriteOffDetails"][];
             /** More */
             more: boolean;
             /** Page */
@@ -4424,7 +4997,7 @@ export interface components {
             revision: number;
         };
         /** @enum {string} */
-        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center";
+        RecordKind: "account" | "bom" | "company" | "company_settings" | "customer" | "exchange_rate" | "inquiry" | "interaction" | "invitation" | "item" | "item_group" | "location" | "lot" | "member" | "number_series" | "purchase_term" | "quotation" | "role" | "routing" | "unit" | "vendor" | "work_center" | "write_off";
         /** Replaced */
         Replaced: {
             /**
@@ -4627,6 +5200,117 @@ export interface components {
              * Format: uuid
              */
             company_id: string;
+        };
+        /** StockLevel */
+        StockLevel: {
+            /**
+             * Average Cost
+             * @description Left out for people who may not see costs
+             */
+            average_cost?: string | null;
+            /** Code */
+            code: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description Of the item
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * On Hand
+             * @example -12.5
+             */
+            on_hand: string;
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Value
+             * @description Left out for people who may not see costs
+             */
+            value?: string | null;
+        };
+        /** StockMoveDetails */
+        StockMoveDetails: {
+            actor_kind: components["schemas"]["ActorKind"];
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * Balance
+             * @description After it; only for one item or lot
+             */
+            balance: string | null;
+            /**
+             * Document Code
+             * @description Of the write-off
+             */
+            document_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Location Code */
+            location_code: string;
+            /** Lot Code */
+            lot_code: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Moved At
+             * Format: date-time
+             */
+            moved_at: string;
+            /**
+             * Quantity
+             * @example -12.5
+             */
+            quantity: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation";
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Value
+             * @description Left out for people who may not see costs
+             */
+            value?: string | null;
+        };
+        /** StockPage */
+        StockPage: {
+            /** Items */
+            items: components["schemas"]["StockLevel"][];
+            /** More */
+            more: boolean;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /**
+             * Value
+             * @description Of all items that were found, not only of this page
+             */
+            value?: string | null;
         };
         /** Term */
         Term: {
@@ -5038,6 +5722,61 @@ export interface components {
             kind?: "work" | "wait";
             /** Name */
             name?: string;
+        };
+        /** WriteOffDetails */
+        WriteOffDetails: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Code */
+            item_code: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "damaged" | "lost" | "sample" | "internal" | "count" | "other";
+            /** Lot Code */
+            lot_code: string;
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Quantity
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "canceled";
+            /** Unit Name */
+            unit_name: string;
+            /**
+             * Value
+             * @description Left out for people who may not see costs
+             */
+            value?: string | null;
+            /**
+             * Written Off At
+             * Format: date-time
+             */
+            written_off_at: string;
         };
     };
     responses: never;
@@ -7460,6 +8199,7 @@ export interface operations {
                 is_sellable?: boolean | null;
                 state?: ("draft" | "active") | null;
                 deleted?: boolean;
+                is_stocked?: boolean | null;
                 page?: number;
                 page_size?: number;
                 /** @description -name: descending */
@@ -7688,6 +8428,363 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listLocations: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLocation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listLots: {
+        parameters: {
+            query?: {
+                state?: "there" | "used_up" | "canceled";
+                item_id?: string | null;
+                location_id?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LotSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moveLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetails"];
                 };
             };
             /** @description Validation Error */
@@ -9035,6 +10132,163 @@ export interface operations {
             };
         };
     };
+    listStock: {
+        parameters: {
+            query?: {
+                group_id?: string | null;
+                location_id?: string | null;
+                item_id?: string | null;
+                on?: string | null;
+                also_empty?: boolean;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setCountedQuantity: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Counted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStockMovement: {
+        parameters: {
+            query: {
+                since: string;
+                until: string;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Movement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listStockMoves: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+                lot_id?: string | null;
+                location_id?: string | null;
+                reason?: ("manual" | "count" | "cancel" | "write_off" | "undo" | "relocation" | "revaluation") | null;
+                since?: string | null;
+                until?: string | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_StockMoveDetails_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listUnits: {
         parameters: {
             query?: never;
@@ -9548,6 +10802,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkCenter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWriteOffs: {
+        parameters: {
+            query?: {
+                kind?: ("damaged" | "lost" | "sample" | "internal" | "count" | "other") | null;
+                status?: ("valid" | "canceled") | null;
+                page?: number;
+                page_size?: number;
+                /** @description -name: descending */
+                sort?: string | null;
+                /** @description BR-GEN-012 */
+                q?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_WriteOffDetails_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createWriteOff: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+                "idempotency-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWriteOff"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOffDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoWriteOff: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                write_off_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOffDetails"];
                 };
             };
             /** @description Validation Error */

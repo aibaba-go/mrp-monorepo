@@ -10,6 +10,7 @@ export const IMPORTS = {
   vendors: { resource: "vendors", title: "import.vendors", list: "/vendors" },
   "purchase-terms": { resource: "vendors", title: "import.terms", list: "/vendors" },
   customers: { resource: "customers", title: "import.customers", list: "/customers" },
+  stock: { resource: "stock", title: "import.stock", list: "/lots" },
   boms: { resource: "boms", title: "import.boms", list: "/boms" },
 } satisfies Record<string, { resource: string; title: TextKey; list: string }>;
 export type ImportName = keyof typeof IMPORTS;

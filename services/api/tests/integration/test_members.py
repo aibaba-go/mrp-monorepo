@@ -88,6 +88,7 @@ async def test_ac_iam_27_my_companies(api):
         "quotations:delete",
         "quotations:read",
         "quotations:update",
+        "stock:read",
     ]
 
 

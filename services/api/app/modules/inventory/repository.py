@@ -1,0 +1,185 @@
+"""SQL of the inventory module."""
+
+import uuid
+from collections.abc import Collection, Sequence
+from decimal import Decimal
+
+from sqlalchemy import ColumnElement, Row, Select, func, insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from app.core.lists import Column, ListQuery, read_page
+from app.modules.inventory.models import REMAINING, Location, Lot, StockMove, WriteOff
+from app.modules.items.service import Item, Unit
+
+# ---- locations
+
+
+async def list_locations(db: AsyncSession) -> Sequence[Row[Location, int]]:
+    """Each with the number of lots that are there."""
+    filled = (
+        select(func.count())
+        .where(Lot.tenant_id == Location.tenant_id, Lot.location_id == Location.id, REMAINING > 0)
+        .correlate(Location)
+        .scalar_subquery()
+    )
+    present = select(Location, filled).where(Location.deleted_at.is_(None))
+    return (await db.execute(present.order_by(Location.code))).all()
+
+
+async def location_by_id(
+    db: AsyncSession, location_id: uuid.UUID, *, lock: bool = False
+) -> Location | None:
+    """`lock`: to change it. Otherwise nobody deletes it until the end of the transaction."""
+    statement = select(Location).where(Location.id == location_id).with_for_update(read=not lock)
+    fresh = statement.execution_options(populate_existing=True)
+    return (await db.execute(fresh)).scalar_one_or_none()
+
+
+async def location_by_code(db: AsyncSession, code: str, *, hold: bool = False) -> Location | None:
+    """`hold`: nobody deletes it until the end of the transaction."""
+    statement = select(Location).where(Location.code == code, Location.deleted_at.is_(None))
+    if hold:
+        statement = statement.with_for_update(read=True)
+    return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def add_first_location(db: AsyncSession, tenant_id: uuid.UUID, code: str) -> None:
+    """Of a new company; as mrp_auth, which may add here but not read."""
+    table = Location.metadata.tables["mrp.location"]
+    await db.execute(insert(table).values(tenant_id=tenant_id, code=code).inline())
+
+
+# ---- lots; each with its item, the name of the unit, its place, and the lot it was split from
+
+_Origin = aliased(Lot)
+_LOTS = (
+    select(Lot, Item, Unit.name, Location, _Origin.code)
+    .join(Item, (Item.tenant_id == Lot.tenant_id) & (Item.id == Lot.item_id))
+    .join(Unit, (Unit.tenant_id == Lot.tenant_id) & (Unit.id == Lot.unit_id))
+    .join(Location, (Location.tenant_id == Lot.tenant_id) & (Location.id == Lot.location_id))
+    .outerjoin(_Origin, (_Origin.tenant_id == Lot.tenant_id) & (_Origin.id == Lot.split_from_id))
+)
+type LotRow = Row[Lot, Item, str, Location, str]  # the last one may be None
+
+
+async def list_lots(
+    db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery, *, costs: bool
+) -> tuple[Sequence[LotRow], int, bool]:
+    sortable: dict[str, Column] = {
+        "code": Lot.code,
+        "item": func.lower(Item.name),
+        "location": Location.code,
+        "remaining": REMAINING,
+        "received_at": Lot.received_at,
+    }
+    if costs:  # the order tells about the values as well
+        sortable["value"] = Lot.remaining_value
+    return await read_page(
+        db,
+        _LOTS.where(*conditions),
+        query,
+        sortable=sortable,
+        default_sort="-code",
+        searched=[Lot.code, Item.code, Item.name, Location.code, Lot.notes],
+        row_id=Lot.id,
+    )
+
+
+async def lot_by_id(db: AsyncSession, lot_id: uuid.UUID) -> LotRow | None:
+    return (await db.execute(_LOTS.where(Lot.id == lot_id))).one_or_none()
+
+
+async def lots_to_change(db: AsyncSession, *conditions: ColumnElement[bool]) -> Sequence[Lot]:
+    """Locked, as they are after waiting, in the order in which they are used (BR-INV-006)."""
+    statement = select(Lot).where(*conditions).order_by(Lot.received_at, Lot.id).with_for_update()
+    fresh = statement.execution_options(populate_existing=True)
+    return (await db.execute(fresh)).scalars().all()
+
+
+async def lots_there(
+    db: AsyncSession, *conditions: ColumnElement[bool], limit: int | None = None
+) -> Sequence[Lot]:
+    """Those with goods, the first to be used first; to read."""
+    statement = select(Lot).where(*conditions, REMAINING > 0).order_by(Lot.received_at, Lot.id)
+    return (await db.execute(statement.limit(limit))).scalars().all()
+
+
+async def lot_has_code(db: AsyncSession, code: str) -> bool:
+    return (await db.execute(select(Lot.id).where(Lot.code == code))).first() is not None
+
+
+async def newest_lot(db: AsyncSession, item_id: uuid.UUID) -> Lot | None:
+    statement = (
+        select(Lot)
+        .where(Lot.item_id == item_id, Lot.status == "received")
+        .order_by(Lot.received_at.desc(), Lot.id.desc())
+        .limit(1)
+    )
+    return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def was_split(db: AsyncSession, lot_id: uuid.UUID) -> bool:
+    return (await db.execute(select(Lot.id).where(Lot.split_from_id == lot_id))).first() is not None
+
+
+async def entered_quantity(db: AsyncSession, lot_id: uuid.UUID) -> Decimal | None:
+    entry = select(StockMove.quantity).where(
+        StockMove.lot_id == lot_id, StockMove.reason == "manual"
+    )
+    return (await db.execute(entry)).scalar_one_or_none()
+
+
+async def stock_of(db: AsyncSession, item_id: uuid.UUID) -> tuple[Decimal, Decimal]:
+    """(on hand, value)"""
+    sums = select(
+        func.coalesce(func.sum(REMAINING), 0), func.coalesce(func.sum(Lot.remaining_value), 0)
+    )
+    row = (await db.execute(sums.where(Lot.item_id == item_id))).one()
+    return row[0], row[1]
+
+
+# ---- write-offs
+
+_WRITE_OFFS = (
+    select(WriteOff, Lot, Item, Unit.name)
+    .join(Lot, (Lot.tenant_id == WriteOff.tenant_id) & (Lot.id == WriteOff.lot_id))
+    .join(Item, (Item.tenant_id == Lot.tenant_id) & (Item.id == Lot.item_id))
+    .join(Unit, (Unit.tenant_id == Lot.tenant_id) & (Unit.id == Lot.unit_id))
+)
+type WriteOffRow = Row[WriteOff, Lot, Item, str]
+
+
+async def list_write_offs(
+    db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery
+) -> tuple[Sequence[WriteOffRow], int, bool]:
+    return await read_page(
+        db,
+        _WRITE_OFFS.where(*conditions),
+        query,
+        sortable={"code": WriteOff.code, "at": WriteOff.written_off_at},
+        default_sort="-code",
+        searched=[WriteOff.code, WriteOff.note, Lot.code, Item.code, Item.name],
+        row_id=WriteOff.id,
+    )
+
+
+async def write_off_by_id(
+    db: AsyncSession, write_off_id: uuid.UUID, *, lock: bool = False
+) -> WriteOffRow | None:
+    statement: Select[WriteOff, Lot, Item, str] = _WRITE_OFFS.where(WriteOff.id == write_off_id)
+    if lock:
+        statement = statement.with_for_update(of=WriteOff).execution_options(populate_existing=True)
+    return (await db.execute(statement)).one_or_none()
+
+
+async def write_off_has_code(db: AsyncSession, code: str) -> bool:
+    statement = select(WriteOff.id).where(WriteOff.code == code)
+    return (await db.execute(statement)).first() is not None
+
+
+async def locations_by_id(
+    db: AsyncSession, ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, Location]:
+    found = (await db.execute(select(Location).where(Location.id.in_(ids)))).scalars()
+    return {one.id: one for one in found}

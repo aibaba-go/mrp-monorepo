@@ -1,10 +1,10 @@
-.log-filters__day {
+.day-filter {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
 }
 
-.log-filters__day .ant-input {
+.day-filter .ant-input {
   width: 144px;
 }

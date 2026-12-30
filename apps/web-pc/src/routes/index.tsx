@@ -51,6 +51,7 @@ const identity = {
 const items = () => import("../features/items");
 const costing = () => import("../features/costing");
 const crm = () => import("../features/crm");
+const inventory = () => import("../features/inventory");
 const imports = () => import("../features/imports");
 const purchasing = () => import("../features/purchasing");
 const recipes = () => import("../features/recipes");
@@ -81,6 +82,12 @@ const companyPages: RouteObject[] = [
   guarded("routings/new", "routings:create", async () => (await recipes()).NewRoutingPage),
   guarded("routings/:recipeId", "routings:read", async () => (await recipes()).RoutingPage),
   guarded("work-centers", "work_centers:read", async () => (await recipes()).WorkCentersPage),
+  guarded("stock", "stock:read", async () => (await inventory()).StockPage),
+  guarded("lots", "stock:read", async () => (await inventory()).LotsPage),
+  guarded("lots/:lotId", "stock:read", async () => (await inventory()).LotPage),
+  guarded("write-offs", "stock:read", async () => (await inventory()).WriteOffsPage),
+  guarded("stock-movement", "costs:read", async () => (await inventory()).MovementPage),
+  guarded("locations", "stock:read", async () => (await inventory()).LocationsPage),
   guarded("vendors", "vendors:read", async () => (await purchasing()).VendorsPage),
   guarded("vendors/new", "vendors:create", async () => (await purchasing()).NewVendorPage),
   guarded("vendors/:vendorId", "vendors:read", async () => (await purchasing()).VendorPage),

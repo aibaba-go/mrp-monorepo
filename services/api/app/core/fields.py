@@ -88,6 +88,11 @@ DECIMAL_TEXT = (
     PlainSerializer(plain, return_type=str),
     WithJsonSchema({"type": "string", "pattern": r"^[0-9]+(\.[0-9]+)?$", "examples": ["12.5"]}),
 )
+# In answers only: differences may be below zero.
+SIGNED_TEXT = (
+    PlainSerializer(plain, return_type=str),
+    WithJsonSchema({"type": "string", "pattern": r"^-?[0-9]+(\.[0-9]+)?$", "examples": ["-12.5"]}),
+)
 # From 0, with 4 decimals: quantities and prices of one unit.
 Quantity = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=4), *DECIMAL_TEXT]
 Positive = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=4), *DECIMAL_TEXT]

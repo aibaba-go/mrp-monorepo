@@ -32,6 +32,8 @@ PREFIXES: dict[str, str] = {
     "routing": "R",
     "work_center": "WCT",
     "vendor": "V",
+    "lot": "L",
+    "write_off": "WO",
 }
 
 

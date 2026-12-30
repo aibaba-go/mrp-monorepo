@@ -58,6 +58,23 @@ export function useMenu(): MenuEntry[] {
       group: production,
       needs: "work_centers:read",
     },
+    ...(
+      [
+        ["/stock", "stock", "stock", "stock"],
+        ["/lots", "lots", "lot", "stock"],
+        ["/write-offs", "offs", "writeOff", "stock"],
+        ["/stock-movement", "movement", "movement", "costs"],
+        ["/locations", "locations", "place", "stock"],
+      ] as const
+    )
+      .filter(() => can("stock:read"))
+      .map(([address, label, icon, resource]) => ({
+        path: path(address),
+        label: t(label),
+        icon,
+        group: t("inventory"),
+        needs: `${resource}:read`,
+      })),
     {
       path: path("/vendors"),
       label: t("vendors"),

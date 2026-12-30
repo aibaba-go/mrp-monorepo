@@ -138,7 +138,8 @@ const focusShows = (page: Page) =>
 async function tabTo(page: Page, role: Parameters<Page["getByRole"]>[0], name: string) {
   const wanted = page.getByRole(role, { name, exact: true }).last();
   await expect(wanted).toBeVisible();
-  for (let i = 0; i < 40; i++) {
+  // the start page has every page twice: in the menu and as a tile
+  for (let i = 0; i < 100; i++) {
     if (await wanted.evaluate((element) => element === document.activeElement)) return;
     await page.keyboard.press("Tab");
   }
@@ -210,7 +211,9 @@ test("AC-COM-34 inviting somebody with the keyboard only", async ({ browser }) =
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("AC-COM-17, 34 switching the company with the keyboard; AC-COM-25 offline", async ({ browser }) => {
+test("AC-COM-17, 34 switching the company with the keyboard; AC-COM-25 offline", async ({
+  browser,
+}) => {
   const ann = person("Ann");
   const ops = await operator(browser);
   const [a, b] = [unique("First"), unique("Second")];
@@ -276,7 +279,9 @@ test("AC-COM-05 two people edit the same role", async ({ browser }) => {
   ).toBeVisible();
 });
 
-test("AC-ADM-18, 24 an operator enters a company, changes a role and leaves", async ({ browser }) => {
+test("AC-ADM-18, 24 an operator enters a company, changes a role and leaves", async ({
+  browser,
+}) => {
   const ann = person("Ann");
   const company = unique("Company");
   const ops = await operator(browser);

@@ -7,6 +7,7 @@ import { RecordPage } from "../../components/RecordPage";
 import { useRecordEditor, type EditedRecord } from "../../components/useRecordEditor";
 import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
+import { StockOfItem } from "../inventory";
 import { PurchaseTermsOfItem } from "../purchasing";
 import { RecipesOfItem } from "../recipes";
 import {
@@ -202,6 +203,7 @@ export function ItemEditor(props: {
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 12 }} maxLength={5000} />
         </Form.Item>
       </RecordPage>
+      {base && can("stock:read") && <StockOfItem item={base} />}
       {base && <RecipesOfItem item={base} />}
       {base && can("vendors:read") && <PurchaseTermsOfItem item={base} />}
       {dialog?.kind === "activate" && (

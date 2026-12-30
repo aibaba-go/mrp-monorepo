@@ -93,8 +93,9 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "quotations:delete",
                     "quotations:read",
                     "quotations:update",
+                    "stock:read",
                 ],
-                6,
+                7,
             ),
             (
                 "viewer",
@@ -106,10 +107,11 @@ async def test_ac_itm_14_companies_from_before_get_the_same(migrated, clean, adm
                     "members:read",
                     "roles:read",
                     "routings:read",
+                    "stock:read",
                     "vendors:read",
                     "work_centers:read",
                 ],
-                6,
+                7,
             ),
         ]
 
@@ -144,6 +146,7 @@ def migration(name: str):
         ("0010_customers", ("customers",)),
         ("0011_inquiries", ("inquiries",)),
         ("0012_quotations", ("quotations",)),
+        ("0015_inventory", ("stock",)),
     ],
 )
 def test_ac_crm_21_ac_inq_12_ac_inq_29_old_companies_get_the_same_rights(name, resources):

@@ -295,6 +295,7 @@ async def test_ac_itm_19_search_and_filters(office):
     assert await office.names("q=tbl-01") == ["Wooden table"]
     assert await office.names("q=a00003") == ["Varnish"]
     assert await office.names("is_sellable=true") == ["Wooden table"]
+    assert await office.names("is_stocked=false") == []
     assert await office.names("sort=name") == ["Table leg", "Table top", "Varnish", "Wooden table"]
     assert (await office.names("sort=-code"))[0] == "Wooden table"
     assert await office.names(f"group_id={office.group}&page_size=2&page=2") == [
@@ -471,6 +472,8 @@ async def test_ac_set_12_numbers_of_items(office):
         "routing",
         "work_center",
         "vendor",
+        "lot",
+        "write_off",
     }
     assert series["item"] == {
         "kind": "item",
@@ -523,7 +526,7 @@ def test_decimals_are_text_in_the_contract(settings):
 
 
 async def test_the_account_that_creates_companies_reads_no_items(office):
-    for table in ("unit", "item_group", "item"):
+    for table in ("unit", "item_group", "item", "location", "lot"):
         async with office.api.auth() as session:
             with pytest.raises(ProgrammingError, match="permission denied"):
                 await session.execute(text(f"SELECT * FROM mrp.{table}"))

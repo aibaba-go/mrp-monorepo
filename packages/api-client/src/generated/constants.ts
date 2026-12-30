@@ -28,12 +28,16 @@ export const MESSAGE_KEYS = [
   "error.in_past",
   "error.in_use",
   "error.in_use_by_deleted",
+  "error.insufficient_stock",
   "error.internal",
   "error.invalid_credentials",
+  "error.item_is_draft",
   "error.item_not_draft",
+  "error.item_not_stocked",
   "error.last_administrator",
   "error.line_twice",
   "error.link_invalid",
+  "error.lot_in_use",
   "error.method_not_allowed",
   "error.more_rights_than_own",
   "error.name_taken",
@@ -59,9 +63,11 @@ export const MESSAGE_KEYS = [
   "error.reason_required",
   "error.record_deleted",
   "error.role_in_use",
+  "error.same_location",
   "error.same_name",
   "error.several",
   "error.sign_in_first",
+  "error.stock_changed",
   "error.submission_required",
   "error.submission_reused",
   "error.tax_id_check_digit",
@@ -142,6 +148,12 @@ export const RESOURCES = {
   "settings": [
     "read",
     "update"
+  ],
+  "stock": [
+    "read",
+    "create",
+    "update",
+    "delete"
   ],
   "vendors": [
     "read",

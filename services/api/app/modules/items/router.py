@@ -48,8 +48,9 @@ async def list_items(
     is_sellable: bool | None = None,
     state: schemas.State | None = None,
     deleted: bool = False,
+    is_stocked: bool | None = None,
 ) -> Page[schemas.ItemSummary]:
-    wanted = service.ItemFilter(group_id, source, is_sellable, state, deleted)
+    wanted = service.ItemFilter(group_id, source, is_sellable, state, deleted, is_stocked)
     rows, total, more = await service.list_items(db, reader, listing, wanted)
     return Page(
         items=[_shown(schemas.ItemSummary, view, reader) for view in rows],
