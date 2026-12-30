@@ -84,7 +84,6 @@ export function StockPage() {
       sorter: true,
       render: (_, { id, name }) => <Link to={path(`/items/${id}`)}>{name}</Link>,
     },
-    { title: t("item.group"), dataIndex: "group_name" },
     {
       key: "on_hand",
       title: t("stock.onHand"),
