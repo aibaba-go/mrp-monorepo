@@ -48,7 +48,10 @@ async def expect(
     coming: Coming,
     now: datetime,
 ) -> uuid.UUID:
-    first = (await repository.list_locations(db))[0][0]  # until somebody says where it is
+    places = await repository.list_locations(db)
+    if not places:  # somebody has deleted the last one
+        raise AppError(409, "location_missing", "error.location_missing")
+    first = places[0][0]  # until somebody says where it is
     lot = Lot(
         code=code,
         item_id=item_id,

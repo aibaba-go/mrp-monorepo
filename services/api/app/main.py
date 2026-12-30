@@ -114,6 +114,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     items.ask_before_not_stocking(inventory.goods_of_item)
     inventory.bookings.work_for(crm.follow_goods, crm.names_of_orders)
     items.tell_about_stocking(crm.follow_item)
+    items.ask_before_stocking_or_not(purchasing.open_orders_for)
     inventory.estimate_with(costing.usual_cost)
     for kind in (ITEMS, VENDORS, TERMS, CUSTOMERS, BOMS, STOCK):
         importing.register(kind)

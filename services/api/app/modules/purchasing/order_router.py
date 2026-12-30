@@ -173,7 +173,7 @@ class PurchaseOrderInList(BaseModel):
     vendor_name: str
     vendor_reference: str | None
     status: Status
-    expected_on: date | None
+    expected_on: date | None = Field(description="Of the goods that come next")
     is_overdue: bool
     lines: int
     received_lines: int
@@ -217,13 +217,19 @@ class PurchaseCalculation(BaseModel):
     totals: PurchaseTotals | None
 
 
+class PurchaseManager(BaseModel):
+    id: uuid.UUID
+    name: str
+    active: bool = Field(description="Only these can get more orders")
+
+
 class PurchaseProposal(BaseModel):
     """What the terms of the vendor say."""
 
     vendor_part_no: str | None
     vendor_unit: str | None
     conversion: Factor
-    quantity: Positive
+    quantity: Positive | None = Field(description="Empty: nothing was needed, and no minimum")
     price: Quantity | None = Field(description="Empty: there are no terms")
     expected_on: date
 
@@ -284,7 +290,7 @@ def _shown(view: service.OrderView, reader: Access) -> PurchaseOrderDetails:
         vendor_code=vendor.code,
         vendor_name=vendor.name,
         manager_name=view.manager_name,
-        is_overdue=service.is_overdue(order),
+        is_overdue=view.is_overdue,
         lines=[_line(view, one, costs=costs) for one in view.lines],
         deleted=order.deleted_at is not None,
         **seen,
@@ -301,8 +307,8 @@ def _row(row: service.ListedOrder, reader: Access) -> PurchaseOrderInList:
         vendor_name=row.vendor.name,
         vendor_reference=order.vendor_reference,
         status=_any(order.status),
-        expected_on=order.expected_on,
-        is_overdue=service.is_overdue(order),
+        expected_on=row.next_on,
+        is_overdue=row.is_overdue,
         lines=row.lines,
         received_lines=row.received_lines,
         currency=_any(order.currency),
@@ -345,13 +351,21 @@ async def create_order(
     return _shown(await service.create(db, sent, body.vendor_id, actor.membership_id), actor)
 
 
+@router.get("/managers", operation_id="listPurchaseManagers")
+async def list_managers(reader: Reader, db: Db) -> list[PurchaseManager]:
+    return [
+        PurchaseManager(id=one.id, name=one.name, active=one.active)
+        for one in await service.list_managers(db)
+    ]
+
+
 @router.get("/proposal", operation_id="proposePurchase")
 async def propose(
     actor: Editor,
     db: Db,
     vendor_id: uuid.UUID,
     item_id: uuid.UUID,
-    needed: Annotated[Positive, Query(description="In the unit of the item")] = Decimal(1),
+    needed: Annotated[Positive | None, Query(description="In the unit of the item")] = None,
 ) -> PurchaseProposal:
     found = await service.propose(db, vendor_id, item_id, needed)
     return PurchaseProposal(**vars(found))

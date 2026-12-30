@@ -60,6 +60,10 @@ function setUp(path: string, options: { permissions?: string[]; order?: Partial<
       return pageOf([{ ...head, ...count, status: "ordered", is_overdue: true }]);
     },
     "GET /purchase-orders/o": () => order,
+    "GET /purchase-orders/managers": () => [
+      { id: "m", name: "Ann", active: true },
+      { id: "n", name: "Bob", active: true },
+    ],
     "POST /purchase-orders": note("create"),
     "PATCH /purchase-orders/o": note("change"),
     "POST /purchase-orders/calculate": ({ body }: { body: { lines: Body[] } }) => {
@@ -179,6 +183,14 @@ it("what was received is shown, and sent back as it is", async () => {
     ["line-1", "30"],
     ["line-2", "1"],
   ]);
+});
+
+it("another buyer takes over", async () => {
+  const { sent } = setUp("/purchase-orders/o");
+  await userEvent.click(await screen.findByRole("combobox", { name: "Account manager" }));
+  await userEvent.click(await screen.findByTitle("Bob"));
+  await press("Save purchase order");
+  await waitFor(() => expect(sent[0]?.[1]).toEqual({ manager_id: "n" }));
 });
 
 it("AC-PUR-24 the list marks what is overdue", async () => {

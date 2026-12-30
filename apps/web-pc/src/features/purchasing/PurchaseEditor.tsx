@@ -8,7 +8,7 @@ import {
   useDialog,
   useSubmit,
 } from "@mrp/ui";
-import { Button, Descriptions, Form, Input, Space } from "antd";
+import { Button, Descriptions, Form, Input, Select, Space } from "antd";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -36,6 +36,7 @@ import {
 import { PurchaseGoods, ReceiveDialog } from "./PurchaseGoods";
 import { PurchaseLineFields, type PurchaseItem } from "./PurchaseLines";
 import "./purchases.css";
+import { usePurchaseManagers } from "./usePurchaseManagers";
 
 const params = ({ id, version }: EditedRecord) => ({
   path: { order_id: id },
@@ -75,6 +76,7 @@ export function PurchaseEditor(props: { order: Purchase }) {
   const t = useT();
   const { api, can, path } = useCompany();
   const units = useUnits();
+  const managers = usePurchaseManagers();
   const [chosenItems, setItems] = useState<PurchaseItem[]>([]);
   const { dialog, open, close } = useDialog<Dialog>();
   const costs = can("costs:read");
@@ -130,8 +132,15 @@ export function PurchaseEditor(props: { order: Purchase }) {
   const reopen = useSubmit(() => act("reopen"));
 
   const known = new Map([...chosenItems, ...itemsOf(lines)].map((item) => [item.id, item]));
+  const people = (managers.data ?? [])
+    .filter(({ id, active }) => active || id === base.manager_id)
+    .map(({ id, name }) => ({ value: id, label: name }));
+  if (base.manager_id && !people.some(({ value }) => value === base.manager_id))
+    people.push({ value: base.manager_id, label: base.manager_name ?? "–" });
   const words = (field: string, value: unknown, theirs: Purchase) => {
     if (value == null || value === "") return "–";
+    if (field === "manager_id")
+      return people.find((one) => one.value === value)?.label ?? theirs.manager_name ?? "–";
     if (field !== "lines") return String(value);
     const names = new Map([...known.values(), ...itemsOf(theirs.lines)].map((i) => [i.id, i.code]));
     return (
@@ -188,7 +197,7 @@ export function PurchaseEditor(props: { order: Purchase }) {
             )}
           </span>
           {base.ordered_on && <span>{t("purchase.orderedOn", { day: base.ordered_on })}</span>}
-          {base.manager_name && (
+          {!editable && base.manager_name && (
             <span>
               {t("customer.manager")}: {base.manager_name}
             </span>
@@ -198,6 +207,7 @@ export function PurchaseEditor(props: { order: Purchase }) {
           <Fields
             order={base}
             received={received}
+            people={people}
             known={known}
             onItem={(item) => setItems((before) => [...before, item])}
             form={form}
@@ -291,11 +301,12 @@ function questionOf(typed: Partial<PurchaseValues>) {
 function Fields(props: {
   order: Purchase;
   received: boolean;
+  people: { value: string; label: string }[];
   known: Map<string, PurchaseItem>;
   onItem: (item: PurchaseItem) => void;
   form: ReturnType<typeof useRecordEditor<Purchase, PurchaseValues>>["form"];
 }) {
-  const { order, received, known, onItem, form } = props;
+  const { order, received, people, known, onItem, form } = props;
   const t = useT();
   const { api } = useCompany();
   const typed =
@@ -324,6 +335,9 @@ function Fields(props: {
             <Input autoComplete="off" maxLength={60} />
           </Form.Item>
           <PercentField name="tax_rate" label={t("quotation.taxRate")} />
+          <Form.Item name="manager_id" label={t("customer.manager")}>
+            <Select allowClear showSearch optionFilterProp="label" options={people} />
+          </Form.Item>
         </div>
         {/* what is in stock already has its costs from these */}
         <fieldset disabled={received} className="purchase-costs">

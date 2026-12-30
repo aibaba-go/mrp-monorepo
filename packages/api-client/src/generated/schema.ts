@@ -1521,6 +1521,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/managers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Managers */
+        get: operations["listPurchaseManagers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/proposal": {
         parameters: {
             query?: never;
@@ -5498,6 +5515,21 @@ export interface components {
              */
             quantity: string;
         };
+        /** PurchaseManager */
+        PurchaseManager: {
+            /**
+             * Active
+             * @description Only these can get more orders
+             */
+            active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * PurchaseOrderChange
          * @description Only the fields that change; `lines` are all of them.
@@ -5626,7 +5658,10 @@ export interface components {
             currency: "THB" | "USD" | "EUR" | "CNY" | "JPY" | "SGD" | "MYR" | "HKD" | "GBP" | "AUD";
             /** Deleted */
             deleted: boolean;
-            /** Expected On */
+            /**
+             * Expected On
+             * @description Of the goods that come next
+             */
             expected_on: string | null;
             /**
              * Gross
@@ -5822,9 +5857,9 @@ export interface components {
             price: string | null;
             /**
              * Quantity
-             * @example 12.5
+             * @description Empty: nothing was needed, and no minimum
              */
-            quantity: string;
+            quantity: string | null;
             /** Vendor Part No */
             vendor_part_no: string | null;
             /** Vendor Unit */
@@ -11130,13 +11165,44 @@ export interface operations {
             };
         };
     };
+    listPurchaseManagers: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseManager"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     proposePurchase: {
         parameters: {
             query: {
                 vendor_id: string;
                 item_id: string;
                 /** @description In the unit of the item */
-                needed?: string;
+                needed?: string | null;
             };
             header?: {
                 "x-tenant-id"?: string | null;

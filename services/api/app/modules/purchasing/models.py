@@ -197,3 +197,4 @@ class PurchaseOrderLine(TenantMixin, Base):
     expected_on: Mapped[date | None]  # empty: that of the order
     lot_id: Mapped[uuid.UUID | None]  # its goods, from ordering on
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ordered_quantity: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))  # if more has come

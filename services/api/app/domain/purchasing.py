@@ -26,7 +26,7 @@ def order_quantity(
 ) -> Decimal:
     """In units of the vendor (BR-PUR-003): 90 pieces are 3 boxes of 40."""
     quantity = max(exact.divide(needed, conversion), min_quantity)
-    return exact.whole_up(quantity) if whole_units else exact.rounded(quantity, 4)
+    return exact.whole_up(quantity) if whole_units else exact.rounded_up(quantity, 4)
 
 
 def cost_of_piece(

@@ -34,10 +34,20 @@ def _lines(*conditions: ColumnElement[bool]) -> ColumnElement[int]:
     )
 
 
+# When the next of its goods are expected; of a received order the day that it had.
+_NEXT_ON = func.coalesce(
+    select(func.min(func.coalesce(PurchaseOrderLine.expected_on, PurchaseOrder.expected_on)))
+    .where(*_LINE_OF, PurchaseOrderLine.received_at.is_(None))
+    .correlate(PurchaseOrder)
+    .scalar_subquery(),
+    PurchaseOrder.expected_on,
+)
+
+
 async def list_orders(
     db: AsyncSession, conditions: Sequence[ColumnElement[bool]], query: ListQuery
-) -> tuple[Sequence[Row[PurchaseOrder, Vendor, int, int]], int, bool]:
-    """With the number of its lines, and of those that were received."""
+) -> tuple[Sequence[Row[PurchaseOrder, Vendor, int, int, date | None]], int, bool]:
+    """With the number of its lines and of those that were received, and its next day."""
     never = literal(date.max, Date)
     names = (
         select(func.string_agg(Item.code + " " + Item.name, " "))
@@ -53,11 +63,11 @@ async def list_orders(
     received = PurchaseOrderLine.received_at.is_not(None)
     return await read_page(
         db,
-        _WITH_VENDOR.add_columns(_lines(), _lines(received)).where(*conditions),
+        _WITH_VENDOR.add_columns(_lines(), _lines(received), _NEXT_ON).where(*conditions),
         query,
         sortable={
             "code": PurchaseOrder.code,
-            "expected_on": func.coalesce(PurchaseOrder.expected_on, never),
+            "expected_on": func.coalesce(_NEXT_ON, never),
         },
         default_sort="-code",
         searched=[

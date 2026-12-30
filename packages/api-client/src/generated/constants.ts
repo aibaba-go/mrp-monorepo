@@ -41,6 +41,7 @@ export const MESSAGE_KEYS = [
   "error.line_received",
   "error.line_twice",
   "error.link_invalid",
+  "error.location_missing",
   "error.lot_in_use",
   "error.method_not_allowed",
   "error.more_rights_than_own",

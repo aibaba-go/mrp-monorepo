@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 
 from app.core.clock import local_today
+from app.modules.inventory import repository
 from tests.integration.conftest import UNKNOWN_ID, code_of
 from tests.integration.test_bookings import Keeper, bookings_fit
 from tests.integration.test_inventory import PLACES, is_consistent
@@ -146,6 +147,15 @@ async def test_ac_pur_01_ac_pur_10_what_the_terms_say(buyer):
     boxes = await propose(leg, "90")
     assert (boxes["quantity"], boxes["vendor_unit"], boxes["conversion"]) == ("3", "box", "40")
     assert boxes["expected_on"] == soon(9)
+    # without a need only a minimum counts; a third is never too little
+    assert (await buyer.get(f"{PURCHASES}/proposal?vendor_id={vendor['id']}&item_id={leg['id']}"))[
+        "quantity"
+    ] is None
+    screw = await buyer.part("Screw")
+    await buyer.term(screw, vendor, "9", vendor_unit="bag", conversion="3", min_quantity="2")
+    assert (await propose(screw, "100"))["quantity"] == "33.3334"
+    query = f"vendor_id={vendor['id']}&item_id={screw['id']}"
+    assert (await buyer.get(f"{PURCHASES}/proposal?{query}"))["quantity"] == "2"
     nothing = await propose(await buyer.part("Varnish"), "2")
     assert (nothing["price"], nothing["quantity"]) == (None, "2")
     lines = [buyer.buy(top, "50"), buyer.buy(leg, "3", "400", vendor_unit="box", conversion="40")]
@@ -157,6 +167,7 @@ async def test_ac_pur_01_ac_pur_10_what_the_terms_say(buyer):
     [lot] = (await buyer.get(f"/lots?state=expected&item_id={leg['id']}"))["items"]
     assert (lot["status"], lot["remaining"], lot["unit_cost"]) == ("expected", "0", "10")
     assert (lot["expected_quantity"], lot["free"], lot["source"]) == ("120", "120", "purchase")
+    assert (await buyer.get(f"/lots?state=expected&location_id={buyer.main}"))["items"] == []
 
 
 async def test_an_order_begins_with_what_the_vendor_says(buyer):
@@ -284,6 +295,60 @@ async def test_ac_pur_19_more_than_ordered(buyer):
     order = await buyer.receive(await buyer.ordered(buyer.buy(top)), "105")
     assert (order["status"], order["totals"]["gross"]) == ("received", "525")
     assert await buyer.coming(top) == ("105", "0", "105", "105")
+
+
+async def test_the_last_open_line_is_removed(buyer):
+    top = await buyer.part()
+    order = await buyer.receive(await buyer.ordered(buyer.buy(top)), "60")
+    done = await buyer.revise(order, lines=[lines_of(order)[0]])
+    assert (done.json()["status"], done.json()["is_overdue"]) == ("received", False)
+
+
+async def test_a_slip_does_not_stay_in_the_order(buyer):
+    top = await buyer.part()
+    order = await buyer.receive(await buyer.ordered(buyer.buy(top)), "1000")
+    wanted = await buyer.book(await buyer.confirmed(buyer.want(top, "300")))
+    assert wanted["status"] == "ready"
+    order = await buyer.did(order, f"lines/{order['lines'][0]['id']}/undo-receipt")
+    assert (order["lines"][0]["quantity"], order["totals"]["gross"]) == ("100", "500")
+    assert await buyer.goods(wanted) == [("missing", "100", "200")]
+
+
+async def test_what_is_coming_decides_how_it_is_kept(buyer):
+    top, cover = await buyer.part(), await buyer.part("Cover", is_stocked=False)
+    order = await buyer.ordered(buyer.buy(top), buyer.buy(cover))
+    for item, stocked in ((top, False), (cover, True)):
+        refused = await buyer.change(item, {"is_stocked": stocked})
+        assert code_of(refused) == (409, "in_use")
+        assert refused.json()["details"]["users"].startswith("PO00001")
+    lines = [{"line_id": x["id"], "quantity": "100"} for x in order["lines"]]
+    lines[0]["location_id"] = buyer.main
+    await buyer.did(order, "receive", {"lines": lines})
+    assert (await buyer.change(cover, {"is_stocked": True})).status_code == 200
+
+
+async def test_without_any_location(buyer):
+    [place] = await buyer.get(PLACES)
+    assert (await buyer.delete(place, path=PLACES)).status_code == 204
+    order = await buyer.purchase(buyer.buy(await buyer.part()))
+    assert code_of(await buyer.do_purchase(order, "order")) == (409, "location_missing")
+
+
+async def test_a_lot_number_that_somebody_typed_meanwhile(buyer, monkeypatch):
+    top = await buyer.part()
+    order = await buyer.purchase(buyer.buy(top))
+    await buyer.lot(top, "1", code="L00001")
+
+    async def not_yet(*_) -> bool:
+        return False
+
+    monkeypatch.setattr(repository, "lot_has_code", not_yet)
+    assert code_of(await buyer.do_purchase(order, "order")) == (409, "conflict")
+    order = await buyer.did(order, "order")
+    await buyer.lot(top, "1", code="L00003")
+    refused = await buyer.do_purchase(order, "receive", buyer.came(order, "60"))
+    assert code_of(refused) == (409, "conflict")
+    assert (await buyer.coming(top))[:2] == ("2", "100")
 
 
 async def test_ac_pur_20_who_needs_it_first_gets_it(buyer):
@@ -510,7 +575,17 @@ async def test_ac_pur_24_overdue(buyer):
         return [one["code"] for one in (await buyer.get(f"{PURCHASES}?{query}"))["items"]]
 
     assert await codes("status=canceled") == ["PO00003"]
-    assert await codes("q=table top") == ["PO00001"]
+    # the days of the lines count, as far as they are still to come
+    own = [buyer.buy(top, expected_on=soon(-2)), buyer.buy(top, expected_on=soon(9))]
+    parts = await buyer.ordered(*own, expected_on=None)
+    [row] = [r for r in (await buyer.get(PURCHASES))["items"] if r["id"] == parts["id"]]
+    assert (row["expected_on"], row["is_overdue"], parts["is_overdue"]) == (soon(-2), True, True)
+    parts = await buyer.receive(parts, "100")
+    [row] = [r for r in (await buyer.get(PURCHASES))["items"] if r["id"] == parts["id"]]
+    assert (row["expected_on"], row["is_overdue"], parts["is_overdue"]) == (soon(9), False, False)
+    [ann] = await buyer.get(f"{PURCHASES}/managers")
+    assert (ann["name"], ann["active"]) == ("Ann", True)
+    assert await codes("q=table top") == ["PO00004", "PO00001"]
     assert await codes(f"vendor_id={vendor['id']}&sort=expected_on&q=wood") == [
         "PO00001",
         "PO00002",

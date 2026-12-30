@@ -304,6 +304,10 @@ async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str]
     return await orders.users_of_unit(db, unit_id)
 
 
+async def open_orders_for(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    return await orders.open_for_item(db, item_id)
+
+
 async def order_names(db: AsyncSession, ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
     return await orders.names_of(db, ids)
 

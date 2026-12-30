@@ -101,8 +101,7 @@ function OneLine(
     form.setFieldValue(at("conversion"), found.conversion);
     form.setFieldValue(at("price"), found.price ?? "");
     form.setFieldValue(at("expected_on"), found.expected_on);
-    // without a quantity only a minimum is worth proposing
-    if (needed || found.quantity !== "1") form.setFieldValue(at("quantity"), found.quantity);
+    if (found.quantity != null) form.setFieldValue(at("quantity"), found.quantity);
   };
   const hidden = (fields: string[]) =>
     fields.map((field) => (

@@ -69,6 +69,10 @@ _LINE_FIELDS = (
 MOST_LINES = 100
 
 
+def _pieces(quantity: Decimal, conversion: Decimal) -> Decimal:
+    return exact.rounded(exact.multiply(quantity, conversion), 4)
+
+
 @dataclass(frozen=True)
 class LineView:
     line: PurchaseOrderLine
@@ -86,7 +90,7 @@ class LineView:
     @property
     def pieces(self) -> Decimal:
         """In stock units."""
-        return exact.rounded(exact.multiply(self.line.quantity, self.line.conversion), 4)
+        return _pieces(self.line.quantity, self.line.conversion)
 
 
 @dataclass(frozen=True)
@@ -131,6 +135,11 @@ class OrderView:
     def day(self, line: PurchaseOrderLine) -> date | None:
         return line.expected_on or self.order.expected_on
 
+    @property
+    def is_overdue(self) -> bool:
+        days = [day for one in self.lines if one.is_open and (day := self.day(one.line))]
+        return _is_late(self.order, min(days, default=None))
+
 
 def document(
     currency: str, amounts: Sequence[Decimal], discount: Decimal, tax_rate: Decimal
@@ -144,7 +153,12 @@ class ListedOrder:
     vendor: Vendor
     lines: int
     received_lines: int
+    next_on: date | None  # when the next of its goods are expected
     manager_name: str | None
+
+    @property
+    def is_overdue(self) -> bool:
+        return _is_late(self.order, self.next_on)
 
 
 @dataclass(frozen=True)
@@ -155,8 +169,7 @@ class OrderFilter:
     deleted: bool = False
 
 
-def is_overdue(order: PurchaseOrder) -> bool:
-    day = order.expected_on
+def _is_late(order: PurchaseOrder, day: date | None) -> bool:
     return order.status == "ordered" and day is not None and day < local_today()
 
 
@@ -181,6 +194,13 @@ async def users_of_vendor(db: AsyncSession, vendor_id: uuid.UUID) -> list[str]:
 
 async def users_of_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
     return await _users(db, *own.ALIVE, own.has_line(PurchaseOrderLine.item_id == item_id))
+
+
+async def open_for_item(db: AsyncSession, item_id: uuid.UUID) -> list[str]:
+    """Orders of which it is still to come: whether it is kept in stock decides what arrives."""
+    line = PurchaseOrderLine
+    coming = own.has_line((line.item_id == item_id) & line.received_at.is_(None))
+    return await _users(db, PurchaseOrder.status == "ordered", coming)
 
 
 async def users_of_unit(db: AsyncSession, unit_id: uuid.UUID) -> tuple[list[str], list[str]]:
@@ -218,8 +238,8 @@ async def list_page(
         rows, total, more = await own.list_orders(db, conditions, query)
         names = {member.id: member.name for member in await identity.member_names(db)}
     listed = [
-        ListedOrder(order, vendor, lines, received, names.get(order.manager_id or order.id))
-        for order, vendor, lines, received in rows
+        ListedOrder(order, vendor, lines, received, day, names.get(order.manager_id or order.id))
+        for order, vendor, lines, received, day in rows
     ]
     return listed, total, more
 
@@ -279,13 +299,13 @@ class Proposal:
     vendor_part_no: str | None
     vendor_unit: str | None
     conversion: Decimal
-    quantity: Decimal
+    quantity: Decimal | None
     price: Decimal | None
     expected_on: date
 
 
 async def propose(
-    database: Database, vendor_id: uuid.UUID, item_id: uuid.UUID, needed: Decimal
+    database: Database, vendor_id: uuid.UUID, item_id: uuid.UUID, needed: Decimal | None
 ) -> Proposal:
     """For so many stock units, from the terms of the vendor (BR-PUR-002 to 004)."""
     async with database.begin() as db:
@@ -297,7 +317,8 @@ async def propose(
         (term for term, _, _, vendor in found if vendor.id == vendor_id),
         key=lambda t: purchasing.rank(t.priority, t.price, t.conversion, Decimal(1), t.id),
     )
-    fits = (t for t in terms if exact.multiply(t.min_quantity, t.conversion) <= needed)
+    least = needed or Decimal(0)
+    fits = (t for t in terms if exact.multiply(t.min_quantity, t.conversion) <= least)
     term = next(fits, terms[0] if terms else None)
     days = row.lead_time_days or 0
     if term is None:
@@ -309,8 +330,9 @@ async def propose(
         term.vendor_unit,
         term.conversion,
         purchasing.order_quantity(
-            needed, term.conversion, term.min_quantity, whole_units=term.whole_units_only
-        ),
+            least, term.conversion, term.min_quantity, whole_units=term.whole_units_only
+        )
+        or None,
         term.price,
         local_today() + timedelta(days=days),
     )
@@ -348,7 +370,10 @@ async def _settled(
         own_unit = {} if line["vendor_unit"] else {"conversion": Decimal(1)}
         # somebody may keep a line that somebody else has removed meanwhile
         line_id = line["id"] if line["id"] in known else None
-        settled.append({**line, **own_unit, "id": line_id, "unit_id": unit_id})
+        whole = {**line, **own_unit, "id": line_id, "unit_id": unit_id}
+        if not _pieces(whole["quantity"], whole["conversion"]):
+            raise wrong("lines")
+        settled.append(whole)
     after = {line["id"]: line for line in settled}
     for line in present:
         if line.received_at is not None:
@@ -440,8 +465,14 @@ async def _open(
     return view
 
 
+def _finish(view: OrderView) -> None:
+    """An ordered one of which nothing is to come any more."""
+    if view.lines and all(not one.is_open for one in view.lines):
+        view.order.status = "received"
+
+
 async def _summed(db: AsyncSession, order_id: uuid.UUID) -> OrderView:
-    """As it is now; the list shows its sum and its last day."""
+    """As it is now; the list shows its sum."""
     await db.flush()
     view = await _view(db, order_id)
     view.order.gross = view.gross
@@ -459,6 +490,11 @@ async def _saved(db: AsyncSession, view: OrderView, before: Mapping[str, Any]) -
 
 
 # ---- writing
+
+
+async def list_managers(database: Database) -> list[identity.MemberName]:
+    async with database.begin() as db:
+        return await identity.member_names(db)
 
 
 async def _check_manager(
@@ -553,6 +589,7 @@ async def update(
                 view = await _view(db, order_id)
                 _check_complete(view)
                 losers |= await _follow_lines(db, view, codes)
+                _finish(view)
                 await expected.settle(db, used | _items_of(view), losers)
             return await _saved(db, view, before)
     except IntegrityError as error:
@@ -563,15 +600,18 @@ async def place(database: Database, order_id: uuid.UUID, version: int) -> OrderV
     """It has been ordered: its goods are expected from now on."""
     present = await get(database, order_id)
     codes = await _lot_numbers(database, sum(1 for one in present.lines if one.is_stocked))
-    async with database.begin() as db:
-        view = await _open(db, order_id, version, "new")
-        before = _in_words(view)
-        _check_complete(view)
-        await _held(db, _items_of(view))
-        view.order.status, view.order.ordered_on = "ordered", local_today()
-        await _follow_lines(db, view, codes)
-        await expected.settle(db, _items_of(view), ())
-        return await _saved(db, view, before)
+    try:
+        async with database.begin() as db:
+            view = await _open(db, order_id, version, "new")
+            before = _in_words(view)
+            _check_complete(view)
+            await _held(db, _items_of(view))
+            view.order.status, view.order.ordered_on = "ordered", local_today()
+            await _follow_lines(db, view, codes)
+            await expected.settle(db, _items_of(view), ())
+            return await _saved(db, view, before)
+    except IntegrityError as error:
+        raise _refusal(error) from None
 
 
 async def _forget_all(db: AsyncSession, view: OrderView) -> None:
@@ -661,6 +701,19 @@ async def receive(
     received_on: date | None,
 ) -> OrderView:
     """All or a part of each line (BR-PUR-005)."""
+    try:
+        return await _receive(database, order_id, version, arrivals, received_on)
+    except IntegrityError as error:
+        raise _refusal(error) from None
+
+
+async def _receive(
+    database: Database,
+    order_id: uuid.UUID,
+    version: int,
+    arrivals: Sequence[Arrived],
+    received_on: date | None,
+) -> OrderView:
     moment = _moment(received_on)
     came = {one.line_id: one for one in arrivals}
     if not came or len(came) < len(arrivals):
@@ -681,8 +734,12 @@ async def receive(
             line = open_[line_id].line
             if open_[line_id].is_stocked and arrived.location_id is None:
                 raise wrong("location_id")
+            if not _pieces(arrived.quantity, line.conversion):
+                raise wrong("quantity")
             partly = arrived.quantity < line.quantity
             there = line
+            if arrived.quantity > line.quantity:  # perhaps a slip, which is undone later
+                line.ordered_quantity = line.quantity
             if partly:  # what has come becomes a line of its own, before the rest
                 there = PurchaseOrderLine(
                     order_id=order_id,
@@ -713,8 +770,7 @@ async def receive(
             document_ = ("purchase_order", order_id)
             one.line.lot_id = await expected.arrive(db, lot_id, arrival, document_, code)
         losers = await _follow_lines(db, view, iter(()))
-        if all(not one.is_open for one in view.lines):
-            view.order.status = "received"
+        _finish(view)
         await expected.settle(db, _items_of(view), losers)
         return await _saved(db, view, before)
 
@@ -735,6 +791,8 @@ async def undo_receipt(
             document_ = ("purchase_order", order_id)
             await expected.take_back(db, one.line.lot_id, day, document_)
         one.line.received_at = None
+        if one.line.ordered_quantity is not None:  # more has come than was ordered
+            one.line.quantity, one.line.ordered_quantity = one.line.ordered_quantity, None
         view.order.status = "ordered"
         await db.flush()
         view = await _view(db, order_id)
@@ -762,8 +820,7 @@ async def close_line(
         await db.flush()
         view = await _view(db, order_id)
         losers |= await _follow_lines(db, view, iter(()))
-        if all(not other.is_open for other in view.lines):
-            view.order.status = "received"
+        _finish(view)
         await expected.settle(db, used, losers)
         return await _saved(db, view, before)
 

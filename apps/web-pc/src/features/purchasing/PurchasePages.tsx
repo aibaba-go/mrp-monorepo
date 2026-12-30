@@ -26,10 +26,11 @@ import { useT } from "../../i18n";
 import { useCompany } from "../../layout/company";
 import { PURCHASE_STATUSES, type PurchaseInList } from "./orderFields";
 import { PurchaseEditor, PurchaseStatusTag } from "./PurchaseEditor";
+import { usePurchaseManagers } from "./usePurchaseManagers";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SORTS = ["code", "expected_on"];
-const FILTERS = ["q", "status", "vendor", "state"] as const;
+const FILTERS = ["q", "status", "vendor", "manager", "state"] as const;
 
 /** Those who see no costs cannot make orders. */
 function useMayBegin() {
@@ -123,7 +124,10 @@ export function PurchasesPage() {
   const begin = useBegin(close);
   const state = useListState(FILTERS);
   const { filters, filter } = state;
-  const vendor_id = UUID.test(filters.vendor ?? "") ? filters.vendor : undefined;
+  const [vendor_id, manager_id] = [filters.vendor, filters.manager].map((one) =>
+    UUID.test(one ?? "") ? one : undefined,
+  );
+  const managers = usePurchaseManagers();
   // its name, when the address has named it
   const vendor = useQuery({
     queryKey: key("vendors", "name", vendor_id ?? ""),
@@ -132,7 +136,7 @@ export function PurchasesPage() {
     enabled: vendor_id !== undefined && can("vendors:read"),
   });
   const query = {
-    ...{ page: state.page, q: filters.q, vendor_id },
+    ...{ page: state.page, q: filters.q, vendor_id, manager_id },
     sort: SORTS.includes(state.sort?.replace(/^-/, "") ?? "") ? state.sort : undefined,
     status: known(PURCHASE_STATUSES, filters.status),
     deleted: filters.state === "deleted" || undefined,
@@ -171,6 +175,16 @@ export function PurchasesPage() {
             value,
             label: t(text),
           }))}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          aria-label={t("customer.manager")}
+          placeholder={t("customer.manager")}
+          value={manager_id}
+          onChange={(manager?: string) => filter({ manager })}
+          options={(managers.data ?? []).map(({ id, name }) => ({ value: id, label: name }))}
         />
         {can("vendors:read") && (
           <RecordSelect

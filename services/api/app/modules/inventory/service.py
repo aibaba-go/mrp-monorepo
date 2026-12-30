@@ -225,7 +225,7 @@ async def list_lots(
     if wanted.item_id is not None:
         conditions.append(Lot.item_id == wanted.item_id)
     if wanted.location_id is not None:
-        conditions.append(Lot.location_id == wanted.location_id)
+        conditions += [Lot.location_id == wanted.location_id, Lot.expected_quantity.is_(None)]
     async with database.begin() as db:
         rows, total, more = await repository.list_lots(
             db, conditions, query, costs=may_see_costs(actor)

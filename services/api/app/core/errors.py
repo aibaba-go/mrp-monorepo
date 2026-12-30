@@ -70,6 +70,7 @@ MESSAGE_KEYS = frozenset(
         "last_administrator",
         "line_received",
         "line_twice",
+        "location_missing",
         "lot_in_use",
         "more_than_ordered",
         "link_invalid",

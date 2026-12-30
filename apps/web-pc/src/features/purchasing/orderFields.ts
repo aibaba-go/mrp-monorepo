@@ -45,6 +45,7 @@ export interface PurchaseLineValues {
 
 /** What the form of a purchase order holds: empty fields are "". */
 export interface PurchaseValues extends Record<(typeof TEXTS)[number], string> {
+  manager_id?: string | null;
   currency: Currency;
   lines: PurchaseLineValues[];
 }
@@ -56,6 +57,7 @@ export const newPurchaseLine = (unit_id?: string): PurchaseLineValues => ({
 
 export const purchaseValues = (order: Purchase): PurchaseValues => ({
   ...filled(TEXTS, (name) => order[name]),
+  manager_id: order.manager_id,
   currency: order.currency,
   lines: order.lines.map((line) => ({
     ...{ id: line.id, description: line.description, item_id: line.item_id },
@@ -83,6 +85,7 @@ const cleanLine = (line: PurchaseLineValues) => ({
 export function cleanPurchase(values: Partial<PurchaseValues>): Record<string, unknown> {
   const one = (name: string, value: unknown) => {
     if (name === "lines") return (value as PurchaseLineValues[]).map(cleanLine);
+    if (name === "manager_id") return value ?? null;
     if (name === "exchange_rate") return plainNumber(value as string) || null;
     if (["tax_rate", "discount", "fees"].includes(name)) return plainNumber(value as string) || "0";
     return textOrNull(value as string);
@@ -94,6 +97,7 @@ export function cleanPurchase(values: Partial<PurchaseValues>): Record<string, u
 export const PURCHASE_FIELDS = {
   code: "vendor.code",
   vendor_reference: "purchase.reference",
+  manager_id: "customer.manager",
   currency: "vendor.currency",
   exchange_rate: "purchase.rate",
   tax_rate: "quotation.taxRate",

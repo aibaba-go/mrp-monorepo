@@ -131,6 +131,7 @@ def _tables() -> None:
         _column("expected_on", sa.Date(), nullable=True),
         _column("lot_id", sa.Uuid(), nullable=True),
         _column("received_at", sa.DateTime(timezone=True), nullable=True),
+        _column("ordered_quantity", sa.Numeric(18, 4), nullable=True),
         _part_of(LINE, "order_id", ORDER, ondelete="CASCADE"),
         _part_of(LINE, "unit_id", "unit"),
         _part_of(LINE, "lot_id", "lot"),

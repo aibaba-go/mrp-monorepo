@@ -59,7 +59,12 @@ function useColumns(ofOneItem = false): NonNullable<TableProps<LotRow>["columns"
             ),
           },
         ]),
-    { key: "location", title: t("location"), sorter: !ofOneItem, dataIndex: "location_code" },
+    {
+      key: "location",
+      title: t("location"),
+      sorter: !ofOneItem,
+      render: (_, lot) => (lot.expected_on ? "–" : lot.location_code),
+    },
     {
       key: "remaining",
       title: t("lot.remaining"),

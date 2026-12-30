@@ -8743,6 +8743,31 @@
         "title": "PurchaseLineToCalculate",
         "type": "object"
       },
+      "PurchaseManager": {
+        "properties": {
+          "active": {
+            "description": "Only these can get more orders",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "title": "PurchaseManager",
+        "type": "object"
+      },
       "PurchaseOrderChange": {
         "description": "Only the fields that change; `lines` are all of them.",
         "properties": {
@@ -9153,6 +9178,7 @@
                 "type": "null"
               }
             ],
+            "description": "Of the goods that come next",
             "title": "Expected On"
           },
           "gross": {
@@ -9692,12 +9718,20 @@
             "title": "Price"
           },
           "quantity": {
-            "examples": [
-              "12.5"
+            "anyOf": [
+              {
+                "examples": [
+                  "12.5"
+                ],
+                "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "pattern": "^[0-9]+(\\.[0-9]+)?$",
-            "title": "Quantity",
-            "type": "string"
+            "description": "Empty: nothing was needed, and no minimum",
+            "title": "Quantity"
           },
           "vendor_part_no": {
             "anyOf": [
@@ -21845,6 +21879,59 @@
         ]
       }
     },
+    "/api/v1/purchase-orders/managers": {
+      "get": {
+        "operationId": "listPurchaseManagers",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseManager"
+                  },
+                  "title": "Response Listpurchasemanagers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Managers",
+        "tags": [
+          "purchase-orders"
+        ]
+      }
+    },
     "/api/v1/purchase-orders/proposal": {
       "get": {
         "operationId": "proposePurchase",
@@ -21875,13 +21962,20 @@
             "name": "needed",
             "required": false,
             "schema": {
-              "default": "1",
-              "examples": [
-                "12.5"
+              "anyOf": [
+                {
+                  "examples": [
+                    "12.5"
+                  ],
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "pattern": "^[0-9]+(\\.[0-9]+)?$",
-              "title": "Needed",
-              "type": "string"
+              "description": "In the unit of the item",
+              "title": "Needed"
             }
           },
           {
@@ -27144,6 +27238,7 @@
     "error.line_received",
     "error.line_twice",
     "error.link_invalid",
+    "error.location_missing",
     "error.lot_in_use",
     "error.method_not_allowed",
     "error.more_rights_than_own",
