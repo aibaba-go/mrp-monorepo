@@ -49,7 +49,7 @@ export function OrderContent({ order }: { order: Order }) {
   const t = useT();
   const decimal = useDecimal();
   const items = new Map(itemsOf(order.lines).map((item) => [item.id, item]));
-  const prices = order.lines.some((line) => "price" in line);
+  const prices = useCompany().can("prices:read");
   const facts: [string, string | null | undefined][] = [
     [t("order.reference"), order.customer_reference],
     [t("order.deliverOn"), order.deliver_on],

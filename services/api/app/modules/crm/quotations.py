@@ -283,7 +283,7 @@ async def _settled_lines(
     db: AsyncSession, lines: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     """Checked and as they are stored; nobody deletes the items until the end."""
-    held = await _hold_items(db, [line["item_id"] for line in lines])
+    held = await hold_items(db, [line["item_id"] for line in lines])
     settled: list[dict[str, Any]] = []
     for line in lines:
         prices = sorted(line["prices"], key=lambda one: one["quantity"])
@@ -297,7 +297,8 @@ async def _settled_lines(
     return settled
 
 
-async def _hold_items(db: AsyncSession, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, Item]:
+async def hold_items(db: AsyncSession, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, Item]:
+    """Those of some lines; nobody deletes them until the end of the transaction."""
     wanted = {one for one in ids if one is not None}
     held = await items.hold_items(db, wanted) if wanted else {}
     if len(held) < len(wanted):
@@ -347,7 +348,7 @@ async def create(
             await check_manager(db, manager_id)
             lines: list[dict[str, Any]] = []
             if asked:
-                held = await _hold_items(db, [one.line.item_id for one in asked.lines])
+                held = await hold_items(db, [one.line.item_id for one in asked.lines])
                 inquiry = await inquiries.hold(db, asked.inquiry.id)
                 if inquiry.deleted_at is not None:
                     raise AppError(409, "record_deleted", "error.record_deleted")
@@ -369,13 +370,8 @@ async def create(
                 quotation_id=quotation.id,
                 number=1,
                 status="draft",
-                currency=customer.currency,
-                language=customer.language,
-                tax_rate=defaults.tax_rate if customer.country == "TH" else Decimal(0),
-                discount=customer.discount or Decimal(0),
+                **terms_for(customer, defaults.tax_rate),
                 valid_until=local_today() + timedelta(days=defaults.quotation_days),
-                payment_days=customer.payment_days,
-                payment_from=customer.payment_from,
                 contact_name=asked.inquiry.contact_name if asked else None,
             )
             db.add(version)
@@ -387,6 +383,18 @@ async def create(
             return view
     except IntegrityError as error:
         raise _refusal(error) from None
+
+
+def terms_for(customer: Customer, tax_rate: Decimal) -> dict[str, Any]:
+    """What a quotation and an order for this customer begin with (FR-INQ-08)."""
+    return {
+        "currency": customer.currency,
+        "language": customer.language,
+        "tax_rate": tax_rate if customer.country == "TH" else Decimal(0),
+        "discount": customer.discount or Decimal(0),
+        "payment_days": customer.payment_days,
+        "payment_from": customer.payment_from,
+    }
 
 
 def _offered(
@@ -672,7 +680,7 @@ async def new_version(database: Database, quotation_id: uuid.UUID, version: int)
     """A draft that begins with what was sent."""
     async with database.begin() as db:
         # before the quotation, as everywhere
-        await _hold_items(
+        await hold_items(
             db, [one.line.item_id for one in (await _view(db, quotation_id)).current.lines]
         )
         view = await _open(db, quotation_id, version, "sent", "rejected")

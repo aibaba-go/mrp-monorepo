@@ -1,7 +1,7 @@
 import { call, type components } from "@mrp/api-client";
 import { DecimalField, useDecimal } from "@mrp/ui";
 import { Button, Form, Input, Select } from "antd";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { PercentField, RecordSelect } from "../../components/fields";
 import { useT } from "../../i18n";
@@ -70,6 +70,13 @@ function OneLine(props: Props & { index: number; units: { id: string; name: stri
   const amount = amounts?.[index];
   // The price that the page has filled in: another item may replace it, but not one typed.
   const filled = useRef<string>(undefined);
+  useEffect(() => {
+    // the prices of items are in THB
+    if (currency === "THB" || !filled.current) return;
+    if (form.getFieldValue(["lines", index, "price"]) === filled.current)
+      form.setFieldValue(["lines", index, "price"], "");
+    filled.current = "";
+  }, [currency]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it changes
 
   const find = async (q?: string) => {
     const query = { q, sort: "name", page_size: 50, is_sellable: true };

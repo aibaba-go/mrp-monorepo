@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from app.core import clock
+from app.modules.crm import orders
 from tests.integration.conftest import code_of
 from tests.integration.test_crm import CUSTOMERS
 from tests.integration.test_items import ANN, BOB, FORBIDDEN, WRONG
@@ -196,6 +197,8 @@ async def test_ac_sal_19_from_a_quotation(seller):
     assert (order["quotation_code"], order["quotation_number"]) == ("QT00001", 1)
     assert (order["delivery_terms"], order["contact_name"]) == ("30 days", "Mali")
     assert order["totals"] == quotation["totals"]
+    # what was accepted counts, also for an item that is not for sale any more
+    assert (await seller.change(table, {"is_sellable": False})).status_code == 200
     # customers order in parts
     assert (await seller.begin(quotation_id=quotation["id"]))["code"] == "CO00002"
     assert await seller.codes(f"quotation_id={quotation['id']}") == ["CO00002", "CO00001"]
@@ -230,6 +233,40 @@ async def test_a_deleted_order_comes_back_only_with_its_quotation(seller):
     assert code_of(await seller.act(again, "restore")) == (409, "quotation_not_accepted")
 
 
+def meanwhile(monkeypatch, something):
+    """It happens after an order was asked for, just before it takes its first lock."""
+    hold = orders.inquiries.hold_customer
+
+    async def late(db, customer_id):
+        monkeypatch.setattr(orders.inquiries, "hold_customer", hold)
+        await something()
+        return await hold(db, customer_id)
+
+    monkeypatch.setattr(orders.inquiries, "hold_customer", late)
+
+
+async def test_what_counts_is_what_is_there_after_waiting(seller, monkeypatch):
+    quotation = await seller.accepted(seller.offer(prices=prices(q5="7", q9="6")), chosen=0)
+
+    async def another_quantity():
+        sent = await seller.done(quotation, "reopen")
+        second = sent["lines"][0]["prices"][1]["id"]
+        await seller.done(sent, "accept", {"chosen": [second]})
+
+    meanwhile(monkeypatch, another_quantity)
+    order = await seller.begin(quotation_id=quotation["id"])
+    assert [(x["quantity"], x["price"]) for x in order["lines"]] == [("9", "6")]
+
+
+async def test_a_copy_for_a_customer_who_is_being_deleted(seller, monkeypatch):
+    world = await seller.customer()
+    order = await seller.order(seller.want(), customer=world)
+    order = await seller.acted(await seller.acted(order, "confirm"), "cancel")
+    meanwhile(monkeypatch, lambda: seller.delete(world, path=CUSTOMERS))
+    refused = await seller.send("POST", ORDERS, {"copy_of_id": order["id"]})
+    assert code_of(refused) == (409, "uses_deleted")
+
+
 async def test_an_order_while_the_acceptance_is_taken_back(seller):
     quotation = await seller.accepted(seller.offer(prices=prices(q1="5")))
     made, back = await asyncio.gather(
@@ -260,6 +297,10 @@ async def test_ac_sal_22_ac_sal_35_the_bom_of_the_quotation(seller):
     assert (order["lines"][0]["bom_revision"], order["lines"][0]["bom_is_current"]) == (2, True)
     [entry, *_] = await seller.log("kind=customer_order")
     assert entry["changes"]["lines"][1] == f"Table ({table['code']}): 5 pcs, {bom['code']} v2"
+    # another line of the same product gets the same
+    lines = [*same_lines(order), seller.want(table, "1")]
+    order = (await seller.edit(order, lines=lines)).json()
+    assert [x["bom_revision"] for x in order["lines"]] == [2, 2]
     # a draft has none, and gets that of the quotation again
     order = await seller.acted(order, "reopen")
     assert order["lines"][0]["bom_id"] is None and order["confirmed_at"] is None
@@ -283,6 +324,15 @@ async def test_the_quoted_bom_was_deleted(seller):
     assert (await seller.delete(bom, path="/boms")).status_code == 204
     order = await seller.begin(quotation_id=quotation["id"])
     assert (await seller.acted(order, "confirm"))["lines"][0]["bom_id"] is None
+
+
+async def test_a_product_without_a_bom_now_keeps_what_it_had(seller):
+    table, bom, _ = await seller.made()
+    order = await seller.acted(await seller.order(seller.want(table)), "confirm")
+    assert (await seller.delete(bom, path="/boms")).status_code == 204
+    after = await seller.acted(order, "current-boms")
+    assert (after["lines"][0]["bom_code"], after["lines"][0]["bom_revision"]) == (bom["code"], 1)
+    assert after["lines"][0]["bom_is_current"] is False
 
 
 async def test_ac_sal_24_what_cannot_be_confirmed(seller):

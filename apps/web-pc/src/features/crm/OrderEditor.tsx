@@ -68,7 +68,7 @@ export function OrderEditor(props: { order: Order }) {
   const { form, changed, editable } = editor;
   const base = editor.base!;
   const { status, lines } = base;
-  const mayRemove = can("customer_orders:delete") && can("prices:read") && !base.deleted;
+  const mayRemove = can("customer_orders:delete") && can("prices:read");
 
   const move = async (action: "confirm" | "reopen" | "cancel" | "current-boms") => {
     await editor.orConflict({}, async () =>

@@ -78,6 +78,7 @@ function setUp(
     }),
     "POST /customer-orders/o/reopen": note("reopen", { status: "draft" }),
     "POST /customer-orders/o/cancel": note("cancel", { status: "canceled" }),
+    "POST /customer-orders/o/restore": note("restore", { deleted: false }),
     "POST /customer-orders/o/current-boms": note("boms", {
       lines: [{ ...LINE, ...WITH_BOM, bom_revision: 2, bom_is_current: true }],
     }),
@@ -162,6 +163,10 @@ it("an item brings its unit, name and price, but not over a typed one", async ()
   await choose("A00003 Bench");
   expect(one.getByLabelText("Price")).toHaveValue("90");
   expect(one.getByLabelText("Description")).toHaveValue("Bench");
+  // the price of the item is in THB
+  await userEvent.click(screen.getByRole("combobox", { name: "Currency" }));
+  await userEvent.click(await screen.findByTitle("USD"));
+  await waitFor(() => expect(one.getByLabelText("Price")).toHaveValue(""));
   await type(one.getByLabelText("Price"), "33");
   await choose("A00002 Stool");
   expect(one.getByLabelText("Price")).toHaveValue("33");
@@ -206,6 +211,15 @@ it("what is not saved is not confirmed", async () => {
   await type(await screen.findByLabelText("Purchase order of the customer"), "PO-55");
   for (const name of ["Confirm order", "Copy"])
     expect(screen.getByRole("button", { name })).toBeDisabled();
+});
+
+it("AC-SAL-31 a deleted order is restored", async () => {
+  const { sent } = setUp("/customer-orders/o", { order: { deleted: true, lines: [] } });
+  expect(await screen.findByText("Nothing is ordered yet")).toBeInTheDocument();
+  expect(screen.queryByText(/You cannot see prices/)).toBeNull();
+  await press("Restore");
+  expect(await screen.findByRole("button", { name: "Delete order" })).toBeInTheDocument();
+  expect(sent.map(([name]) => name)).toEqual(["restore"]);
 });
 
 it("AC-SAL-29 a copy", async () => {

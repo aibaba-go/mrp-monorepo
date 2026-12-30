@@ -141,10 +141,6 @@ def _label(order: CustomerOrder, customer: Customer) -> str:
     return f"{order.code} {customer.name}"
 
 
-def _wrong_status() -> AppError:
-    return AppError(409, "wrong_status", "error.wrong_status")
-
-
 # ---- who uses what
 
 
@@ -254,17 +250,6 @@ def _hidden(changes: Changes) -> dict[str, tuple[Any, Any] | None]:
 # ---- lines
 
 
-async def _held(db: AsyncSession, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, Item]:
-    """Nobody deletes them until the end of the transaction."""
-    wanted = {one for one in ids if one is not None}
-    held = await items.hold_items(db, wanted) if wanted else {}
-    if len(held) < len(wanted):
-        raise wrong("lines")
-    if gone := [f"{i.code} {i.name}" for i in held.values() if i.deleted_at is not None]:
-        raise uses_deleted(gone)
-    return held
-
-
 async def _settled(
     db: AsyncSession, lines: Sequence[Mapping[str, Any]], present: Sequence[CustomerOrderLine]
 ) -> list[Line]:
@@ -272,7 +257,7 @@ async def _settled(
     ids = [line["id"] for line in lines if line["id"] is not None]
     if len(set(ids)) < len(ids):
         raise wrong("lines")
-    held = await _held(db, [line["item_id"] for line in lines])
+    held = await quotations.hold_items(db, [line["item_id"] for line in lines])
     before = {line.item_id for line in present}
     known = {line.id for line in present}
     settled: list[Line] = []
@@ -303,19 +288,24 @@ def _check_complete(view: OrderView) -> None:
         raise AppError(409, "items_are_drafts", "error.items_are_drafts", ["lines"], names)
 
 
-async def _fix_boms(db: AsyncSession, view: OrderView, *, quoted: bool = True) -> None:
-    """For lines without one: that of the quotation, or else the present one of the product."""
+async def _fix_boms(db: AsyncSession, view: OrderView, *, renew: bool = False) -> None:
+    """For lines without one: that of the quotation, or else the present one of the product.
+    `renew`: the present one for all lines; one whose product has none now keeps what it has."""
     order = view.order
     made = [
         (one.line, one.item)
         for one in view.lines
-        if one.item and one.item.source == "made" and one.line.bom_id is None
+        if one.item and one.item.source == "made" and (renew or one.line.bom_id is None)
     ]
     if not made:
         return
     offered: dict[uuid.UUID, tuple[uuid.UUID, int]] = {}
-    if quoted and order.quotation_id and order.quotation_number:
+    if order.quotation_id and order.quotation_number and not renew:
         offered = await own.quoted_boms(db, order.quotation_id, order.quotation_number)
+        # Somebody may have renewed this order: then the one of the quotation is over.
+        for line in (one.line for one in view.lines if one.line.bom_id):
+            if line.item_id and offered.get(line.item_id) != (line.bom_id, line.bom_revision):
+                offered.pop(line.item_id, None)
     alive = await recipes.boms_in_use(db, {bom_id for bom_id, _ in offered.values()})
     first = await recipes.first_boms(db, {item.id for _, item in made})
     for line, item in made:
@@ -330,18 +320,12 @@ async def _fix_boms(db: AsyncSession, view: OrderView, *, quoted: bool = True) -
 
 
 async def _beginning(db: AsyncSession, customer: Customer) -> dict[str, Any]:
-    """What an order for this customer starts with, as a quotation does (FR-INQ-08)."""
     defaults = await settings.company_settings(db)
     addresses = await repository.parts_of(db, CustomerAddress, customer.id)
     preferred = [one for kind in ("shipping", "billing") for one in addresses if one.kind == kind]
     chosen = next((one for one in preferred if one.is_default), None)
     return {
-        "currency": customer.currency,
-        "language": customer.language,
-        "tax_rate": defaults.tax_rate if customer.country == "TH" else Decimal(0),
-        "discount": customer.discount or Decimal(0),
-        "payment_days": customer.payment_days,
-        "payment_from": customer.payment_from,
+        **quotations.terms_for(customer, defaults.tax_rate),
         "shipping_address": quotations.address_text(chosen) if chosen else None,
     }
 
@@ -380,7 +364,6 @@ async def create(
                 customer = await _customer(db, customer_id)
                 values = {"customer_id": customer.id, **await _beginning(db, customer)}
             values.setdefault("manager_id", manager_id)
-            await check_manager(db, values["manager_id"], values["manager_id"])
             order = CustomerOrder(code=code, status="draft", **values)
             db.add(order)
             await db.flush()
@@ -398,11 +381,12 @@ async def create(
 async def _from_quotation(
     db: AsyncSession, quotation_id: uuid.UUID
 ) -> tuple[dict[str, Any], list[Line]]:
-    """AC-SAL-19"""
+    """AC-SAL-19. What the customer has accepted is taken as it is, also an item that is not for
+    sale any more."""
     view = await quotations.view(db, quotation_id)
     customer = await _customer(db, view.customer.id)
     used = [one.line.item_id for one in view.current.lines]
-    await _held(db, used)
+    await quotations.hold_items(db, used)
     view = await quotations.view(db, quotation_id, lock=True)
     quotation, version = view.quotation, view.current.version
     if quotation.deleted_at is not None:
@@ -453,7 +437,7 @@ async def _like(db: AsyncSession, order_id: uuid.UUID) -> tuple[dict[str, Any], 
     """AC-SAL-29; its lines may have changed since they were read, which does not matter."""
     view = await _view(db, order_id)
     customer = await _customer(db, view.customer.id)
-    await _held(db, [one.line.item_id for one in view.lines])
+    await quotations.hold_items(db, [one.line.item_id for one in view.lines])
     values = {name: getattr(view.order, name) for name in _TERMS}
     fields = [name for name in _LINE_FIELDS if name != "deliver_on"]
     lines = [{name: getattr(one.line, name) for name in fields} for one in view.lines]
@@ -487,7 +471,7 @@ async def _open(
         raise AppError(409, "record_deleted", "error.record_deleted")
     await check_version(db, "customer_order", view.order, version)
     if view.order.status not in statuses:
-        raise _wrong_status()
+        raise quotations.wrong_status()
     return view
 
 
@@ -535,7 +519,7 @@ async def confirm(database: Database, order_id: uuid.UUID, version: int) -> Orde
         view = await _open(db, order_id, version, "draft")
         before = _in_words(view)
         _check_complete(view)
-        await _held(db, [one.line.item_id for one in view.lines])
+        await quotations.hold_items(db, [one.line.item_id for one in view.lines])
         await _fix_boms(db, view)
         view.order.status, view.order.confirmed_at = "confirmed", utcnow()
         return await _saved(db, view, before)
@@ -557,9 +541,7 @@ async def use_current_boms(database: Database, order_id: uuid.UUID, version: int
     async with database.begin() as db:
         view = await _open(db, order_id, version, "confirmed")
         before = _in_words(view)
-        for one in view.lines:
-            one.line.bom_id = one.line.bom_revision = None
-        await _fix_boms(db, view, quoted=False)
+        await _fix_boms(db, view, renew=True)
         return await _saved(db, view, before)
 
 

@@ -66,9 +66,10 @@ async def list_customers(
 async def customer_by_id(
     db: AsyncSession, customer_id: uuid.UUID, *, lock: bool = False
 ) -> Customer | None:
+    """`lock`: as it is after waiting for others, also when it was read before."""
     statement = select(Customer).where(Customer.id == customer_id)
     if lock:
-        statement = statement.with_for_update()
+        statement = statement.with_for_update().execution_options(populate_existing=True)
     return (await db.execute(statement)).scalar_one_or_none()
 
 
@@ -403,6 +404,7 @@ async def quotation_lines(
         )
         .where(QuotationLine.version_id == version_id)
         .order_by(QuotationLine.place)
+        .execution_options(populate_existing=True)
     )
     rows = (await db.execute(statement)).all()
     return [(line, item, unit_name) for line, item, unit_name in rows]
@@ -413,7 +415,8 @@ async def prices_of(
 ) -> dict[uuid.UUID, list[QuotationPrice]]:
     found: dict[uuid.UUID, list[QuotationPrice]] = {line_id: [] for line_id in line_ids}
     statement = select(QuotationPrice).where(QuotationPrice.line_id.in_(line_ids))
-    for price in (await db.execute(statement.order_by(QuotationPrice.place))).scalars():
+    fresh = statement.order_by(QuotationPrice.place).execution_options(populate_existing=True)
+    for price in (await db.execute(fresh)).scalars():
         found[price.line_id].append(price)
     return found
 
