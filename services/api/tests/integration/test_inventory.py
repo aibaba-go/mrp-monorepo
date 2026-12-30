@@ -550,7 +550,7 @@ async def test_ac_inv_36_ac_inv_37_opening_stock_from_a_table(store):
     await store.move(lot, "30", await store.place())
     job = await store.check("stock", "Lot,Item,Quantity\nL00001,Table top,100\n")
     assert job["counts"] == {"unchanged": 1}
-    twice = "Lot,Item,Quantity\nX,Table top,1\nX,Table top,1\n"
+    twice = "Lot,Item,Quantity,Location\nX,Table top,1,MAIN\nX,Table top,1,MAIN\n"
     job = await store.check("stock", twice)
     assert await store.reasons(job) == [(3, "code", "line_twice")]
     kind = await store.get("/imports/kinds/stock")
