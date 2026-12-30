@@ -29,6 +29,8 @@ class DailySchedule:
     kind: str
     at: time
     zone: ZoneInfo
+    # One job in each active company, instead of one of the platform.
+    every_company: bool = False
 
     def latest_due(self, now: datetime) -> datetime:
         """The most recent planned time that is not after `now`."""
@@ -49,10 +51,12 @@ class JobRegistry:
             raise ValueError(f"job kind registered twice: {kind}")
         self.handlers[kind] = handler
 
-    def schedule_daily(self, kind: str, at: time, zone: ZoneInfo) -> None:
+    def schedule_daily(
+        self, kind: str, at: time, zone: ZoneInfo, *, every_company: bool = False
+    ) -> None:
         if kind not in self.handlers:
             raise ValueError(f"unknown job kind: {kind}")
-        self.schedules.append(DailySchedule(kind, at, zone))
+        self.schedules.append(DailySchedule(kind, at, zone, every_company))
 
     @property
     def kinds(self) -> Sequence[str]:

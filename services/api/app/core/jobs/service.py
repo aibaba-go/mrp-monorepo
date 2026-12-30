@@ -33,13 +33,21 @@ async def enqueue(
 async def enqueue_scheduled(
     db: AsyncSession, schedules: Iterable[DailySchedule], now: datetime
 ) -> int:
-    """Platform jobs, so this needs the dispatcher's account. Every worker calls this; the
-    unique `dedupe_key` lets only the first one win. After a long stop only the latest missed
-    time is made up for."""
+    """Jobs of the platform or one for each company, so this needs the dispatcher's account.
+    Every worker calls this; the unique `dedupe_key` lets only the first one win. After a long stop
+    only the latest missed time is made up for."""
     created = 0
     for schedule in schedules:
         planned = schedule.latest_due(now)
         key = f"{schedule.kind}@{planned.astimezone(UTC).isoformat()}"
-        if await enqueue(db, schedule.kind, run_at=planned, dedupe_key=key):
+        if schedule.every_company:
+            created += await repository.insert_for_companies(
+                db,
+                schedule.kind,
+                run_at=planned,
+                max_retries=DEFAULT_MAX_RETRIES,
+                dedupe_key=key,
+            )
+        elif await enqueue(db, schedule.kind, run_at=planned, dedupe_key=key):
             created += 1
     return created

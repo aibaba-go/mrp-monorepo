@@ -24,7 +24,8 @@ PRIVATE = (
 )
 EXCEPTIONS |= dict.fromkeys(PRIVATE, "sign-in data without a company; only mrp_auth has rights")
 EXCEPTIONS["app_user"] = "people in several companies; mrp_app sees names of its own members only"
-# It creates companies: in the last four it may add rows, but not read them.
+# It creates companies: in the last four before `stock_check` it may add rows, but not read them; of
+# that one it reads how many differences there are.
 COMPANY_TABLES_OF_AUTH = {
     "role",
     "membership",
@@ -33,10 +34,11 @@ COMPANY_TABLES_OF_AUTH = {
     "unit",
     "item_group",
     "location",
+    "stock_check",
 }
 # Everything else is refused for these two accounts, so a new business table is safe from them.
 ACCOUNT_TABLES = {
-    "mrp_dispatcher": {"job"},
+    "mrp_dispatcher": {"job", "tenant"},  # of a company: whether it is active, not its name
     "mrp_auth": {*PRIVATE, "app_user", "tenant", *COMPANY_TABLES_OF_AUTH},
 }
 

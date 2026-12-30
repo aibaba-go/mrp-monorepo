@@ -24,9 +24,7 @@ type Schemas = components["schemas"];
 type Company = Schemas["Company"];
 type RowDialog = { kind: "invite" | "suspend" | "resume"; company: Company };
 type Dialog =
-  | RowDialog
-  | { kind: "create" }
-  | { kind: "link"; email: string; made: Schemas["InvitationLink"] };
+  RowDialog | { kind: "create" } | { kind: "link"; email: string; made: Schemas["InvitationLink"] };
 
 const COMPANIES = ["companies"];
 
@@ -77,10 +75,15 @@ export function CompaniesPage() {
               { title: t("name"), dataIndex: "name" },
               {
                 title: t("status"),
-                render: (_, { status }) => (
-                  <StatusTag tone={status === "active" ? "success" : "neutral"}>
-                    {t(`status.${status}`)}
-                  </StatusTag>
+                render: (_, { status, stock_differs }) => (
+                  <Space size={4} wrap>
+                    <StatusTag tone={status === "active" ? "success" : "neutral"}>
+                      {t(`status.${status}`)}
+                    </StatusTag>
+                    {stock_differs && (
+                      <StatusTag tone="warning">{t("status.stockDiffers")}</StatusTag>
+                    )}
+                  </Space>
                 ),
               },
               {

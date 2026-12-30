@@ -46,6 +46,7 @@ class CompanyView:
     status: str
     created_at: datetime
     administrator_joined: bool
+    stock_differs: bool
 
 
 # ---- sign in
@@ -151,8 +152,8 @@ async def list_companies(auth: Database) -> Sequence[CompanyView]:
     async with auth.begin() as db:
         await _end_visits(db, SUPPORT_VISITS.expired)
         return [
-            CompanyView(t.id, t.name, t.status, t.created_at, joined)
-            for t, joined in await repository.list_companies(db)
+            CompanyView(t.id, t.name, t.status, t.created_at, joined, differs)
+            for t, joined, differs in await repository.list_companies(db)
         ]
 
 

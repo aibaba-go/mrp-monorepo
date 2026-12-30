@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.actor import ActorKind
 from app.core.fields import (
@@ -215,6 +215,34 @@ class MovementRow(BaseModel):
     reason: MoveReason
     value_in: Amount
     value_out: Amount
+
+
+class CheckDifference(BaseModel):
+    check: Literal[
+        "lot_quantity",
+        "lot_value",
+        "lot_consumed",
+        "lot_booked",
+        "lot_item",
+        "order_booked",
+        "order_item",
+        "order_status",
+        "order_released",
+        "purchase_goods",
+        "purchase_lot",
+        "purchase_status",
+    ]
+    record_kind: Literal["lot", "customer_order", "purchase_order"]
+    record_id: uuid.UUID
+    name: str
+    expected: str | None = Field(description="Empty where there are no two quantities")
+    found: str | None
+
+
+class StockCheckResult(BaseModel):
+    checked_at: AwareDatetime | None = Field(description="Empty before the first night")
+    found: int
+    differences: list[CheckDifference] = Field(description="At most the first 100")
 
 
 class Movement(BaseModel):

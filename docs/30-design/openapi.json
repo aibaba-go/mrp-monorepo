@@ -601,6 +601,79 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "CheckDifference": {
+        "properties": {
+          "check": {
+            "enum": [
+              "lot_quantity",
+              "lot_value",
+              "lot_consumed",
+              "lot_booked",
+              "lot_item",
+              "order_booked",
+              "order_item",
+              "order_status",
+              "order_released",
+              "purchase_goods",
+              "purchase_lot",
+              "purchase_status"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty where there are no two quantities",
+            "title": "Expected"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_kind": {
+            "enum": [
+              "lot",
+              "customer_order",
+              "purchase_order"
+            ],
+            "title": "Record Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "record_kind",
+          "record_id",
+          "name",
+          "expected",
+          "found"
+        ],
+        "title": "CheckDifference",
+        "type": "object"
+      },
       "CheckRequest": {
         "properties": {
           "create_missing": {
@@ -659,6 +732,11 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "stock_differs": {
+            "description": "The last nightly check has found differences",
+            "title": "Stock Differs",
+            "type": "boolean"
           }
         },
         "required": [
@@ -666,7 +744,8 @@
           "name",
           "status",
           "created_at",
-          "administrator_joined"
+          "administrator_joined",
+          "stock_differs"
         ],
         "title": "Company",
         "type": "object"
@@ -12277,6 +12356,42 @@
           "company_id"
         ],
         "title": "StartedVisit",
+        "type": "object"
+      },
+      "StockCheckResult": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty before the first night",
+            "title": "Checked At"
+          },
+          "differences": {
+            "description": "At most the first 100",
+            "items": {
+              "$ref": "#/components/schemas/CheckDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked_at",
+          "found",
+          "differences"
+        ],
+        "title": "StockCheckResult",
         "type": "object"
       },
       "StockLevel": {
@@ -26102,6 +26217,56 @@
           }
         },
         "summary": "List Stock",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/stock-check": {
+      "get": {
+        "description": "What the check of last night has found; only for administrators (FR-INV-23).",
+        "operationId": "getStockCheck",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stock Check",
         "tags": [
           "inventory"
         ]

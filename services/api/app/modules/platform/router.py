@@ -39,6 +39,7 @@ class Company(BaseModel):
     status: Literal["active", "suspended"]
     created_at: datetime
     administrator_joined: bool
+    stock_differs: bool = Field(description="The last nightly check has found differences")
 
 
 class CreateCompanyRequest(BaseModel):

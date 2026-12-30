@@ -13,9 +13,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import create_engine, create_sessionmaker
+from app.core.tenancy import company_scope
 from app.integrations.email import EmailNotSent
 from app.main import create_app
 from app.modules.platform import service as platform
+from app.workers import stock_check
 from tests.conftest import TestDatabase
 
 PASSWORD = "correct-horse-7"
@@ -91,6 +93,20 @@ class Api:
         async with self.admin.begin() as conn:
             result = await conn.execute(text(statement), values)
             return result.all() if result.returns_rows else None
+
+    async def stock_differences(self, company: Company | None = None) -> list[str]:
+        """What the nightly check finds, of one company or of all."""
+        ids = (
+            [company.id]
+            if company
+            else [row[0] for row in await self.sql("SELECT id::text FROM mrp.tenant")]
+        )
+        found: list[str] = []
+        for one in ids:
+            with company_scope(uuid.UUID(one)):
+                differences = await stock_check.check(self.apps[0].state.sessionmaker)
+            found += [f"{d.check} {d.name} {d.expected} {d.found}" for d in differences]
+        return found
 
     async def operator(self, username: str = "ops") -> Person:
         """A platform operator who is signed in."""

@@ -184,8 +184,13 @@ async def test_ac_plat_45_dispatcher_reads_only_jobs(db, queue, demo):
     for change in ({"tenant_id": demo.b}, {"payload": {"n": 2}}, {"kind": "other"}):
         with pytest.raises(ProgrammingError, match="permission denied"):
             await run(queue, None, update(Job).values(**change))
-    with pytest.raises(DBAPIError, match=REFUSED):
-        await run(queue, None, Job.__table__.insert().values(kind="read", tenant_id=demo.a))
+    # In a company it creates only what a schedule says, and tells the job nothing.
+    for more in ({}, {"dedupe_key": "k", "payload": {"n": 1}}):
+        new = Job.__table__.insert().values(kind="read", tenant_id=demo.a, **more)
+        with pytest.raises(DBAPIError, match=REFUSED):
+            await run(queue, None, new)
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        await run(queue, None, text("SELECT name FROM mrp.tenant"))
 
 
 async def test_ac_plat_46_jobs_of_another_company(db, queue, demo):

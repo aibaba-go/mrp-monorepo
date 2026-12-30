@@ -7,7 +7,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
+from app.core import checks
 from app.core.access import Access, database, requires
+from app.core.errors import AppError
 from app.core.lists import Listing, Page
 from app.core.once import Submission, submission
 from app.core.versions import based_on
@@ -329,3 +331,15 @@ async def movement(reader: Reader, db: Db, since: date, until: date) -> schemas.
         for one in found.rows
     ]
     return schemas.Movement(start=found.start, end=found.end, rows=rows)
+
+
+@router.get("/stock-check", operation_id="getStockCheck")
+async def stock_check(reader: Reader, db: Db) -> schemas.StockCheckResult:
+    """What the check of last night has found; only for administrators (FR-INV-23)."""
+    if not reader.is_administrator:
+        raise AppError(403, "forbidden", "error.forbidden")
+    async with db.begin() as session:
+        latest = await checks.latest(session)
+    if latest is None:
+        return schemas.StockCheckResult(checked_at=None, found=0, differences=[])
+    return schemas.StockCheckResult.model_validate(latest, from_attributes=True)

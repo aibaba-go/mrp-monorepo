@@ -2,6 +2,7 @@
 
 import app.core.action_log  # noqa: F401
 import app.core.attempts  # noqa: F401
+import app.core.checks  # noqa: F401
 import app.core.jobs.models  # noqa: F401
 import app.core.numbers  # noqa: F401
 import app.core.once  # noqa: F401

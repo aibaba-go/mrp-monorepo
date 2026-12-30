@@ -10,11 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, and_, func, or_, select, update
+from sqlalchemy import DateTime, and_, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.jobs.models import Job
+from app.core.tenant_tables import Tenant
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,26 @@ async def insert_job(
         .returning(Job.id)
     )
     return (await db.execute(statement)).scalar_one_or_none()
+
+
+async def insert_for_companies(
+    db: AsyncSession, kind: str, *, run_at: datetime, max_retries: int, dedupe_key: str
+) -> int:
+    """One job in each company that is active and was there at `run_at`; how many are new. Has no
+    arguments, so the dispatcher cannot tell a job anything about a company."""
+    there = exists().where(Job.tenant_id == Tenant.id, Job.dedupe_key == dedupe_key)
+    companies = select(
+        Tenant.id, literal(kind), literal(run_at), literal(max_retries), literal(dedupe_key)
+    ).where(Tenant.status == "active", Tenant.created_at <= run_at, ~there)
+    statement = (
+        insert(Job)
+        .from_select(["tenant_id", "kind", "run_at", "max_retries", "dedupe_key"], companies)
+        .on_conflict_do_nothing(
+            index_elements=[Job.tenant_id, Job.dedupe_key], index_where=Job.dedupe_key.is_not(None)
+        )
+        .returning(Job.id)
+    )
+    return len((await db.execute(statement)).all())
 
 
 async def claim_next(db: AsyncSession, kinds: Sequence[str], lease: timedelta) -> ClaimedJob | None:
